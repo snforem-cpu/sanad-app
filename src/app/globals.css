@@ -11,3 +11,5 @@ button, input, textarea, select { font: inherit; }
 /* Keep the responsive layout centered and prevent accidental horizontal drift. */
 img, video, canvas, iframe { max-width: 100%; }
 button { -webkit-tap-highlight-color: transparent; }
+
+:focus-visible { outline: 3px solid #2f8f68; outline-offset: 3px; }
