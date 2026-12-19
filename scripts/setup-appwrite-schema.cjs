@@ -46,7 +46,7 @@ async function main() {
     { key: "category", create: () => tables.createVarcharColumn({ databaseId, tableId, key: "category", size: 120, required: true }) },
     { key: "skills", create: () => tables.createVarcharColumn({ databaseId, tableId, key: "skills", size: 100, required: false, array: true }) },
     { key: "city", create: () => tables.createVarcharColumn({ databaseId, tableId, key: "city", size: 80, required: true }) },
-    { key: "remote", create: () => tables.createBooleanColumn({ databaseId, tableId, key: "remote", required: true, xdefault: false }) },
+    { key: "remote", create: () => tables.createBooleanColumn({ databaseId, tableId, key: "remote", required: true }) },
     { key: "availability", create: () => tables.createVarcharColumn({ databaseId, tableId, key: "availability", size: 80, required: true }) },
     { key: "terms", create: () => tables.createVarcharColumn({ databaseId, tableId, key: "terms", size: 120, required: true }) },
     { key: "createdAt", create: () => tables.createDatetimeColumn({ databaseId, tableId, key: "createdAt", required: true }) },
