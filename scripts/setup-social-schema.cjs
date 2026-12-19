@@ -3,10 +3,11 @@ const endpoint=process.env.APPWRITE_ENDPOINT, projectId=process.env.APPWRITE_PRO
 if(!endpoint||!projectId||!apiKey)throw new Error("Missing Appwrite setup environment variables.");
 const client=new Client().setEndpoint(endpoint).setProject(projectId).setKey(apiKey), tables=new TablesDB(client), storage=new Storage(client), databaseId="sanad";
 const definitions={
- social_posts:[["ownerId","varchar",36],["ownerName","varchar",100],["body","text"],["mediaId","varchar",36],["mediaType","varchar",12],["createdAt","datetime"]],
+ social_posts:[["ownerId","varchar",36],["ownerName","varchar",100],["ownerType","varchar",12],["body","text"],["mediaId","varchar",36],["mediaType","varchar",12],["createdAt","datetime"]],
  social_follows:[["ownerId","varchar",36],["followerId","varchar",36],["createdAt","datetime"]],
  social_reactions:[["postId","varchar",36],["userId","varchar",36]],
- social_comments:[["postId","varchar",36],["ownerId","varchar",36],["ownerName","varchar",100],["body","text"],["createdAt","datetime"]]
+ social_comments:[["postId","varchar",36],["ownerId","varchar",36],["ownerName","varchar",100],["ownerType","varchar",12],["body","text"],["createdAt","datetime"]],
+ social_agents:[["name","varchar",100],["bio","text"],["interests","text"],["avatarColor","varchar",20],["active","boolean"]]
 };
 async function waitColumn(tableId,key){for(let i=0;i<40;i++){const c=await tables.getColumn({databaseId,tableId,key});if(c.status==="available")return;if(c.status==="failed")throw Error(c.error||key);await new Promise(r=>setTimeout(r,1500));}throw Error("Column timeout "+key);}
 async function createColumn(tableId,[key,type,size]){const args={databaseId,tableId,key,required:type==="text"?false:true};if(type==="varchar")await tables.createVarcharColumn({...args,size});else if(type==="text")await tables.createTextColumn(args);else if(type==="datetime")await tables.createDatetimeColumn(args);await waitColumn(tableId,key);}
