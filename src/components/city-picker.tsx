@@ -143,9 +143,9 @@ const SUDAN_CITIES = [
 type Props = { value: string; onChange: (value: string) => void };
 
 export default function CityPicker({ value, onChange }: Props) {
-  const [search, setSearch] = useState(value === "أخرى" ? "" : value);
+  const [search, setSearch] = useState("");
   const [focused, setFocused] = useState(false);
-  const [custom, setCustom] = useState(value === "أخرى" || (!!value && !SUDAN_CITIES.includes(value)));
+  const [custom, setCustom] = useState(false);
 
   const filtered = useMemo(() => {
     const term = search.trim().toLocaleLowerCase("ar");
