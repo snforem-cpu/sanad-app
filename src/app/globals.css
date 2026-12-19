@@ -2,7 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
-body { margin: 0; background: #f7faf8; color: #18382e; font-family: Arial, "Noto Sans Arabic", Tahoma, sans-serif; }
+html { width: 100%; max-width: 100%; scroll-behavior: smooth; overflow-x: clip; }
+body { width: 100%; max-width: 100%; overflow-x: clip; margin: 0; background: #f7faf8; color: #18382e; font-family: Arial, "Noto Sans Arabic", Tahoma, sans-serif; }
 button, input, textarea, select { font: inherit; }
 ::selection { background: #d8f3e8; }
+
+
+/* Keep the responsive layout centered and prevent accidental horizontal drift. */
+img, video, canvas, iframe { max-width: 100%; }
+button { -webkit-tap-highlight-color: transparent; }
