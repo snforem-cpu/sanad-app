@@ -33,6 +33,7 @@ async function main() {
   await tables.updateTable({
     databaseId,
     tableId,
+    name: table.name,
     rowSecurity: true,
     permissions: [Permission.read(Role.any()), Permission.create(Role.users())],
   });
