@@ -12,7 +12,7 @@ const tablesDB = new TablesDB(appwriteClient);
 const DATABASE_ID = "sanad";
 const TABLE_ID = "listings";
 
-type ListingRow = {
+type ListingRow = Models.Row & {
   $id: string;
   ownerId: string;
   kind: ListingKind;
