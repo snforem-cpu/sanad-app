@@ -6,6 +6,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "scripts/setup-social-schema.cjs"
       - "scripts/seed-community-agents.cjs"
       - "scripts/publish-community-agents.cjs"
       - ".github/workflows/community-personas.yml"
