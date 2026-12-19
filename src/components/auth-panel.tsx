@@ -86,8 +86,8 @@ export default function AuthPanel() {
   }
 
   return <>
-    <button type="button" onClick={() => setOpen(true)} className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-bold text-sanad-700">
-      دخول / حساب جديد
+    <button type="button" onClick={() => setOpen(true)} className="min-h-10 rounded-xl border border-emerald-200 bg-white px-2.5 py-2 text-[11px] font-bold text-sanad-700 sm:px-3 sm:text-xs">
+      <span className="sm:hidden">دخول</span><span className="hidden sm:inline">دخول / حساب جديد</span>
     </button>
     {open && typeof document !== "undefined" && createPortal(<div onClick={(event) => { if (event.target === event.currentTarget) { setOpen(false); setMessage(""); } }} className="fixed inset-0 z-[9999] flex min-h-[100dvh] items-center justify-center overflow-y-auto overscroll-contain bg-slate-950/70 p-3 sm:p-4">
       <form onSubmit={submit} className="max-h-[calc(100dvh-1.5rem)] w-full max-w-md shrink-0 overflow-y-auto overscroll-contain rounded-3xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:max-h-[min(90vh,760px)] sm:p-6">
