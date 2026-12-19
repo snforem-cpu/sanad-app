@@ -120,11 +120,12 @@ export async function listMyConversations(): Promise<Conversation[]> {
     tableId: CONVERSATIONS,
     queries: [
       Query.contains("participantIds", user.$id),
-      Query.orderDesc("updatedAt"),
       Query.limit(100),
     ],
   });
-  return result.rows.map(toConversation);
+  return result.rows
+    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+    .map(toConversation);
 }
 
 export async function listMessages(conversationId: string): Promise<DirectMessage[]> {
@@ -133,11 +134,12 @@ export async function listMessages(conversationId: string): Promise<DirectMessag
     tableId: MESSAGES,
     queries: [
       Query.equal("conversationId", [conversationId]),
-      Query.orderAsc("createdAt"),
       Query.limit(100),
     ],
   });
-  return result.rows.map(toMessage);
+  return result.rows
+    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
+    .map(toMessage);
 }
 
 export async function sendMessage(conversationId: string, body: string): Promise<DirectMessage> {
