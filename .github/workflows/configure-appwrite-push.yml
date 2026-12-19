@@ -26,7 +26,7 @@ jobs:
           headers=(-H "X-Appwrite-Project: $APPWRITE_PROJECT_ID" -H "X-Appwrite-Key: $APPWRITE_API_KEY" -H "Content-Type: application/json")
           current="$(curl --silent --show-error --fail-with-body "${headers[@]}" "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID")"
           echo "$current" | jq '{name,enabled,runtime,entrypoint,commands,events,scopes,providerRepositoryId,providerBranch,providerRootDirectory}'
-          payload="$(echo "$current" | jq --argjson events '["tablesdb.sanad.tables.messages.rows.*.create"]' --argjson scopes '["rows.read","messages.write"]' '
+          payload="$(echo "$current" | jq --argjson events '["tablesdb.sanad.tables.messages.rows.*.create","tablesdb.sanad.tables.replies.rows.*.create"]' --argjson scopes '["rows.read","messages.write"]' '
             {
               name: .name,
               runtime: .runtime,
@@ -68,7 +68,7 @@ jobs:
           verified="$(curl --silent --show-error --fail-with-body "${headers[@]}" "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID")"
           echo "Verified saved configuration:"
           echo "$verified" | jq '{name,enabled,events,scopes,providerRepositoryId,providerBranch,providerRootDirectory,live,latestDeploymentStatus}'
-          echo "$verified" | jq -e '.enabled == true and (.events | index("tablesdb.sanad.tables.messages.rows.*.create")) != null and (.scopes | index("rows.read")) != null and (.scopes | index("messages.write")) != null'
+          echo "$verified" | jq -e '.enabled == true and (.events | index("tablesdb.sanad.tables.messages.rows.*.create")) != null and (.events | index("tablesdb.sanad.tables.replies.rows.*.create")) != null and (.scopes | index("rows.read")) != null and (.scopes | index("messages.write")) != null'
           echo "Checking Appwrite Push providers..."
           providers="$(curl --silent --show-error --fail-with-body "${headers[@]}" "$APPWRITE_ENDPOINT/messaging/providers")"
           echo "$providers" | jq '[.providers[]? | {id:."$id",name,provider,type,enabled}]'
