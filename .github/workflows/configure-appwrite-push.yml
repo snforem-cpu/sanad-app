@@ -14,7 +14,7 @@ jobs:
   configure:
     runs-on: ubuntu-latest
     steps:
-      - name: Configure message event and least-privilege scopes
+      - name: Configure and verify SANAD message push trigger
         env:
           APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
           APPWRITE_PROJECT_ID: "6b263b09001dc986c50a"
@@ -26,7 +26,46 @@ jobs:
           headers=(-H "X-Appwrite-Project: $APPWRITE_PROJECT_ID" -H "X-Appwrite-Key: $APPWRITE_API_KEY" -H "Content-Type: application/json")
           current="$(curl --silent --show-error --fail-with-body "${headers[@]}" "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID")"
           echo "$current" | jq '{name,enabled,runtime,entrypoint,commands,events,scopes,providerRepositoryId,providerBranch,providerRootDirectory}'
-          payload="$(echo "$current" | jq --argjson events '["tablesdb.sanad.tables.messages.rows.*.create"]' --argjson scopes '["rows.read","messaging.write"]' '{name,runtime,execute,events:$events,schedule:(.schedule // ""),timeout,enabled:true,logging:true,entrypoint,commands,scopes:$scopes,installationId,providerRepositoryId,providerBranch,providerSilentMode,providerRootDirectory,providerBranches,providerPaths,buildSpecification,runtimeSpecification,deploymentRetention,interval,description,providerComments,providerDeployments,providerStatuses} | with_entries(select(.value != null))')"
-          response="$(curl --silent --show-error --fail-with-body -X PUT "${headers[@]}" --data "$payload" "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID")"
-          echo "$response" | jq '{name,enabled,runtime,entrypoint,events,scopes,providerRepositoryId,providerBranch,providerRootDirectory,live,latestDeploymentStatus}'
-          echo "Configured function event and scopes successfully."
+          payload="$(echo "$current" | jq --argjson events '["tablesdb.sanad.tables.messages.rows.*.create"]' --argjson scopes '["rows.read","messages.write"]' '
+            {
+              name: .name,
+              runtime: .runtime,
+              execute: (.execute // []),
+              events: $events,
+              timeout: (.timeout // 15),
+              enabled: true,
+              logging: true,
+              entrypoint: (.entrypoint // "index.js"),
+              commands: (.commands // "npm install"),
+              scopes: $scopes,
+              installationId: .installationId,
+              providerRepositoryId: .providerRepositoryId,
+              providerBranch: .providerBranch,
+              providerSilentMode: (.providerSilentMode // false),
+              providerRootDirectory: .providerRootDirectory,
+              providerBranches: (.providerBranches // []),
+              providerPaths: (.providerPaths // []),
+              buildSpecification: .buildSpecification,
+              runtimeSpecification: .runtimeSpecification,
+              deploymentRetention: (.deploymentRetention // 0),
+              interval: (.interval // 0),
+              description: (.description // ""),
+              providerComments: (.providerComments // false),
+              providerDeployments: (.providerDeployments // true),
+              providerStatuses: (.providerStatuses // true)
+            }
+            + (if (.schedule // "") == "" then {} else {schedule:.schedule} end)
+            | with_entries(select(.value != null))
+          ')"
+          http_code="$(curl --silent --show-error -o /tmp/appwrite-response.json -w "%{http_code}" -X PUT "${headers[@]}" --data "$payload" "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID")"
+          if [ "$http_code" -lt 200 ] || [ "$http_code" -ge 300 ]; then
+            echo "Appwrite update failed (HTTP $http_code):"
+            cat /tmp/appwrite-response.json
+            exit 1
+          fi
+          echo "Appwrite update response:"
+          cat /tmp/appwrite-response.json | jq '{name,enabled,runtime,entrypoint,events,scopes,providerRepositoryId,providerBranch,providerRootDirectory,live,latestDeploymentStatus}'
+          verified="$(curl --silent --show-error --fail-with-body "${headers[@]}" "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID")"
+          echo "Verified saved configuration:"
+          echo "$verified" | jq '{name,enabled,events,scopes,providerRepositoryId,providerBranch,providerRootDirectory,live,latestDeploymentStatus}'
+          echo "$verified" | jq -e '.enabled == true and (.events | index("tablesdb.sanad.tables.messages.rows.*.create")) != null and (.scopes | index("rows.read")) != null and (.scopes | index("messages.write")) != null'
