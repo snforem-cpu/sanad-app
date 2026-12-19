@@ -195,6 +195,8 @@ async function main() {
   ]);
 
   await ensureIndex(conversationsTableId, "listingId_index", ["listingId"]);
+  await ensureIndex(conversationsTableId, "participantOneId_index", ["participantOneId"]);
+  await ensureIndex(conversationsTableId, "participantTwoId_index", ["participantTwoId"]);
   await ensureIndex(messagesTableId, "conversationId_index", ["conversationId"]);
 
   console.log("SANAD messaging schema is ready: private conversations and messages.");
