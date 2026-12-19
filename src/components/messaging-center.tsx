@@ -46,8 +46,7 @@ export default function MessagingCenter({ open, onClose, initialConversationId }
         if (!mounted) return;
         setUserId(user.$id);
         setConversations(rows);
-        if (initialConversationId) setSelectedId(initialConversationId);
-        else if (!selectedId && rows.length) setSelectedId(rows[0].id);
+        setSelectedId((current) => initialConversationId ?? current ?? rows[0]?.id ?? null);
       })
       .catch(() => {
         if (mounted) setError("سجّل الدخول أولاً لعرض رسائلك والتواصل مع الأعضاء.");
@@ -56,7 +55,7 @@ export default function MessagingCenter({ open, onClose, initialConversationId }
         if (mounted) setLoading(false);
       });
     return () => { mounted = false; };
-  }, [open, initialConversationId, selectedId]);
+  }, [open, initialConversationId]);
 
   useEffect(() => {
     if (!open || !selectedId) {
