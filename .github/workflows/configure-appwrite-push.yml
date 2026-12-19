@@ -69,3 +69,20 @@ jobs:
           echo "Verified saved configuration:"
           echo "$verified" | jq '{name,enabled,events,scopes,providerRepositoryId,providerBranch,providerRootDirectory,live,latestDeploymentStatus}'
           echo "$verified" | jq -e '.enabled == true and (.events | index("tablesdb.sanad.tables.messages.rows.*.create")) != null and (.scopes | index("rows.read")) != null and (.scopes | index("messages.write")) != null'
+          echo "Checking Appwrite Push providers..."
+          providers="$(curl --silent --show-error --fail-with-body "${headers[@]}" "$APPWRITE_ENDPOINT/messaging/providers")"
+          echo "$providers" | jq '[.providers[]? | {id:."$id",name,provider,type,enabled}]'
+          appwrite_provider="$(echo "$providers" | jq -r '[.providers[]? | select(.provider == "appwrite" and .type == "push" and .enabled == true)] | length')"
+          if [ "$appwrite_provider" -eq 0 ]; then
+            echo "No enabled Appwrite Push provider found; creating SANAD provider."
+            provider_payload='{"providerId":"sanad-appwrite-push","name":"SANAD Appwrite Push","enabled":true,"qos":1,"expiry":604800}'
+            provider_response="$(curl --silent --show-error -o /tmp/appwrite-provider.json -w "%{http_code}" -X POST "${headers[@]}" --data "$provider_payload" "$APPWRITE_ENDPOINT/messaging/providers/appwrite")"
+            if [ "$provider_response" -lt 200 ] || [ "$provider_response" -ge 300 ]; then
+              echo "Provider creation failed (HTTP $provider_response):"
+              cat /tmp/appwrite-provider.json
+              exit 1
+            fi
+            cat /tmp/appwrite-provider.json | jq '{id:."$id",name,provider,type,enabled}'
+          else
+            echo "An enabled Appwrite Push provider already exists."
+          fi
