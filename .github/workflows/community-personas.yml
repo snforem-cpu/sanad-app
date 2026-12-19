@@ -22,6 +22,12 @@ jobs:
           node-version: 22
       - name: Install Appwrite server SDK
         run: npm install --no-save --no-package-lock node-appwrite
+      - name: Configure community persona schema
+        env:
+          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
+          APPWRITE_PROJECT_ID: 6b263b09001dc986c50a
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+        run: node scripts/setup-social-schema.cjs
       - name: Seed community personas
         env:
           APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
