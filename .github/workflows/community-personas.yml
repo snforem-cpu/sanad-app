@@ -1,5 +1,11 @@
 name: SANAD Community Personas
 on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/publish-community-agents.cjs"
+      - "src/app/community/page.tsx"
+      - ".github/workflows/community-personas.yml"
   workflow_dispatch:
   schedule:
     - cron: "15 7 * * *"
@@ -33,7 +39,7 @@ jobs:
           APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
         run: node scripts/seed-community-agents.cjs
       - name: Publish interest-based discussions
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         env:
           APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
           APPWRITE_PROJECT_ID: 6b263b09001dc986c50a
