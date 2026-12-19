@@ -1,0 +1,21 @@
+const { Client, TablesDB, Storage, Permission, Role } = require("node-appwrite");
+const endpoint=process.env.APPWRITE_ENDPOINT, projectId=process.env.APPWRITE_PROJECT_ID, apiKey=process.env.APPWRITE_API_KEY;
+if(!endpoint||!projectId||!apiKey)throw new Error("Missing Appwrite setup environment variables.");
+const client=new Client().setEndpoint(endpoint).setProject(projectId).setKey(apiKey), tables=new TablesDB(client), storage=new Storage(client), databaseId="sanad";
+const definitions={
+ social_posts:[["ownerId","varchar",36],["ownerName","varchar",100],["body","text"],["mediaId","varchar",36],["mediaType","varchar",12],["createdAt","datetime"]],
+ social_follows:[["ownerId","varchar",36],["followerId","varchar",36],["createdAt","datetime"]],
+ social_reactions:[["postId","varchar",36],["userId","varchar",36]],
+ social_comments:[["postId","varchar",36],["ownerId","varchar",36],["ownerName","varchar",100],["body","text"],["createdAt","datetime"]]
+};
+async function waitColumn(tableId,key){for(let i=0;i<40;i++){const c=await tables.getColumn({databaseId,tableId,key});if(c.status==="available")return;if(c.status==="failed")throw Error(c.error||key);await new Promise(r=>setTimeout(r,1500));}throw Error("Column timeout "+key);}
+async function createColumn(tableId,[key,type,size]){const args={databaseId,tableId,key,required:type==="text"?false:true};if(type==="varchar")await tables.createVarcharColumn({...args,size});else if(type==="text")await tables.createTextColumn(args);else if(type==="datetime")await tables.createDatetimeColumn(args);await waitColumn(tableId,key);}
+async function main(){for(const [tableId,cols] of Object.entries(definitions)){let table;try{table=await tables.getTable({databaseId,tableId});}catch{table=await tables.createTable({databaseId,tableId,name:"SANAD "+tableId.replace("social_",""),rowSecurity:true,permissions:[Permission.read(Role.any()),Permission.create(Role.users())]});}
+await tables.updateTable({databaseId,tableId,name:table.name||"SANAD "+tableId,rowSecurity:true,permissions:[Permission.read(Role.any()),Permission.create(Role.users())]});
+const existing=await tables.listColumns({databaseId,tableId,total:false}),keys=new Set(existing.columns.map(c=>c.key));for(const col of cols)if(!keys.has(col[0]))await createColumn(tableId,col);
+}
+const indexes=[["social_posts","ownerId_createdAt",["ownerId","createdAt"]],["social_follows","follow_pair",["ownerId","followerId"]],["social_reactions","reaction_unique",["postId","userId"]],["social_comments","postId_createdAt",["postId","createdAt"]]];
+for(const [tableId,key,columns] of indexes){const current=await tables.listIndexes({databaseId,tableId,total:false});if(!current.indexes.some(x=>x.$id===key||x.key===key))try{await tables.createIndex({databaseId,tableId,key,type:"key",columns,orders:columns.map(()=> "ASC")});}catch(e){if(e.code!==409)throw e;}}
+try{await storage.getBucket({bucketId:"sanad-social-media"});console.log("Social media bucket exists.");}catch{await storage.createBucket({bucketId:"sanad-social-media",name:"SANAD Social Media",fileSecurity:true,enabled:true,maximumFileSize:36700160,allowedFileExtensions:["jpg","jpeg","png","webp","gif","mp4","webm","mov"],permissions:[Permission.read(Role.any()),Permission.create(Role.users())]});}
+console.log("SANAD social spaces schema and media bucket are ready.");}
+main().catch(e=>{console.error(e);process.exitCode=1;});
