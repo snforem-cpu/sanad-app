@@ -1,0 +1,69 @@
+import type { Models } from "appwrite";
+import { ID, Permission, Query, Role, TablesDB } from "appwrite";
+import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
+
+const tablesDB = new TablesDB(appwriteClient);
+const DATABASE_ID = "sanad";
+const TABLE_ID = "replies";
+
+export type Reply = {
+  id: string;
+  listingId: string;
+  body: string;
+  createdAt: string;
+};
+
+type ReplyRow = Models.Row & {
+  $id: string;
+  listingId: string;
+  ownerId: string;
+  body: string;
+  createdAt: string;
+};
+
+function toReply(row: ReplyRow): Reply {
+  return {
+    id: row.$id,
+    listingId: row.listingId,
+    body: row.body,
+    createdAt: new Date(row.createdAt).toLocaleString("ar"),
+  };
+}
+
+export async function listReplies(listingId: string): Promise<Reply[]> {
+  const result = await tablesDB.listRows<ReplyRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLE_ID,
+    queries: [
+      Query.equal("listingId", [listingId]),
+      Query.orderAsc("createdAt"),
+      Query.limit(100),
+    ],
+  });
+  return result.rows.map(toReply);
+}
+
+export async function createReply(listingId: string, body: string): Promise<Reply> {
+  const cleanBody = body.trim();
+  if (cleanBody.length < 2 || cleanBody.length > 2000) {
+    throw new Error("Reply must be between 2 and 2000 characters.");
+  }
+  const user = await appwriteAccount.get();
+  const row = await tablesDB.createRow<ReplyRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLE_ID,
+    rowId: ID.unique(),
+    data: {
+      listingId,
+      ownerId: user.$id,
+      body: cleanBody,
+      createdAt: new Date().toISOString(),
+    },
+    permissions: [
+      Permission.read(Role.any()),
+      Permission.update(Role.user(user.$id)),
+      Permission.delete(Role.user(user.$id)),
+    ],
+  });
+  return toReply(row);
+}
