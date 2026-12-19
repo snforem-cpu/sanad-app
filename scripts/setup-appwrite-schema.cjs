@@ -109,18 +109,32 @@ async function main() {
     await waitForReady(definition.key, repliesTableId);
   }
 
-  const replyIndexes = await tables.listIndexes({ databaseId, tableId: repliesTableId, total: false });
-  if (!replyIndexes.indexes.some((index) => index.$id === "listingId_index")) {
-    console.log("Creating replies listingId index...");
-    await tables.createIndex({
-      databaseId,
-      tableId: repliesTableId,
-      key: "listingId_index",
-      type: "key",
-      columns: ["listingId"],
-      orders: ["ASC"],
-    });
+  async function ensureIndex(targetTableId, indexKey, columns) {
+    const indexes = await tables.listIndexes({ databaseId, tableId: targetTableId, total: false });
+    if (indexes.indexes.some((index) => index.$id === indexKey || index.key === indexKey)) {
+      console.log(`Index already exists in ${targetTableId}: ${indexKey}`);
+      return;
+    }
+    try {
+      await tables.createIndex({
+        databaseId,
+        tableId: targetTableId,
+        key: indexKey,
+        type: "key",
+        columns,
+        orders: columns.map(() => "ASC"),
+      });
+      console.log(`Created index in ${targetTableId}: ${indexKey}`);
+    } catch (error) {
+      if (error.code === 409 || error.type === "column_index_already_exists") {
+        console.log(`Index already exists in Appwrite: ${indexKey}`);
+        return;
+      }
+      throw error;
+    }
   }
+
+  await ensureIndex(repliesTableId, "listingId_index", ["listingId"]);
 
   console.log("SANAD Appwrite schema is ready: listings and public-readable, authenticated-write replies.");
 
@@ -178,16 +192,8 @@ async function main() {
     { key: "createdAt", create: () => tables.createDatetimeColumn({ databaseId, tableId: messagesTableId, key: "createdAt", required: true }) },
   ]);
 
-  for (const [targetTableId, indexKey, columns] of [
-    [conversationsTableId, "listingId_index", ["listingId"]],
-    [messagesTableId, "conversationId_index", ["conversationId"]],
-  ]) {
-    const indexes = await tables.listIndexes({ databaseId, tableId: targetTableId, total: false });
-    if (!indexes.indexes.some((index) => index.$id === indexKey)) {
-      await tables.createIndex({ databaseId, tableId: targetTableId, key: indexKey, type: "key", columns, orders: columns.map(() => "ASC") });
-      console.log(`Created ${targetTableId} index: ${indexKey}`);
-    }
-  }
+  await ensureIndex(conversationsTableId, "listingId_index", ["listingId"]);
+  await ensureIndex(messagesTableId, "conversationId_index", ["conversationId"]);
 
   console.log("SANAD messaging schema is ready: private conversations and messages.");
 
