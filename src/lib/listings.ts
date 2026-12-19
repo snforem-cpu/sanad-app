@@ -17,6 +17,7 @@ type ListingRow = Models.Row & {
   $id: string;
   ownerId: string;
   kind: ListingKind;
+  postType?: "request" | "offer" | "question";
   title: string;
   description: string;
   category: string;
@@ -32,6 +33,7 @@ function toListing(row: ListingRow): Listing {
   return {
     id: row.$id,
     kind: row.kind,
+    postType: row.postType || row.kind,
     title: row.title,
     description: row.description,
     category: row.category,
@@ -67,6 +69,7 @@ export async function createListing(
     data: {
       ownerId: user.$id,
       kind: input.kind,
+      postType: input.postType || input.kind,
       title: input.title.trim(),
       description: input.description.trim(),
       category: input.category,
