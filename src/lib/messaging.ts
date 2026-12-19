@@ -185,3 +185,18 @@ export async function sendMessage(conversationId: string, body: string): Promise
   });
   return toMessage(row);
 }
+
+
+export function subscribeToIncomingMessages(
+  userId: string,
+  onMessage: (message: DirectMessage) => void,
+): () => void {
+  return appwriteClient.subscribe(
+    `databases.${DATABASE_ID}.tables.${MESSAGES}.rows`,
+    (event) => {
+      const row = event.payload as MessageRow;
+      if (!row?.$id || !row.senderId || row.senderId === userId) return;
+      onMessage(toMessage(row));
+    },
+  );
+}
