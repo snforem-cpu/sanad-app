@@ -37,11 +37,12 @@ export async function listReplies(listingId: string): Promise<Reply[]> {
     tableId: TABLE_ID,
     queries: [
       Query.equal("listingId", [listingId]),
-      Query.orderAsc("createdAt"),
       Query.limit(100),
     ],
   });
-  return result.rows.map(toReply);
+  return result.rows
+    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
+    .map(toReply);
 }
 
 export async function createReply(listingId: string, body: string): Promise<Reply> {
