@@ -79,7 +79,7 @@ for(let i=0;i<Math.min(2,commentTargets.length);i++){
  const post=commentTargets[(day+i*3)%commentTargets.length];
  const responderId=responderFor(post),topic=topicOf(post.body);
  const existing=await db.listRows({databaseId,tableId:"social_comments",queries:[Query.equal("postId",[post.$id]),Query.equal("ownerId",[responderId]),Query.limit(10)]});
- if(existing.rows.some(row=>row.body===replies[responderId].find(([t])=>t===topic)?.[1]))continue;
+ if(existing.rows.length)continue;
  const reply=replies[responderId].find(([t])=>t===topic)?.[1]||replies[responderId][0][1];
  await db.createRow({databaseId,tableId:"social_comments",rowId:ID.unique(),data:{postId:post.$id,ownerId:responderId,ownerName:(await db.getRow({databaseId,tableId:"social_agents",rowId:responderId})).name,ownerType:"agent",body:reply,createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any())]});
  commentsAdded++;
