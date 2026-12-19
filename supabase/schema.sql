@@ -110,13 +110,13 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $sanad$
   select exists (
     select 1 from public.blocks b
     where (b.blocker_id = user_a and b.blocked_id = user_b)
        or (b.blocker_id = user_b and b.blocked_id = user_a)
   );
-$;
+$sanad$;
 revoke all on function public.sanad_users_blocked(uuid, uuid) from public;
 grant execute on function public.sanad_users_blocked(uuid, uuid) to authenticated;
 
