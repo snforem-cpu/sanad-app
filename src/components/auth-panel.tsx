@@ -51,6 +51,7 @@ export default function AuthPanel() {
       await appwriteAccount.createEmailPasswordSession({ email: email.trim(), password });
       const currentUser = await appwriteAccount.get();
       setUser(currentUser);
+      window.dispatchEvent(new Event("sanad-auth-changed"));
       setMessage(mode === "signup" ? "تم إنشاء حسابك وتسجيل الدخول بنجاح." : "تم تسجيل الدخول بنجاح.");
       setPassword("");
       setOpen(false);
@@ -66,6 +67,7 @@ export default function AuthPanel() {
     try {
       await appwriteAccount.deleteSession({ sessionId: "current" });
       setUser(null);
+      window.dispatchEvent(new Event("sanad-auth-changed"));
       setMessage("تم تسجيل الخروج.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "تعذر تسجيل الخروج.");
