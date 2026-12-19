@@ -24,9 +24,7 @@ export default function AuthPanel() {
       .catch(() => {
         if (mounted) setUser(null);
       });
-    return () => {
-      mounted = false;
-    };
+    return () => { mounted = false; };
   }, []);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -42,11 +40,7 @@ export default function AuthPanel() {
           name: displayName.trim() || "عضو سند",
         });
       }
-
-      await appwriteAccount.createEmailPasswordSession({
-        email: email.trim(),
-        password,
-      });
+      await appwriteAccount.createEmailPasswordSession({ email: email.trim(), password });
       const currentUser = await appwriteAccount.get();
       setUser(currentUser);
       setMessage(mode === "signup" ? "تم إنشاء حسابك وتسجيل الدخول بنجاح." : "تم تسجيل الدخول بنجاح.");
@@ -85,11 +79,11 @@ export default function AuthPanel() {
     <button type="button" onClick={() => setOpen(true)} className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-bold text-sanad-700">
       دخول / حساب جديد
     </button>
-    {open && <div className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-950/40 p-0 sm:items-center sm:p-4">
-      <form onSubmit={submit} className="w-full max-w-md rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-3xl">
-        <div className="mb-5 flex items-center justify-between">
+    {open && <div className="fixed inset-0 z-[60] flex items-end justify-center overflow-y-auto overscroll-contain bg-slate-950/50 p-0 sm:items-center sm:p-4">
+      <form onSubmit={submit} className="my-auto max-h-[92vh] max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl bg-white p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl">
+        <div className="mb-5 flex items-center justify-between gap-3">
           <div><h2 className="text-xl font-black">مرحباً بك في سند</h2><p className="mt-1 text-xs text-slate-500">حساب واحد للتعاون مع المجتمع</p></div>
-          <button type="button" onClick={() => { setOpen(false); setMessage(""); }} className="rounded-xl bg-slate-100 px-3 py-2 text-sm">إغلاق</button>
+          <button type="button" onClick={() => { setOpen(false); setMessage(""); }} className="shrink-0 rounded-xl bg-slate-100 px-3 py-2 text-sm">إغلاق</button>
         </div>
         <div className="mb-4 grid grid-cols-2 gap-2">
           <button type="button" onClick={() => setMode("signup")} className={`rounded-xl p-2 text-sm font-bold ${mode === "signup" ? "bg-emerald-50 text-sanad-700" : "bg-slate-50 text-slate-500"}`}>حساب جديد</button>
