@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { User } from "@supabase/supabase-js";
-import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
+import type { Models } from "appwrite";
+import { ID } from "appwrite";
+import { appwriteAccount } from "@/lib/appwrite";
 
 export default function AuthPanel() {
-  const supabase = getSupabaseBrowserClient();
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<Models.User<Models.Preferences> | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -16,62 +16,60 @@ export default function AuthPanel() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    if (!supabase) return;
     let mounted = true;
-    supabase.auth.getUser().then(({ data }) => {
-      if (mounted) setUser(data.user);
-    });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (mounted) setUser(session?.user ?? null);
-    });
+    appwriteAccount.get()
+      .then((currentUser) => {
+        if (mounted) setUser(currentUser);
+      })
+      .catch(() => {
+        if (mounted) setUser(null);
+      });
     return () => {
       mounted = false;
-      listener.subscription.unsubscribe();
     };
-  }, [supabase]);
+  }, []);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!supabase) return;
     setBusy(true);
     setMessage("");
     try {
       if (mode === "signup") {
-        const { data, error } = await supabase.auth.signUp({
+        await appwriteAccount.create({
+          userId: ID.unique(),
           email: email.trim(),
           password,
-          options: { data: { display_name: displayName.trim() || "عضو سند" } },
+          name: displayName.trim() || "عضو سند",
         });
-        if (error) throw error;
-        setMessage(data.session
-          ? "تم إنشاء الحساب وتسجيل الدخول."
-          : "تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد التسجيل.");
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password,
-        });
-        if (error) throw error;
-        setMessage("تم تسجيل الدخول بنجاح.");
       }
+
+      await appwriteAccount.createEmailPasswordSession({
+        email: email.trim(),
+        password,
+      });
+      const currentUser = await appwriteAccount.get();
+      setUser(currentUser);
+      setMessage(mode === "signup" ? "تم إنشاء حسابك وتسجيل الدخول بنجاح." : "تم تسجيل الدخول بنجاح.");
       setPassword("");
+      setOpen(false);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "تعذر إكمال العملية. حاول مرة أخرى.");
+      setMessage(error instanceof Error ? error.message : "تعذر إكمال العملية. تحقق من البيانات وحاول مرة أخرى.");
     } finally {
       setBusy(false);
     }
   }
 
   async function signOut() {
-    if (!supabase) return;
     setBusy(true);
-    const { error } = await supabase.auth.signOut();
-    setMessage(error ? error.message : "تم تسجيل الخروج.");
-    setBusy(false);
-  }
-
-  if (!supabase) {
-    return <span className="hidden text-xs text-slate-400 sm:inline">الحسابات ستُفعّل بعد ربط قاعدة البيانات</span>;
+    try {
+      await appwriteAccount.deleteSession({ sessionId: "current" });
+      setUser(null);
+      setMessage("تم تسجيل الخروج.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "تعذر تسجيل الخروج.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (user) {
@@ -99,7 +97,7 @@ export default function AuthPanel() {
         </div>
         {mode === "signup" && <label className="mb-3 block text-sm font-bold">الاسم المعروض<input value={displayName} onChange={e => setDisplayName(e.target.value)} maxLength={70} placeholder="كيف نُناديك؟" className="mt-2 w-full rounded-xl border border-slate-200 p-3 text-sm font-normal" /></label>}
         <label className="mb-3 block text-sm font-bold">البريد الإلكتروني<input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 p-3 text-sm font-normal" /></label>
-        <label className="block text-sm font-bold">كلمة المرور<input type="password" required minLength={6} autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={e => setPassword(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 p-3 text-sm font-normal" /><span className="mt-1 block text-[11px] font-normal text-slate-400">ستة أحرف على الأقل.</span></label>
+        <label className="block text-sm font-bold">كلمة المرور<input type="password" required minLength={8} autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={e => setPassword(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 p-3 text-sm font-normal" /><span className="mt-1 block text-[11px] font-normal text-slate-400">ثمانية أحرف على الأقل.</span></label>
         {message && <p role="status" className="mt-3 rounded-xl bg-slate-50 p-3 text-xs leading-6 text-slate-600">{message}</p>}
         <button disabled={busy} className="mt-5 w-full rounded-xl bg-sanad-600 py-3 font-bold text-white disabled:opacity-50">{busy ? "جارٍ التنفيذ..." : mode === "signup" ? "إنشاء الحساب" : "تسجيل الدخول"}</button>
       </form>
