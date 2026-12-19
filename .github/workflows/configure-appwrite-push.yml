@@ -1,0 +1,31 @@
+name: Configure SANAD Push Function
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/configure-appwrite-push.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  configure:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure message event and least-privilege scopes
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          APPWRITE_PROJECT_ID: "6b263b09001dc986c50a"
+          APPWRITE_FUNCTION_ID: "6b26a094002b222b2ef7"
+          APPWRITE_ENDPOINT: "https://fra.cloud.appwrite.io/v1"
+        run: |
+          set -euo pipefail
+          test -n "$APPWRITE_API_KEY"
+          headers=(-H "X-Appwrite-Project: $APPWRITE_PROJECT_ID" -H "X-Appwrite-Key: $APPWRITE_API_KEY" -H "Content-Type: application/json")
+          current="$(curl --silent --show-error --fail-with-body "${headers[@]}" "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID")"
+          echo "$current" | jq '{id,name,enabled,runtime,entrypoint,commands,providerRepositoryId,providerBranch,providerRootDirectory}'
+          payload="$(jq -n --arg name "SANAD Message Push" --arg runtime "node-26" --arg entrypoint "index.js" --arg commands "npm install" --argjson events '["tablesdb.sanad.tables.messages.rows.*.create"]' --argjson scopes '["rows.read","messaging.write"]' '{name:$name,runtime:$runtime,entrypoint:$entrypoint,commands:$commands,events:$events,scopes:$scopes,enabled:true,logging:true}')"
+          curl --silent --show-error --fail-with-body -X PUT "${headers[@]}" --data "$payload" "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID" | jq '{$id:.\$id,name,enabled,runtime,entrypoint,events,scopes,providerRepositoryId,providerBranch,providerRootDirectory}'
+          echo "Configured function event and scopes successfully."
