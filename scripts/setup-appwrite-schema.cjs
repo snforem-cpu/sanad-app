@@ -109,7 +109,7 @@ async function main() {
     await waitForReady(definition.key, repliesTableId);
   }
 
-  async function ensureIndex(targetTableId, indexKey, columns) {
+  async function ensureIndex(targetTableId, indexKey, columns, type = "key") {
     const indexes = await tables.listIndexes({ databaseId, tableId: targetTableId, total: false });
     if (indexes.indexes.some((index) => index.$id === indexKey || index.key === indexKey)) {
       console.log(`Index already exists in ${targetTableId}: ${indexKey}`);
@@ -120,7 +120,7 @@ async function main() {
         databaseId,
         tableId: targetTableId,
         key: indexKey,
-        type: "key",
+        type,
         columns,
         orders: columns.map(() => "ASC"),
       });
@@ -188,14 +188,14 @@ async function main() {
     { key: "reactionType", create: () => tables.createEnumColumn({ databaseId, tableId: interactionsTableId, key: "reactionType", elements: ["like", "endorse"], required: true }) },
   ]);
   await ensureIndex(interactionsTableId, "targetType_targetId_index", ["targetType", "targetId"]);
-  await ensureIndex(interactionsTableId, "interaction_unique_index", ["targetType", "targetId", "userId", "reactionType"]);
+  await ensureIndex(interactionsTableId, "interaction_unique_index", ["targetType", "targetId", "userId", "reactionType"], "unique");
 
   await ensureTable(followersTableId, "SANAD Question Followers", publicInteractionPermissions);
   await ensureColumns(followersTableId, [
     { key: "listingId", create: () => tables.createVarcharColumn({ databaseId, tableId: followersTableId, key: "listingId", size: 36, required: true }) },
     { key: "userId", create: () => tables.createVarcharColumn({ databaseId, tableId: followersTableId, key: "userId", size: 36, required: true }) },
   ]);
-  await ensureIndex(followersTableId, "question_follower_unique_index", ["listingId", "userId"]);
+  await ensureIndex(followersTableId, "question_follower_unique_index", ["listingId", "userId"], "unique");
   await ensureIndex(followersTableId, "question_followers_listing_index", ["listingId"]);
 
   console.log("SANAD question follows and unique reactions schema is ready.");
