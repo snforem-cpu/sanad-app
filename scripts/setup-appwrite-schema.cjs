@@ -6,6 +6,8 @@ const apiKey = process.env.APPWRITE_API_KEY;
 const databaseId = "sanad";
 const tableId = "listings";
 const repliesTableId = "replies";
+const conversationsTableId = "conversations";
+const messagesTableId = "messages";
 
 if (!endpoint || !projectId || !apiKey) {
   throw new Error("Missing Appwrite setup environment variables.");
@@ -121,6 +123,74 @@ async function main() {
   }
 
   console.log("SANAD Appwrite schema is ready: listings and public-readable, authenticated-write replies.");
+
+  async function ensureTable(tableId, name) {
+    const currentTables = await tables.listTables({ databaseId, total: false });
+    const found = currentTables.tables.find((item) => item.$id === tableId);
+    if (!found) {
+      console.log(`Creating ${tableId} table...`);
+      await tables.createTable({
+        databaseId,
+        tableId,
+        name,
+        rowSecurity: true,
+        permissions: [Permission.create(Role.users())],
+      });
+      return;
+    }
+    await tables.updateTable({
+      databaseId,
+      tableId,
+      name: found.name,
+      rowSecurity: true,
+      permissions: [Permission.create(Role.users())],
+    });
+  }
+
+  async function ensureColumns(targetTableId, definitions) {
+    const current = await tables.listColumns({ databaseId, tableId: targetTableId, total: false });
+    const keys = new Set(current.columns.map((column) => column.key));
+    for (const definition of definitions) {
+      if (keys.has(definition.key)) {
+        console.log(`Column already exists in ${targetTableId}: ${definition.key}`);
+        continue;
+      }
+      console.log(`Creating ${targetTableId} column: ${definition.key}`);
+      await definition.create();
+      await waitForReady(definition.key, targetTableId);
+    }
+  }
+
+  await ensureTable(conversationsTableId, "SANAD Conversations");
+  await ensureColumns(conversationsTableId, [
+    { key: "listingId", create: () => tables.createVarcharColumn({ databaseId, tableId: conversationsTableId, key: "listingId", size: 36, required: true }) },
+    { key: "listingTitle", create: () => tables.createVarcharColumn({ databaseId, tableId: conversationsTableId, key: "listingTitle", size: 160, required: true }) },
+    { key: "participantIds", create: () => tables.createVarcharColumn({ databaseId, tableId: conversationsTableId, key: "participantIds", size: 36, required: true, array: true }) },
+    { key: "createdAt", create: () => tables.createDatetimeColumn({ databaseId, tableId: conversationsTableId, key: "createdAt", required: true }) },
+    { key: "updatedAt", create: () => tables.createDatetimeColumn({ databaseId, tableId: conversationsTableId, key: "updatedAt", required: true }) },
+  ]);
+
+  await ensureTable(messagesTableId, "SANAD Messages");
+  await ensureColumns(messagesTableId, [
+    { key: "conversationId", create: () => tables.createVarcharColumn({ databaseId, tableId: messagesTableId, key: "conversationId", size: 36, required: true }) },
+    { key: "senderId", create: () => tables.createVarcharColumn({ databaseId, tableId: messagesTableId, key: "senderId", size: 36, required: true }) },
+    { key: "body", create: () => tables.createTextColumn({ databaseId, tableId: messagesTableId, key: "body", required: true }) },
+    { key: "createdAt", create: () => tables.createDatetimeColumn({ databaseId, tableId: messagesTableId, key: "createdAt", required: true }) },
+  ]);
+
+  for (const [targetTableId, indexKey, columns] of [
+    [conversationsTableId, "listingId_index", ["listingId"]],
+    [messagesTableId, "conversationId_index", ["conversationId"]],
+  ]) {
+    const indexes = await tables.listIndexes({ databaseId, tableId: targetTableId, total: false });
+    if (!indexes.indexes.some((index) => index.$id === indexKey)) {
+      await tables.createIndex({ databaseId, tableId: targetTableId, key: indexKey, type: "key", columns, orders: columns.map(() => "ASC") });
+      console.log(`Created ${targetTableId} index: ${indexKey}`);
+    }
+  }
+
+  console.log("SANAD messaging schema is ready: private conversations and messages.");
+
 
 }
 
