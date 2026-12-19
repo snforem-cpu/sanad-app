@@ -140,9 +140,9 @@ const SUDAN_CITIES = [
   "أبيي"
 ];
 
-type Props = { value: string; onChange: (value: string) => void };
+type Props = { value: string; onChange: (value: string) => void; label?: string; hint?: string };
 
-export default function CityPicker({ value, onChange }: Props) {
+export default function CityPicker({ value, onChange, label = "المدينة أو المنطقة", hint = "اكتب للبحث، أو اختر «أخرى» إذا لم تجد مدينتك." }: Props) {
   const [search, setSearch] = useState("");
   const [focused, setFocused] = useState(false);
   const [custom, setCustom] = useState(false);
@@ -168,7 +168,7 @@ export default function CityPicker({ value, onChange }: Props) {
 
   return (
     <div className="relative">
-      <label className="block text-sm font-bold">المدينة أو المنطقة</label>
+      <label className="block text-sm font-bold">{label}</label>
       {custom ? (
         <div className="mt-2">
           <input autoFocus value={value === "أخرى" ? "" : value} onChange={(e) => onChange(e.target.value)} placeholder="اكتب اسم مدينتك أو منطقتك" maxLength={80} className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm font-normal outline-none focus:border-emerald-400" />
@@ -195,7 +195,7 @@ export default function CityPicker({ value, onChange }: Props) {
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => choose("أخرى")} className="mt-1 block w-full rounded-lg border-t border-slate-100 px-3 py-3 text-right text-sm font-bold text-sanad-700 hover:bg-emerald-50">أخرى — اكتب اسم المدينة يدوياً</button>
             </div>
           )}
-          <p className="mt-1 text-[11px] font-normal text-slate-400">اكتب للبحث، أو اختر «أخرى» إذا لم تجد مدينتك.</p>
+          <p className="mt-1 text-[11px] font-normal text-slate-400">{hint}</p>
         </>
       )}
     </div>
