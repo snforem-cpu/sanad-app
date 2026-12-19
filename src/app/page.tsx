@@ -8,9 +8,11 @@ import AuthPanel from "@/components/auth-panel";
 const categories=["مساعدة وتطوع","خدمات منزلية","عمل ومهارات","تعليم ومعرفة","مشاريع وتعاون"];
 const icons=[HeartHandshake,Wrench,BriefcaseBusiness,BookOpen,Users];
 export default function Home(){
- const [items,setItems]=useState<Listing[]>([]),[query,setQuery]=useState(""),[kind,setKind]=useState<"all"|ListingKind>("all"),[show,setShow]=useState(false),[active,setActive]=useState<Listing|null>(null);\n const [feedStatus,setFeedStatus]=useState<"loading"|"ready"|"error">("loading");
+ const [items,setItems]=useState<Listing[]>([]),[query,setQuery]=useState(""),[kind,setKind]=useState<"all"|ListingKind>("all"),[show,setShow]=useState(false),[active,setActive]=useState<Listing|null>(null);
+ const [feedStatus,setFeedStatus]=useState<"loading"|"ready"|"error">("loading");
  const [form,setForm]=useState({kind:"request" as ListingKind,title:"",description:"",category:categories[0],skills:"",city:"أم درمان",remote:false,availability:"مرن",terms:"قابل للنقاش"});
- async function refreshListings(){setFeedStatus("loading");try{const remote=await listListings();setItems(remote);setFeedStatus("ready")}catch{setFeedStatus("error")}}\n useEffect(()=>{let mounted=true;listListings().then(remote=>{if(mounted){setItems(remote);setFeedStatus("ready")}}).catch(()=>{if(mounted)setFeedStatus("error")});return()=>{mounted=false}},[]);
+ async function refreshListings(){setFeedStatus("loading");try{const remote=await listListings();setItems(remote);setFeedStatus("ready")}catch{setFeedStatus("error")}}
+ useEffect(()=>{let mounted=true;listListings().then(remote=>{if(mounted){setItems(remote);setFeedStatus("ready")}}).catch(()=>{if(mounted)setFeedStatus("error")});return()=>{mounted=false}},[]);
 
  const filtered=useMemo(()=>items.filter(x=>(kind==="all"||x.kind===kind)&&(x.title+x.description+x.category+x.city+x.skills.join(" ")).toLocaleLowerCase("ar").includes(query.trim().toLocaleLowerCase("ar"))),[items,kind,query]);
  const matches=active?rankMatches(active,items):[];
