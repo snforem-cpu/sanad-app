@@ -138,7 +138,7 @@ async function main() {
 
   console.log("SANAD Appwrite schema is ready: listings and public-readable, authenticated-write replies.");
 
-  async function ensureTable(tableId, name) {
+  async function ensureTable(tableId, name, permissions = [Permission.create(Role.users())]) {
     const currentTables = await tables.listTables({ databaseId, total: false });
     const found = currentTables.tables.find((item) => item.$id === tableId);
     if (!found) {
@@ -148,7 +148,7 @@ async function main() {
         tableId,
         name,
         rowSecurity: true,
-        permissions: [Permission.create(Role.users())],
+        permissions,
       });
       return;
     }
@@ -157,7 +157,7 @@ async function main() {
       tableId,
       name: found.name,
       rowSecurity: true,
-      permissions: [Permission.create(Role.users())],
+      permissions,
     });
   }
 
@@ -174,6 +174,31 @@ async function main() {
       await waitForReady(definition.key, targetTableId);
     }
   }
+
+
+  const publicInteractionPermissions = [Permission.read(Role.any()), Permission.create(Role.users())];
+  const interactionsTableId = "interactions";
+  const followersTableId = "question_followers";
+
+  await ensureTable(interactionsTableId, "SANAD Interactions", publicInteractionPermissions);
+  await ensureColumns(interactionsTableId, [
+    { key: "targetType", create: () => tables.createEnumColumn({ databaseId, tableId: interactionsTableId, key: "targetType", elements: ["listing", "reply"], required: true }) },
+    { key: "targetId", create: () => tables.createVarcharColumn({ databaseId, tableId: interactionsTableId, key: "targetId", size: 36, required: true }) },
+    { key: "userId", create: () => tables.createVarcharColumn({ databaseId, tableId: interactionsTableId, key: "userId", size: 36, required: true }) },
+    { key: "reactionType", create: () => tables.createEnumColumn({ databaseId, tableId: interactionsTableId, key: "reactionType", elements: ["like", "endorse"], required: true }) },
+  ]);
+  await ensureIndex(interactionsTableId, "targetType_targetId_index", ["targetType", "targetId"]);
+  await ensureIndex(interactionsTableId, "interaction_unique_index", ["targetType", "targetId", "userId", "reactionType"]);
+
+  await ensureTable(followersTableId, "SANAD Question Followers", publicInteractionPermissions);
+  await ensureColumns(followersTableId, [
+    { key: "listingId", create: () => tables.createVarcharColumn({ databaseId, tableId: followersTableId, key: "listingId", size: 36, required: true }) },
+    { key: "userId", create: () => tables.createVarcharColumn({ databaseId, tableId: followersTableId, key: "userId", size: 36, required: true }) },
+  ]);
+  await ensureIndex(followersTableId, "question_follower_unique_index", ["listingId", "userId"]);
+  await ensureIndex(followersTableId, "question_followers_listing_index", ["listingId"]);
+
+  console.log("SANAD question follows and unique reactions schema is ready.");
 
   await ensureTable(conversationsTableId, "SANAD Conversations");
   await ensureColumns(conversationsTableId, [
