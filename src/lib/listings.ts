@@ -1,0 +1,87 @@
+import {
+  ID,
+  Permission,
+  Query,
+  Role,
+  TablesDB,
+} from "appwrite";
+import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
+import type { Listing, ListingKind } from "@/lib/matching";
+
+const tablesDB = new TablesDB(appwriteClient);
+const DATABASE_ID = "sanad";
+const TABLE_ID = "listings";
+
+type ListingRow = {
+  $id: string;
+  ownerId: string;
+  kind: ListingKind;
+  title: string;
+  description: string;
+  category: string;
+  skills: string[];
+  city: string;
+  remote: boolean;
+  availability: string;
+  terms: string;
+  createdAt: string;
+};
+
+function toListing(row: ListingRow): Listing {
+  return {
+    id: row.$id,
+    kind: row.kind,
+    title: row.title,
+    description: row.description,
+    category: row.category,
+    skills: Array.isArray(row.skills) ? row.skills : [],
+    city: row.city,
+    remote: row.remote,
+    availability: row.availability,
+    terms: row.terms,
+    createdAt: new Date(row.createdAt).toLocaleDateString("ar"),
+  };
+}
+
+export async function listListings(): Promise<Listing[]> {
+  const result = await tablesDB.listRows<ListingRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLE_ID,
+    queries: [Query.orderDesc("$createdAt"), Query.limit(100)],
+  });
+  return result.rows.map(toListing);
+}
+
+export async function createListing(
+  input: Omit<Listing, "id" | "createdAt">,
+): Promise<Listing> {
+  const user = await appwriteAccount.get();
+  const rowId = ID.unique();
+  const createdAt = new Date().toISOString();
+
+  const row = await tablesDB.createRow<ListingRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLE_ID,
+    rowId,
+    data: {
+      ownerId: user.$id,
+      kind: input.kind,
+      title: input.title.trim(),
+      description: input.description.trim(),
+      category: input.category,
+      skills: input.skills,
+      city: input.city,
+      remote: input.remote,
+      availability: input.availability,
+      terms: input.terms,
+      createdAt,
+    },
+    permissions: [
+      Permission.read(Role.any()),
+      Permission.update(Role.user(user.$id)),
+      Permission.delete(Role.user(user.$id)),
+    ],
+  });
+
+  return toListing(row);
+}
