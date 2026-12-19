@@ -1,0 +1,51 @@
+name: Verify SANAD Appwrite Push Function
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/verify-appwrite-function.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read Appwrite function configuration
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          APPWRITE_PROJECT_ID: "6b263b09001dc986c50a"
+          APPWRITE_FUNCTION_ID: "6b26a094002b222b2ef7"
+          APPWRITE_ENDPOINT: "https://fra.cloud.appwrite.io/v1"
+        run: |
+          set -euo pipefail
+          if [ -z "$APPWRITE_API_KEY" ]; then
+            echo "::error::APPWRITE_API_KEY secret is missing."
+            exit 1
+          fi
+
+          response="$(curl --silent --show-error --fail-with-body \
+            -H "X-Appwrite-Project: $APPWRITE_PROJECT_ID" \
+            -H "X-Appwrite-Key: $APPWRITE_API_KEY" \
+            -H "Content-Type: application/json" \
+            "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID")"
+
+          echo "$response" | jq '{
+            id, name, enabled, runtime, entrypoint, commands, path,
+            events, scopes, deploymentId, deploymentStatus,
+            providerRepositoryId, providerBranch, providerRootDirectory
+          }' | tee function-report.json
+
+          {
+            echo "## SANAD Appwrite Push Function"
+            echo '```json'
+            jq '{
+              id, name, enabled, runtime, entrypoint, commands, path,
+              events, scopes, deploymentId, deploymentStatus,
+              providerRepositoryId, providerBranch, providerRootDirectory
+            }' function-report.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
