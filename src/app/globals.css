@@ -13,3 +13,18 @@ img, video, canvas, iframe { max-width: 100%; }
 button { -webkit-tap-highlight-color: transparent; }
 
 :focus-visible { outline: 3px solid #2f8f68; outline-offset: 3px; }
+
+
+/* Mobile-first app layout */
+html { scroll-padding-top: 5rem; }
+body { -webkit-text-size-adjust: 100%; }
+button, a, input, textarea, select { touch-action: manipulation; }
+input, textarea, select { font-size: 16px; }
+.mobile-bottom-nav { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+.mobile-sheet { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+@media (max-width: 639px) {
+  h1, h2, h3, p, article, section { overflow-wrap: anywhere; }
+  button, a { -webkit-tap-highlight-color: transparent; }
+  button { min-height: 40px; }
+  section[id] { scroll-margin-top: 5rem; }
+}
