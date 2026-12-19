@@ -9,6 +9,7 @@ create table public.profiles (
  city text not null default '',
  skills text[] not null default '{}',
  availability text not null default 'مرن',
+ is_public boolean not null default false,
  created_at timestamptz not null default now(),
  updated_at timestamptz not null default now()
 );
@@ -89,7 +90,9 @@ alter table public.messages enable row level security;
 alter table public.reports enable row level security;
 alter table public.blocks enable row level security;
 alter table public.reviews enable row level security;
-create policy "profiles read authenticated" on public.profiles for select to authenticated using(true);
+drop policy if exists "profiles read authenticated" on public.profiles;
+create policy "profiles read own or public" on public.profiles
+ for select to authenticated using (auth.uid() = id or is_public = true);
 create policy "profile insert own" on public.profiles for insert to authenticated with check(auth.uid()=id);
 create policy "profile update own" on public.profiles for update to authenticated using(auth.uid()=id) with check(auth.uid()=id);
 create policy "listings read open or owned" on public.listings for select to authenticated using(status='open' or owner_id=auth.uid());
@@ -101,9 +104,49 @@ create policy "matches visible to listing owners" on public.matches for select t
  or exists(select 1 from public.listings l where l.id=offer_id and l.owner_id=auth.uid())
 );
 create policy "conversation participants read" on public.conversations for select to authenticated using(auth.uid() in(participant_a,participant_b));
-create policy "conversation participants create" on public.conversations for insert to authenticated with check(auth.uid() in(participant_a,participant_b));
-create policy "message participants read" on public.messages for select to authenticated using(exists(select 1 from public.conversations c where c.id=conversation_id and auth.uid() in(c.participant_a,c.participant_b)));
-create policy "message sender insert" on public.messages for insert to authenticated with check(sender_id=auth.uid() and exists(select 1 from public.conversations c where c.id=conversation_id and auth.uid() in(c.participant_a,c.participant_b)));
+drop policy if exists "conversation participants create" on public.conversations;
+create policy "conversation participants create" on public.conversations
+ for insert to authenticated with check (
+   auth.uid() in (participant_a, participant_b)
+   and exists (
+     select 1 from public.listings l
+     where l.id = listing_id
+       and l.owner_id in (participant_a, participant_b)
+       and l.status in ('open', 'matched', 'in_progress')
+   )
+   and not exists (
+     select 1 from public.blocks b
+     where (b.blocker_id = participant_a and b.blocked_id = participant_b)
+        or (b.blocker_id = participant_b and b.blocked_id = participant_a)
+   )
+ );
+drop policy if exists "message participants read" on public.messages;
+create policy "message participants read" on public.messages for select to authenticated using(
+ exists(
+   select 1 from public.conversations c
+   where c.id = conversation_id
+     and auth.uid() in (c.participant_a, c.participant_b)
+     and not exists (
+       select 1 from public.blocks b
+       where (b.blocker_id = c.participant_a and b.blocked_id = c.participant_b)
+          or (b.blocker_id = c.participant_b and b.blocked_id = c.participant_a)
+     )
+ )
+);
+drop policy if exists "message sender insert" on public.messages;
+create policy "message sender insert" on public.messages for insert to authenticated with check(
+ sender_id = auth.uid()
+ and exists(
+   select 1 from public.conversations c
+   where c.id = conversation_id
+     and auth.uid() in (c.participant_a, c.participant_b)
+     and not exists (
+       select 1 from public.blocks b
+       where (b.blocker_id = c.participant_a and b.blocked_id = c.participant_b)
+          or (b.blocker_id = c.participant_b and b.blocked_id = c.participant_a)
+     )
+ )
+);
 create policy "report own insert" on public.reports for insert to authenticated with check(reporter_id=auth.uid());
 create policy "report own read" on public.reports for select to authenticated using(reporter_id=auth.uid());
 create policy "block owner control" on public.blocks for all to authenticated using(blocker_id=auth.uid()) with check(blocker_id=auth.uid());
