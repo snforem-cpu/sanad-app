@@ -5,21 +5,19 @@ This Appwrite Function sends a privacy-preserving push notification to the other
 ## Function configuration
 
 - Name: `SANAD Message Push`
-- Runtime: Node.js 22 (or the newest Node.js runtime offered by the Appwrite project)
+- Runtime: Node.js 22 (or a newer supported Node.js runtime)
 - Root directory: `functions/message-push`
 - Entrypoint: `index.js`
 - Build command: `npm install`
 - Event: `tablesdb.sanad.tables.messages.rows.*.create`
 
-Appwrite Functions provide the ephemeral key in the `x-appwrite-key` request header. The function uses that key and the function's configured scopes; do not add a permanent API key to the function or browser.
+Appwrite Functions provide an ephemeral key in the `x-appwrite-key` request header. The function uses that key and the function's configured scopes; do not add a permanent API key to the function or browser.
 
 ## Required function scopes
 
 Grant only:
-- `databases.read` (to read the conversation row)
+- `rows.read` (to read the conversation row)
 - `messaging.write` (to create push messages)
-
-If the Appwrite console presents granular scopes for TablesDB, choose the read scope for database rows and the write scope for messaging.
 
 ## Push provider
 
