@@ -79,8 +79,8 @@ export default function AuthPanel() {
     <button type="button" onClick={() => setOpen(true)} className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-bold text-sanad-700">
       دخول / حساب جديد
     </button>
-    {open && <div className="fixed inset-0 z-[60] flex items-end justify-center overflow-y-auto overscroll-contain bg-slate-950/50 p-0 sm:items-center sm:p-4">
-      <form onSubmit={submit} className="my-auto max-h-[92vh] max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl bg-white p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl">
+    {open && <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto overscroll-contain bg-slate-950/60 p-3 sm:p-4">
+      <form onSubmit={submit} className="max-h-[calc(100dvh-1.5rem)] w-full max-w-md shrink-0 overflow-y-auto overscroll-contain rounded-3xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:max-h-[min(90vh,760px)] sm:p-6">
         <div className="mb-5 flex items-center justify-between gap-3">
           <div><h2 className="text-xl font-black">مرحباً بك في سند</h2><p className="mt-1 text-xs text-slate-500">حساب واحد للتعاون مع المجتمع</p></div>
           <button type="button" onClick={() => { setOpen(false); setMessage(""); }} className="shrink-0 rounded-xl bg-slate-100 px-3 py-2 text-sm">إغلاق</button>
