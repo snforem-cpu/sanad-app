@@ -17,7 +17,7 @@ Appwrite Functions provide an ephemeral key in the `x-appwrite-key` request head
 
 Grant only:
 - `rows.read` (to read the conversation row)
-- `messaging.write` (to create push messages)
+- `messages.write` (to create push messages)
 
 ## Push provider
 
