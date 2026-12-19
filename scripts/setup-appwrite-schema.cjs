@@ -5,6 +5,7 @@ const projectId = process.env.APPWRITE_PROJECT_ID;
 const apiKey = process.env.APPWRITE_API_KEY;
 const databaseId = "sanad";
 const tableId = "listings";
+const repliesTableId = "replies";
 
 if (!endpoint || !projectId || !apiKey) {
   throw new Error("Missing Appwrite setup environment variables.");
@@ -13,9 +14,9 @@ if (!endpoint || !projectId || !apiKey) {
 const client = new Client().setEndpoint(endpoint).setProject(projectId).setKey(apiKey);
 const tables = new TablesDB(client);
 
-async function waitForReady(key) {
+async function waitForReady(key, targetTableId = tableId) {
   for (let attempt = 0; attempt < 30; attempt += 1) {
-    const column = await tables.getColumn({ databaseId, tableId, key });
+    const column = await tables.getColumn({ databaseId, tableId: targetTableId, key });
     if (column.status === "available") return;
     if (column.status === "failed") throw new Error(`Column ${key} failed: ${column.error || "unknown error"}`);
     await new Promise((resolve) => setTimeout(resolve, 2000));
@@ -67,7 +68,60 @@ async function main() {
     await waitForReady(definition.key);
   }
 
-  console.log("SANAD Appwrite schema is ready. New posts support request, offer, and question post types.");
+  const allTables = await tables.listTables({ databaseId, total: false });
+  let repliesTable = allTables.tables.find((item) => item.$id === repliesTableId);
+  if (!repliesTable) {
+    console.log("Creating replies table...");
+    repliesTable = await tables.createTable({
+      databaseId,
+      tableId: repliesTableId,
+      name: "SANAD Replies",
+      rowSecurity: true,
+      permissions: [Permission.read(Role.any()), Permission.create(Role.users())],
+    });
+  } else {
+    await tables.updateTable({
+      databaseId,
+      tableId: repliesTableId,
+      name: repliesTable.name,
+      rowSecurity: true,
+      permissions: [Permission.read(Role.any()), Permission.create(Role.users())],
+    });
+  }
+
+  const replyDefinitions = [
+    { key: "listingId", create: () => tables.createVarcharColumn({ databaseId, tableId: repliesTableId, key: "listingId", size: 36, required: true }) },
+    { key: "ownerId", create: () => tables.createVarcharColumn({ databaseId, tableId: repliesTableId, key: "ownerId", size: 36, required: true }) },
+    { key: "body", create: () => tables.createTextColumn({ databaseId, tableId: repliesTableId, key: "body", required: true }) },
+    { key: "createdAt", create: () => tables.createDatetimeColumn({ databaseId, tableId: repliesTableId, key: "createdAt", required: true }) },
+  ];
+  const replyColumns = await tables.listColumns({ databaseId, tableId: repliesTableId, total: false });
+  const replyColumnKeys = new Set(replyColumns.columns.map((column) => column.key));
+  for (const definition of replyDefinitions) {
+    if (replyColumnKeys.has(definition.key)) {
+      console.log(`Reply column already exists: ${definition.key}`);
+      continue;
+    }
+    console.log(`Creating reply column: ${definition.key}`);
+    await definition.create();
+    await waitForReady(definition.key, repliesTableId);
+  }
+
+  const replyIndexes = await tables.listIndexes({ databaseId, tableId: repliesTableId, total: false });
+  if (!replyIndexes.indexes.some((index) => index.$id === "listingId_index")) {
+    console.log("Creating replies listingId index...");
+    await tables.createIndex({
+      databaseId,
+      tableId: repliesTableId,
+      key: "listingId_index",
+      type: "key",
+      columns: ["listingId"],
+      orders: ["ASC"],
+    });
+  }
+
+  console.log("SANAD Appwrite schema is ready: listings and public-readable, authenticated-write replies.");
+
 }
 
 main().catch((error) => {
