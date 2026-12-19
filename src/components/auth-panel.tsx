@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Models } from "appwrite";
 import { ID } from "appwrite";
 import { appwriteAccount } from "@/lib/appwrite";
@@ -14,6 +15,13 @@ export default function AuthPanel() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [open]);
 
   useEffect(() => {
     let mounted = true;
@@ -79,7 +87,7 @@ export default function AuthPanel() {
     <button type="button" onClick={() => setOpen(true)} className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-bold text-sanad-700">
       دخول / حساب جديد
     </button>
-    {open && <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto overscroll-contain bg-slate-950/60 p-3 sm:p-4">
+    {open && typeof document !== "undefined" && createPortal(<div onClick={(event) => { if (event.target === event.currentTarget) { setOpen(false); setMessage(""); } }} className="fixed inset-0 z-[9999] flex min-h-[100dvh] items-center justify-center overflow-y-auto overscroll-contain bg-slate-950/70 p-3 sm:p-4">
       <form onSubmit={submit} className="max-h-[calc(100dvh-1.5rem)] w-full max-w-md shrink-0 overflow-y-auto overscroll-contain rounded-3xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:max-h-[min(90vh,760px)] sm:p-6">
         <div className="mb-5 flex items-center justify-between gap-3">
           <div><h2 className="text-xl font-black">مرحباً بك في سند</h2><p className="mt-1 text-xs text-slate-500">حساب واحد للتعاون مع المجتمع</p></div>
@@ -95,6 +103,6 @@ export default function AuthPanel() {
         {message && <p role="status" className="mt-3 rounded-xl bg-slate-50 p-3 text-xs leading-6 text-slate-600">{message}</p>}
         <button disabled={busy} className="mt-5 w-full rounded-xl bg-sanad-600 py-3 font-bold text-white disabled:opacity-50">{busy ? "جارٍ التنفيذ..." : mode === "signup" ? "إنشاء الحساب" : "تسجيل الدخول"}</button>
       </form>
-    </div>}
+    </div>, document.body)}
   </>;
 }
