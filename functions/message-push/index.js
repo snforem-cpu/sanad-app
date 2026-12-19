@@ -12,6 +12,7 @@ export default async ({ req, res, log, error }) => {
     const senderId = message?.senderId;
     const listingId = message?.listingId;
     const replyOwnerId = message?.ownerId;
+    const updatedQuestionId = message?.postType === "question" ? messageId : null;
 
     if (!messageId) return res.json({ ok: true, skipped: "not-a-supported-row" });
 
@@ -24,6 +25,26 @@ export default async ({ req, res, log, error }) => {
     const messaging = new Messaging(client);
 
     // A new answer on a community question notifies every member following that question.
+    if (updatedQuestionId && replyOwnerId && !conversationId && !listingId) {
+      const followers = await tables.listRows({
+        databaseId: DATABASE_ID,
+        tableId: "question_followers",
+        queries: [Query.equal("listingId", [updatedQuestionId]), Query.limit(500)],
+      });
+      const recipients = [...new Set(followers.rows.map((row) => row.userId).filter((userId) => userId && userId !== replyOwnerId))];
+      if (!recipients.length) return res.json({ ok: true, skipped: "no-question-followers" });
+      await messaging.createPush({
+        messageId: ID.unique(),
+        title: "تم تحديث سؤال تتابعه",
+        body: "أجرى صاحب السؤال تحديثاً جديداً على منشوره في سند.",
+        users: recipients,
+        data: { type: "question_update", listingId: updatedQuestionId, updateId: messageId },
+        priority: "high",
+      });
+      log(`Question edit notification queued for ${recipients.length} follower(s).`);
+      return res.json({ ok: true, notified: recipients.length });
+    }
+
     if (listingId && replyOwnerId && !conversationId) {
       const followers = await tables.listRows({
         databaseId: DATABASE_ID,
