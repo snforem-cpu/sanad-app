@@ -66,11 +66,16 @@ export default function MessagingCenter({ open, onClose, initialConversationId }
     const load = () => refreshMessages(selectedId).catch(() => {
       if (mounted) setError("تعذر تحميل رسائل هذه المحادثة.");
     });
+    const onIncomingMessage = (event: Event) => {
+      const message = (event as CustomEvent<DirectMessage>).detail;
+      if (message?.conversationId === selectedId) load();
+      void refreshConversations();
+    };
     load();
-    const timer = window.setInterval(load, 8000);
+    window.addEventListener("sanad-message-received", onIncomingMessage);
     return () => {
       mounted = false;
-      window.clearInterval(timer);
+      window.removeEventListener("sanad-message-received", onIncomingMessage);
     };
   }, [open, selectedId, refreshMessages]);
 
