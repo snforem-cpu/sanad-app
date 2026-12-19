@@ -12,6 +12,8 @@ type ConversationRow = Models.Row & {
   listingId: string;
   listingTitle: string;
   participantIds: string[];
+  participantOneId?: string;
+  participantTwoId?: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -80,7 +82,6 @@ export async function startConversation(listingId: string): Promise<Conversation
     tableId: CONVERSATIONS,
     queries: [
       Query.equal("listingId", [listingId]),
-      Query.contains("participantIds", user.$id),
       Query.limit(100),
     ],
   });
@@ -100,6 +101,8 @@ export async function startConversation(listingId: string): Promise<Conversation
       listingId,
       listingTitle: listing.title,
       participantIds: participants,
+      participantOneId: user.$id,
+      participantTwoId: listing.ownerId,
       createdAt: now,
       updatedAt: now,
     },
@@ -115,17 +118,13 @@ export async function startConversation(listingId: string): Promise<Conversation
 
 export async function listMyConversations(): Promise<Conversation[]> {
   const user = await appwriteAccount.get();
-  const result = await db.listRows<ConversationRow>({
-    databaseId: DATABASE_ID,
-    tableId: CONVERSATIONS,
-    queries: [
-      Query.contains("participantIds", user.$id),
-      Query.limit(100),
-    ],
-  });
-  return result.rows
-    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
-    .map(toConversation);
+  const [asFirst, asSecond] = await Promise.all([
+    db.listRows<ConversationRow>({ databaseId: DATABASE_ID, tableId: CONVERSATIONS, queries: [Query.equal("participantOneId", [user.$id]), Query.limit(100)] }),
+    db.listRows<ConversationRow>({ databaseId: DATABASE_ID, tableId: CONVERSATIONS, queries: [Query.equal("participantTwoId", [user.$id]), Query.limit(100)] }),
+  ]);
+  const unique = new Map<string, ConversationRow>();
+  for (const row of [...asFirst.rows, ...asSecond.rows]) unique.set(row.$id, row);
+  return [...unique.values()].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).map(toConversation);
 }
 
 export async function listMessages(conversationId: string): Promise<DirectMessage[]> {
