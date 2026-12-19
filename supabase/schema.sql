@@ -103,7 +103,15 @@ create policy "matches visible to listing owners" on public.matches for select t
  exists(select 1 from public.listings l where l.id=request_id and l.owner_id=auth.uid())
  or exists(select 1 from public.listings l where l.id=offer_id and l.owner_id=auth.uid())
 );
-create policy "conversation participants read" on public.conversations for select to authenticated using(auth.uid() in(participant_a,participant_b));
+drop policy if exists "conversation participants read" on public.conversations;
+create policy "conversation participants read" on public.conversations for select to authenticated using(
+ auth.uid() in (participant_a, participant_b)
+ and not exists (
+   select 1 from public.blocks b
+   where (b.blocker_id = participant_a and b.blocked_id = participant_b)
+      or (b.blocker_id = participant_b and b.blocked_id = participant_a)
+ )
+);
 drop policy if exists "conversation participants create" on public.conversations;
 create policy "conversation participants create" on public.conversations
  for insert to authenticated with check (
