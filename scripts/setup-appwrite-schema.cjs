@@ -180,6 +180,8 @@ async function main() {
     { key: "listingId", create: () => tables.createVarcharColumn({ databaseId, tableId: conversationsTableId, key: "listingId", size: 36, required: true }) },
     { key: "listingTitle", create: () => tables.createVarcharColumn({ databaseId, tableId: conversationsTableId, key: "listingTitle", size: 160, required: true }) },
     { key: "participantIds", create: () => tables.createVarcharColumn({ databaseId, tableId: conversationsTableId, key: "participantIds", size: 36, required: true, array: true }) },
+    { key: "participantOneId", create: () => tables.createVarcharColumn({ databaseId, tableId: conversationsTableId, key: "participantOneId", size: 36, required: false }) },
+    { key: "participantTwoId", create: () => tables.createVarcharColumn({ databaseId, tableId: conversationsTableId, key: "participantTwoId", size: 36, required: false }) },
     { key: "createdAt", create: () => tables.createDatetimeColumn({ databaseId, tableId: conversationsTableId, key: "createdAt", required: true }) },
     { key: "updatedAt", create: () => tables.createDatetimeColumn({ databaseId, tableId: conversationsTableId, key: "updatedAt", required: true }) },
   ]);
@@ -193,7 +195,6 @@ async function main() {
   ]);
 
   await ensureIndex(conversationsTableId, "listingId_index", ["listingId"]);
-  await ensureIndex(conversationsTableId, "participantIds_index", ["participantIds"]);
   await ensureIndex(messagesTableId, "conversationId_index", ["conversationId"]);
 
   console.log("SANAD messaging schema is ready: private conversations and messages.");
