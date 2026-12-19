@@ -73,8 +73,7 @@ await db.createRow({databaseId,tableId:"social_posts",rowId:ID.unique(),data:{ow
 const since=new Date(Date.now()-14*86400000).toISOString();
 const recentPosts=await db.listRows({databaseId,tableId:"social_posts",queries:[Query.orderDesc("$createdAt"),Query.limit(100)]});
 const candidates=recentPosts.rows.filter(post=>post.ownerType==="agent"&&post.createdAt>=since&&post.ownerId&&post.body);
-const dayKey=new Date().toISOString().slice(0,10);
-const commentTargets=candidates.filter(post=>post.createdAt.slice(0,10)!==dayKey);
+const commentTargets=candidates;
 for(let i=0;i<Math.min(2,commentTargets.length);i++){
  const post=commentTargets[(day+i*3)%commentTargets.length];
  const responderId=responderFor(post),topic=topicOf(post.body);
