@@ -111,9 +111,14 @@ async function main() {
 
   async function ensureIndex(targetTableId, indexKey, columns, type = "key") {
     const indexes = await tables.listIndexes({ databaseId, tableId: targetTableId, total: false });
-    if (indexes.indexes.some((index) => index.$id === indexKey || index.key === indexKey)) {
+    const existingIndex = indexes.indexes.find((index) => index.$id === indexKey || index.key === indexKey);
+    if (existingIndex && existingIndex.type === type) {
       console.log(`Index already exists in ${targetTableId}: ${indexKey}`);
       return;
+    }
+    if (existingIndex && type === "unique" && existingIndex.type !== "unique") {
+      console.log(`Replacing non-unique index with unique index: ${indexKey}`);
+      await tables.deleteIndex({ databaseId, tableId: targetTableId, key: indexKey });
     }
     try {
       await tables.createIndex({
@@ -143,13 +148,13 @@ async function main() {
     const found = currentTables.tables.find((item) => item.$id === tableId);
     if (!found) {
       console.log(`Creating ${tableId} table...`);
-      await tables.createTable({
-        databaseId,
-        tableId,
-        name,
-        rowSecurity: true,
-        permissions,
-      });
+      try {
+        await tables.createTable({ databaseId, tableId, name, rowSecurity: true, permissions });
+      } catch (error) {
+        if (error.code !== 409 && error.type !== "table_already_exists") throw error;
+        const raced = await tables.getTable({ databaseId, tableId });
+        await tables.updateTable({ databaseId, tableId, name: raced.name, rowSecurity: true, permissions });
+      }
       return;
     }
     await tables.updateTable({
@@ -176,7 +181,7 @@ async function main() {
   }
 
 
-  const publicInteractionPermissions = [Permission.read(Role.any()), Permission.create(Role.users())];
+  const publicInteractionPermissions = [Permission.read(Role.any()), Permission.create(Role.users()), Permission.update(Role.users()), Permission.delete(Role.users())];
   const interactionsTableId = "interactions";
   const followersTableId = "question_followers";
 
