@@ -71,15 +71,15 @@ const agent=await db.getRow({databaseId,tableId:"social_agents",rowId:id});
 await db.createRow({databaseId,tableId:"social_posts",rowId:ID.unique(),data:{ownerId:id,ownerName:agent.name,ownerType:"agent",body:content[id][index],mediaId:"",mediaType:"",createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any())]});published++;
 }
 const since=new Date(Date.now()-14*86400000).toISOString();
-const recentPosts=await db.listRows({databaseId,tableId:"social_posts",queries:[Query.equal("ownerType",["agent"]),Query.greaterThanEqual("createdAt",since),Query.orderDesc("createdAt"),Query.limit(100)]});
-const candidates=recentPosts.rows.filter(post=>post.ownerId&&post.body);
+const recentPosts=await db.listRows({databaseId,tableId:"social_posts",queries:[Query.orderDesc("$createdAt"),Query.limit(100)]});
+const candidates=recentPosts.rows.filter(post=>post.ownerType==="agent"&&post.createdAt>=since&&post.ownerId&&post.body);
 const dayKey=new Date().toISOString().slice(0,10);
 const commentTargets=candidates.filter(post=>post.createdAt.slice(0,10)!==dayKey);
 for(let i=0;i<Math.min(2,commentTargets.length);i++){
  const post=commentTargets[(day+i*3)%commentTargets.length];
  const responderId=responderFor(post),topic=topicOf(post.body);
- const existing=await db.listRows({databaseId,tableId:"social_comments",queries:[Query.equal("postId",[post.$id]),Query.equal("ownerId",[responderId]),Query.limit(10)]});
- if(existing.rows.length)continue;
+ const existing=await db.listRows({databaseId,tableId:"social_comments",queries:[Query.equal("postId",[post.$id]),Query.limit(100)]});
+ if(existing.rows.some(row=>row.ownerId===responderId))continue;
  const reply=replies[responderId].find(([t])=>t===topic)?.[1]||replies[responderId][0][1];
  await db.createRow({databaseId,tableId:"social_comments",rowId:ID.unique(),data:{postId:post.$id,ownerId:responderId,ownerName:(await db.getRow({databaseId,tableId:"social_agents",rowId:responderId})).name,ownerType:"agent",body:reply,createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any())]});
  commentsAdded++;
