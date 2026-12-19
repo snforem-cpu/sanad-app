@@ -1,0 +1,36 @@
+name: SANAD Community Personas
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "15 7 * * *"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/seed-community-agents.cjs"
+      - "scripts/publish-community-agents.cjs"
+      - ".github/workflows/community-personas.yml"
+permissions:
+  contents: read
+jobs:
+  community:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Appwrite server SDK
+        run: npm install --no-save --no-package-lock node-appwrite
+      - name: Seed community personas
+        env:
+          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
+          APPWRITE_PROJECT_ID: 6b263b09001dc986c50a
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+        run: node scripts/seed-community-agents.cjs
+      - name: Publish interest-based discussions
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
+          APPWRITE_PROJECT_ID: 6b263b09001dc986c50a
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+        run: node scripts/publish-community-agents.cjs
