@@ -41,6 +41,7 @@ async function main() {
 
   const definitions = [
     { key: "ownerId", create: () => tables.createVarcharColumn({ databaseId, tableId, key: "ownerId", size: 36, required: true }) },
+    { key: "postType", create: () => tables.createVarcharColumn({ databaseId, tableId, key: "postType", size: 20, required: false }) },
     { key: "kind", create: () => tables.createEnumColumn({ databaseId, tableId, key: "kind", elements: ["request", "offer"], required: true }) },
     { key: "title", create: () => tables.createVarcharColumn({ databaseId, tableId, key: "title", size: 160, required: true }) },
     { key: "description", create: () => tables.createTextColumn({ databaseId, tableId, key: "description", required: true }) },
@@ -66,7 +67,7 @@ async function main() {
     await waitForReady(definition.key);
   }
 
-  console.log("SANAD Appwrite schema is ready.");
+  console.log("SANAD Appwrite schema is ready. New posts support request, offer, and question post types.");
 }
 
 main().catch((error) => {
