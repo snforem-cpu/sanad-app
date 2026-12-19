@@ -1,6 +1,6 @@
 "use client";
 import { useEffect,useMemo,useState } from "react";
-import { ArrowLeft,Bell,BookOpen,BriefcaseBusiness,CheckCircle2,HeartHandshake,MapPin,MessageCircle,Plus,Search,ShieldCheck,Sparkles,Users,Wrench,X } from "lucide-react";
+import { ArrowLeft,BookOpen,BriefcaseBusiness,CheckCircle2,HeartHandshake,MapPin,MessageCircle,Plus,Search,ShieldCheck,Sparkles,Users,Wrench,X } from "lucide-react";
 import { rankMatches,type Listing,type ListingKind,type PostType } from "@/lib/matching";
 import { sampleListings } from "@/lib/sample-data";
 import { createListing, listListings } from "@/lib/listings";
