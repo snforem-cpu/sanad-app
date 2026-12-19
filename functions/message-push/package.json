@@ -1,0 +1,12 @@
+{
+  "name": "sanad-message-push",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "node-appwrite": "^21.0.0"
+  }
+}
