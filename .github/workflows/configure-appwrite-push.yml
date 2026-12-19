@@ -25,7 +25,8 @@ jobs:
           test -n "$APPWRITE_API_KEY"
           headers=(-H "X-Appwrite-Project: $APPWRITE_PROJECT_ID" -H "X-Appwrite-Key: $APPWRITE_API_KEY" -H "Content-Type: application/json")
           current="$(curl --silent --show-error --fail-with-body "${headers[@]}" "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID")"
-          echo "$current" | jq '{id,name,enabled,runtime,entrypoint,commands,providerRepositoryId,providerBranch,providerRootDirectory}'
-          payload="$(jq -n --arg name "SANAD Message Push" --arg runtime "node-26" --arg entrypoint "index.js" --arg commands "npm install" --argjson events '["tablesdb.sanad.tables.messages.rows.*.create"]' --argjson scopes '["rows.read","messaging.write"]' '{name:$name,runtime:$runtime,entrypoint:$entrypoint,commands:$commands,events:$events,scopes:$scopes,enabled:true,logging:true}')"
-          curl --silent --show-error --fail-with-body -X PUT "${headers[@]}" --data "$payload" "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID" | jq '{$id:.\$id,name,enabled,runtime,entrypoint,events,scopes,providerRepositoryId,providerBranch,providerRootDirectory}'
+          echo "$current" | jq '{id,name,enabled,runtime,entrypoint,commands,providerRepositoryId,providerBranch,providerRootDirectory,events,scopes}'
+          payload="$(jq -n --arg name "SANAD Message Push" --argjson events '["tablesdb.sanad.tables.messages.rows.*.create"]' --argjson scopes '["rows.read","messaging.write"]' '{name:$name,events:$events,scopes:$scopes,enabled:true,logging:true}')"
+          response="$(curl --silent --show-error --fail-with-body -X PATCH "${headers[@]}" --data "$payload" "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID")"
+          echo "$response" | jq '{id,name,enabled,runtime,entrypoint,events,scopes,providerRepositoryId,providerBranch,providerRootDirectory}'
           echo "Configured function event and scopes successfully."
