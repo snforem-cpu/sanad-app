@@ -1,11 +1,6 @@
 name: Configure Appwrite TablesDB
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "scripts/setup-appwrite-schema.cjs"
-      - ".github/workflows/appwrite-schema.yml"
   workflow_dispatch:
 
 permissions:
