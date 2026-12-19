@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { appwriteAccount } from "@/lib/appwrite";
+import { Push } from "appwrite";
+import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 import { subscribeToIncomingMessages, type DirectMessage } from "@/lib/messaging";
 
 type Props = { onOpenInbox: (conversationId: string | null) => void };
@@ -10,6 +11,8 @@ export default function MessagingNotifications({ onOpenInbox }: Props) {
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">("default");
   const [notice, setNotice] = useState<DirectMessage | null>(null);
   const unsubscribe = useRef<(() => void) | null>(null);
+  const pushUnsubscribe = useRef<(() => void) | null>(null);
+  const handledMessageIds = useRef(new Set<string>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -20,41 +23,94 @@ export default function MessagingNotifications({ onOpenInbox }: Props) {
     }
 
     let active = true;
+
+    const showIncoming = (message: DirectMessage) => {
+      if (!message.id || handledMessageIds.current.has(message.id)) return;
+      handledMessageIds.current.add(message.id);
+      if (handledMessageIds.current.size > 300) {
+        const oldest = handledMessageIds.current.values().next().value;
+        if (oldest) handledMessageIds.current.delete(oldest);
+      }
+
+      window.dispatchEvent(new CustomEvent("sanad-message-received", { detail: message }));
+      setNotice(message);
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => setNotice(null), 7000);
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification("رسالة جديدة في سند", {
+          body: message.body.slice(0, 120),
+          tag: `sanad-${message.conversationId}`,
+        });
+      }
+    };
+
     const connect = async () => {
-      if (unsubscribe.current || !active) return;
+      if (!active || unsubscribe.current || pushUnsubscribe.current) return;
+
       try {
         const user = await appwriteAccount.get();
-        if (!active || unsubscribe.current) return;
+        if (!active) return;
+
+        // Realtime is retained as a fallback if the Push connection is unavailable.
         unsubscribe.current = subscribeToIncomingMessages(user.$id, (message) => {
-          window.dispatchEvent(new CustomEvent("sanad-message-received", { detail: message }));
-          setNotice(message);
-          if (timer.current) clearTimeout(timer.current);
-          timer.current = setTimeout(() => setNotice(null), 7000);
-          if ("Notification" in window && Notification.permission === "granted") {
-            new Notification("رسالة جديدة في سند", {
-              body: message.body.slice(0, 120),
-              tag: `sanad-${message.conversationId}`,
-            });
-          }
+          showIncoming(message);
         });
+
+        try {
+          const push = new Push(appwriteClient);
+          const subscription = await push.subscribe((incoming) => {
+            try {
+              const envelope = JSON.parse(incoming.data) as {
+                notification?: { title?: string; body?: string };
+                data?: { conversationId?: string; messageId?: string };
+              };
+              const conversationId = envelope.data?.conversationId;
+              if (!conversationId) return;
+
+              showIncoming({
+                id: envelope.data?.messageId || `push-${conversationId}-${Date.now()}`,
+                conversationId,
+                senderId: "",
+                body: envelope.notification?.body || "لديك رسالة جديدة في إحدى محادثاتك.",
+                createdAt: new Date().toISOString(),
+              });
+            } catch {
+              // Ignore malformed push payloads; Realtime remains available.
+            }
+          });
+
+          if (!active) {
+            subscription.unsubscribe();
+          } else {
+            pushUnsubscribe.current = () => subscription.unsubscribe();
+          }
+        } catch {
+          // Push may be unavailable in some browsers; Realtime remains available.
+        }
       } catch {
         // The visitor is not signed in yet; retry after authentication.
       }
     };
 
-    const onAuthChanged = () => {
+    const disconnect = () => {
       unsubscribe.current?.();
       unsubscribe.current = null;
+      pushUnsubscribe.current?.();
+      pushUnsubscribe.current = null;
+    };
+
+    const onAuthChanged = () => {
+      disconnect();
       void connect();
     };
+
     window.addEventListener("sanad-auth-changed", onAuthChanged);
     void connect();
 
     return () => {
       active = false;
       window.removeEventListener("sanad-auth-changed", onAuthChanged);
-      unsubscribe.current?.();
-      unsubscribe.current = null;
+      disconnect();
       if (timer.current) clearTimeout(timer.current);
     };
   }, []);
