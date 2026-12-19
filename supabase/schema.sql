@@ -109,3 +109,32 @@ create policy "report own read" on public.reports for select to authenticated us
 create policy "block owner control" on public.blocks for all to authenticated using(blocker_id=auth.uid()) with check(blocker_id=auth.uid());
 create policy "reviews read authenticated" on public.reviews for select to authenticated using(true);
 -- Restrict review insertion to a trusted server/RPC after verifying completed collaboration before launch.
+
+
+-- Public visitors may browse open community listings without creating an account.
+create policy "public read open listings" on public.listings
+  for select to anon using (status = 'open');
+
+-- Create the member profile automatically after email/social sign-up.
+-- This keeps listings.owner_id valid without requiring a privileged client key.
+create or replace function public.handle_new_sanad_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.profiles (id, display_name)
+  values (
+    new.id,
+    coalesce(nullif(trim(new.raw_user_meta_data ->> 'display_name'), ''), 'عضو سند')
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_sanad_auth_user_created on auth.users;
+create trigger on_sanad_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_sanad_user();
