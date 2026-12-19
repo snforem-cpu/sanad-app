@@ -102,15 +102,15 @@ export default function MessagingCenter({ open, onClose, initialConversationId }
 
   return (
     <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <section dir="rtl" className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:h-[min(760px,88dvh)] sm:rounded-3xl">
+      <section dir="rtl" className="flex h-[94dvh] max-h-[94dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl sm:h-[min(760px,88dvh)] sm:max-h-[88dvh] sm:rounded-3xl">
         <header className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
           <div><h2 className="text-lg font-black">رسائلي</h2><p className="mt-1 text-xs text-slate-500">محادثات خاصة بين أعضاء سند</p></div>
           <button onClick={onClose} className="rounded-xl bg-slate-100 px-3 py-2 text-sm font-bold">إغلاق</button>
         </header>
         {error && <p role="alert" className="mx-4 mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-6 text-amber-800">{error}</p>}
         {loading ? <p className="p-10 text-center text-sm text-slate-500">جارٍ تحميل محادثاتك...</p> : (
-          <div className="grid min-h-0 flex-1 md:grid-cols-[260px_1fr]">
-            <aside className="max-h-40 overflow-y-auto border-b border-slate-100 md:max-h-none md:border-b-0 md:border-l">
+          <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] md:grid-rows-1 md:grid-cols-[260px_1fr]">
+            <aside className="max-h-32 overflow-y-auto border-b border-slate-100 md:max-h-none md:border-b-0 md:border-l">
               {conversations.length ? conversations.map((conversation) => (
                 <button key={conversation.id} onClick={() => setSelectedId(conversation.id)} className={`block w-full border-b border-slate-50 p-4 text-right hover:bg-emerald-50 ${selectedId === conversation.id ? "bg-emerald-50" : "bg-white"}`}>
                   <b className="block truncate text-sm">{conversation.listingTitle}</b>
