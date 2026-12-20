@@ -40,13 +40,27 @@ jobs:
             providerRepositoryId, providerBranch, providerRootDirectory
           }' | tee function-report.json
 
+          deployment_id="$(echo "$response" | jq -r '.deploymentId // empty')"
+          if [ -n "$deployment_id" ]; then
+            curl --silent --show-error --fail-with-body \
+              -H "X-Appwrite-Project: $APPWRITE_PROJECT_ID" \
+              -H "X-Appwrite-Key: $APPWRITE_API_KEY" \
+              -H "Content-Type: application/json" \
+              "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID/deployments/$deployment_id" \
+              | jq '{id, status, buildId, entrypoint, commands, path, createdAt, updatedAt}' \
+              | tee deployment-report.json
+          else
+            echo '{"error":"no-deployment-id"}' | tee deployment-report.json
+          fi
+
           {
             echo "## SANAD Appwrite Push Function"
+            echo 'Function configuration:'
             echo '```json'
-            jq '{
-              id, name, enabled, runtime, entrypoint, commands, path,
-              events, scopes, deploymentId, deploymentStatus,
-              providerRepositoryId, providerBranch, providerRootDirectory
-            }' function-report.json
+            cat function-report.json
+            echo '```'
+            echo 'Latest deployment details:'
+            echo '```json'
+            cat deployment-report.json
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
