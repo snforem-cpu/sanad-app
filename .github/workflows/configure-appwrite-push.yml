@@ -30,7 +30,7 @@ jobs:
             {
               name: .name,
               runtime: .runtime,
-              execute: (.execute // []),
+              execute: ["users"],
               events: $events,
               timeout: (.timeout // 15),
               enabled: true,
@@ -68,7 +68,7 @@ jobs:
           verified="$(curl --silent --show-error --fail-with-body "${headers[@]}" "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID")"
           echo "Verified saved configuration:"
           echo "$verified" | jq '{name,enabled,events,scopes,providerRepositoryId,providerBranch,providerRootDirectory,live,latestDeploymentStatus}'
-          echo "$verified" | jq -e '.enabled == true and (.events | index("tablesdb.sanad.tables.messages.rows.*.create")) != null and (.events | index("tablesdb.sanad.tables.replies.rows.*.create")) != null and (.events | index("tablesdb.sanad.tables.listings.rows.*.update")) != null and (.events | index("tablesdb.sanad.tables.notifications.rows.*.create")) != null and (.events | index("tablesdb.sanad.tables.collaborations.rows.*.create")) != null and (.events | index("tablesdb.sanad.tables.collaborations.rows.*.update")) != null and (.scopes | index("rows.read")) != null and (.scopes | index("rows.write")) != null and (.scopes | index("messages.write")) != null'
+          echo "$verified" | jq -e '.enabled == true and (.execute | index("users")) != null and (.events | index("tablesdb.sanad.tables.messages.rows.*.create")) != null and (.events | index("tablesdb.sanad.tables.replies.rows.*.create")) != null and (.events | index("tablesdb.sanad.tables.listings.rows.*.update")) != null and (.events | index("tablesdb.sanad.tables.notifications.rows.*.create")) != null and (.events | index("tablesdb.sanad.tables.collaborations.rows.*.create")) != null and (.events | index("tablesdb.sanad.tables.collaborations.rows.*.update")) != null and (.scopes | index("rows.read")) != null and (.scopes | index("rows.write")) != null and (.scopes | index("messages.write")) != null'
           echo "Checking Appwrite Push providers..."
           providers="$(curl --silent --show-error --fail-with-body "${headers[@]}" "$APPWRITE_ENDPOINT/messaging/providers")"
           echo "$providers" | jq '[.providers[]? | {id:."$id",name,provider,type,enabled}]'
