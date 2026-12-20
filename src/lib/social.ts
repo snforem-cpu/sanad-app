@@ -24,9 +24,13 @@ export async function getMemberProfile(userId:string):Promise<MemberProfile|null
 export async function getMemberProfileByUsername(username:string):Promise<MemberProfile|null>{const normalized=normalizeUsername(username);try{const result=await db.listRows<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,queries:[Query.equal("username",[normalized]),Query.limit(1)]});return result.rows[0]||null;}catch{return null;}}
 export function normalizeUsername(value:string){return value.trim().replace(/^@+/,"").toLowerCase();}
 export function validateUsername(value:string){return /^[a-z][a-z0-9_]{2,23}$/.test(value);}
-export async function saveMemberProfile(input:{displayName:string;bio:string;city:string;interests:string;website:string}){
+export async function saveMemberProfile(input:{username?:string;displayName:string;bio:string;city:string;interests:string;website:string}){
  const user=await appwriteAccount.get();const existing=await getMemberProfile(user.$id);
- const data={userId:user.$id,displayName:input.displayName.trim().slice(0,70)||user.name||"عضو سند",bio:input.bio.trim().slice(0,500),city:input.city.trim().slice(0,80),interests:input.interests.trim().slice(0,300),website:input.website.trim().slice(0,180)};
+ const username=normalizeUsername(input.username||existing?.username||("member_"+user.$id.slice(0,8)));
+ if(!validateUsername(username))throw new Error("اسم المستخدم يجب أن يبدأ بحرف إنجليزي، ويحتوي على 3 إلى 24 حرفاً أو رقماً أو شرطة سفلية فقط.");
+ const collision=await getMemberProfileByUsername(username);
+ if(collision&&collision.userId!==user.$id)throw new Error("اسم المستخدم محجوز بالفعل. اختر اسماً آخر.");
+ const data={userId:user.$id,username,displayName:input.displayName.trim().slice(0,70)||user.name||"عضو سند",bio:input.bio.trim().slice(0,500),city:input.city.trim().slice(0,80),interests:input.interests.trim().slice(0,300),website:input.website.trim().slice(0,180)};
  if(existing)return db.updateRow<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data});
  return db.createRow<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data:{...data,avatarId:"",coverId:""},permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
 }
