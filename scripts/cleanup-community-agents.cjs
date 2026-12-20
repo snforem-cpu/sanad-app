@@ -10,6 +10,8 @@ async function main(){const posts=await allRows("social_posts",[Query.equal("own
 const [c1,c2,r1,r2,f1,f2]=await Promise.all([allRows("social_comments",[Query.equal("ownerId",agentIds)]),ids.length?allRows("social_comments",[Query.equal("postId",ids)]):Promise.resolve([]),allRows("social_reactions",[Query.equal("userId",agentIds)]),ids.length?allRows("social_reactions",[Query.equal("postId",ids)]):Promise.resolve([]),allRows("social_follows",[Query.equal("ownerId",agentIds)]),allRows("social_follows",[Query.equal("followerId",agentIds)])]);
 const unique=rows=>[...new Map(rows.map(x=>[x.$id,x])).values()];
 await remove("social_comments",unique([...c1,...c2]));await remove("social_reactions",unique([...r1,...r2]));await remove("social_follows",unique([...f1,...f2]));await remove("social_posts",posts);
-const agents=await allRows("social_agents");await remove("social_agents",agents.filter(x=>agentIds.includes(x.$id)));\n await db.deleteTable({databaseId,tableId:"social_agents"});\n console.log("Removed obsolete social_agents table.");
+const agents=await allRows("social_agents");await remove("social_agents",agents.filter(x=>agentIds.includes(x.$id)));
+ await db.deleteTable({databaseId,tableId:"social_agents"});
+ console.log("Removed obsolete social_agents table.");
 console.log("Cleanup complete. Real member accounts and all member-owned content and activity were preserved.");}
 main().catch(e=>{console.error(e);process.exitCode=1;});
