@@ -15,7 +15,7 @@ const definitions={
   ],
   collaborations:[
     ["listingId","varchar",36],["listingTitle","varchar",160],["requesterId","varchar",36],
-    ["ownerId","varchar",36],["status","varchar",24],["startedAt","datetime"],["updatedAt","datetime"],["completedAt","datetime"]
+    ["ownerId","varchar",36],["updatedBy","varchar",36],["status","varchar",24],["startedAt","datetime"],["updatedAt","datetime"],["completedAt","datetime"]
   ],
   reviews:[
     ["collaborationId","varchar",36],["reviewerId","varchar",36],["reviewedUserId","varchar",36],
