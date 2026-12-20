@@ -16,6 +16,7 @@ const TABLE_ID = "listings";
 type ListingRow = Models.Row & {
   $id: string;
   ownerId: string;
+  ownerName?: string;
   kind: ListingKind;
   postType?: "request" | "offer" | "question";
   title: string;
@@ -32,6 +33,8 @@ type ListingRow = Models.Row & {
 function toListing(row: ListingRow): Listing {
   return {
     id: row.$id,
+    ownerId: row.ownerId,
+    ownerName: row.ownerName || "عضو سند",
     kind: row.kind,
     postType: row.postType || row.kind,
     title: row.title,
