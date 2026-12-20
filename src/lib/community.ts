@@ -58,7 +58,7 @@ export async function startCollaboration(listingId:string){
  const existing=await db.listRows({databaseId,tableId:"collaborations",queries:[Query.equal("listingId",[listingId]),Query.equal("requesterId",[uid]),Query.equal("status",["proposed","in_progress"]),Query.limit(1)]});
  if(existing.rows[0])return existing.rows[0];
  const now=new Date().toISOString();
- return db.createRow({databaseId,tableId:"collaborations",rowId:ID.unique(),data:{listingId,listingTitle:listing.title,requesterId:uid,ownerId:listing.ownerId,updatedBy:uid,requesterCompleted:false,ownerCompleted:false,status:"proposed",startedAt:now,updatedAt:now},permissions:[Permission.read(Role.user(uid)),Permission.update(Role.user(uid)),Permission.read(Role.user(listing.ownerId)),Permission.update(Role.user(listing.ownerId))]});
+ return db.createRow({databaseId,tableId:"collaborations",rowId:ID.unique(),data:{listingId,listingTitle:listing.title,listingType:listing.postType||listing.kind,requesterId:uid,ownerId:listing.ownerId,updatedBy:uid,requesterCompleted:false,ownerCompleted:false,status:"proposed",startedAt:now,updatedAt:now},permissions:[Permission.read(Role.user(uid)),Permission.update(Role.user(uid)),Permission.read(Role.user(listing.ownerId)),Permission.update(Role.user(listing.ownerId))]});
 }
 export async function updateCollaborationStatus(collaborationId:string,status:CollaborationStatus){
  const uid=await userId();
@@ -88,14 +88,20 @@ export async function listMyCollaborations(){
  if(!ids.length)return [];
  const reviewRows=await db.listRows({databaseId,tableId:"reviews",queries:[Query.equal("collaborationId",ids),Query.equal("reviewerId",[uid]),Query.limit(100)]});
  const reviewedIds=new Set(reviewRows.rows.map((row:any)=>row.collaborationId));
- return [...rows.values()].map(row=>({...row,reviewedByMe:reviewedIds.has(row.$id)}));
+ return Promise.all([...rows.values()].map(async row=>{
+  let listingType=row.listingType||"";
+  if(!listingType&&row.listingId){try{const listing=await db.getRow({databaseId,tableId:"listings",rowId:row.listingId}) as any;listingType=listing.postType||listing.kind||"";}catch{}}
+  return {...row,listingType,reviewedByMe:reviewedIds.has(row.$id)};
+ }));
 }
 export async function submitCollaborationReview(input:{collaborationId:string;reviewedUserId:string;rating:number;comment:string}){
  const uid=await userId();
  if(!Number.isInteger(input.rating)||input.rating<1||input.rating>5)throw new Error("التقييم يجب أن يكون من نجمة إلى خمس نجوم.");
  const collaboration=await db.getRow({databaseId,tableId:"collaborations",rowId:input.collaborationId}) as any;
  if(collaboration.status!=="completed")throw new Error("يمكن تقييم التعاون بعد إكماله فقط.");
- if(![collaboration.requesterId,collaboration.ownerId].includes(uid)||!([collaboration.requesterId,collaboration.ownerId].includes(input.reviewedUserId))||uid===input.reviewedUserId)throw new Error("لا يمكن إرسال هذا التقييم.");
+ const listing=await db.getRow({databaseId,tableId:"listings",rowId:collaboration.listingId}) as any;
+ if((listing.postType||listing.kind)!=="offer")throw new Error("التقييم متاح للخدمات والمهارات المعروضة فقط.");
+ if(uid!==collaboration.requesterId||input.reviewedUserId!==collaboration.ownerId)throw new Error("التقييم مخصص لصاحب الخدمة من الشخص الذي استفاد منها.");
  const duplicate=await db.listRows({databaseId,tableId:"reviews",queries:[Query.equal("collaborationId",[input.collaborationId]),Query.equal("reviewerId",[uid]),Query.limit(1)]});
  if(duplicate.rows.length)throw new Error("لقد قيّمت هذا التعاون بالفعل.");
  return db.createRow({databaseId,tableId:"reviews",rowId:ID.unique(),data:{collaborationId:input.collaborationId,reviewerId:uid,reviewedUserId:input.reviewedUserId,rating:input.rating,comment:input.comment.trim().slice(0,1000),createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any()),Permission.delete(Role.user(uid))]});
