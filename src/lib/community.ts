@@ -34,7 +34,7 @@ export async function unblockMember(blockedId:string){
 export async function listMyBlockedMembers(){
  const blockerId=await userId();
  const result=await db.listRows({databaseId,tableId:"user_blocks",queries:[Query.equal("blockerId",[blockerId]),Query.orderDesc("$createdAt"),Query.limit(100)]});
- return result.rows as Array<{ $id:string;blockedId:string;createdAt:string }>;
+ return result.rows as unknown as Array<{ $id:string;blockedId:string;createdAt:string }>;
 }
 export async function getBlockedMemberIds():Promise<string[]>{
  const uid=await userId();
