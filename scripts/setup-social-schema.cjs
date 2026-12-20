@@ -7,7 +7,6 @@ const definitions={
  social_follows:[["ownerId","varchar",36],["followerId","varchar",36],["createdAt","datetime"]],
  social_reactions:[["postId","varchar",36],["userId","varchar",36]],
  social_comments:[["postId","varchar",36],["ownerId","varchar",36],["ownerName","varchar",100],["ownerType","varchar",12],["body","text"],["createdAt","datetime"]],
- social_agents:[["name","varchar",100],["bio","text"],["interests","text"],["avatarColor","varchar",20],["active","boolean"]],
  user_profiles:[["userId","varchar",36],["displayName","varchar",70],["bio","text"],["city","varchar",80],["interests","text"],["website","varchar",180],["avatarId","varchar",36],["coverId","varchar",36]]
 };
 async function waitColumn(tableId,key){for(let i=0;i<40;i++){const c=await tables.getColumn({databaseId,tableId,key});if(c.status==="available")return;if(c.status==="failed")throw Error(c.error||key);await new Promise(r=>setTimeout(r,1500));}throw Error("Column timeout "+key);}
