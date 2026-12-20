@@ -78,6 +78,14 @@ function toMessage(row: MessageRow): DirectMessage {
   };
 }
 
+export async function startDirectConversation(targetUserId: string): Promise<Conversation> {
+  const cleanTargetId = targetUserId.trim();
+  if (!cleanTargetId) throw new Error("تعذر تحديد الحساب المطلوب مراسلته.");
+  await appwriteAccount.get();
+  const result = await runMessagingAction({ action: "start-direct-conversation", targetUserId: cleanTargetId });
+  return toConversation(result.conversation as ConversationRow);
+}
+
 export async function startConversation(listingId: string): Promise<Conversation> {
   await appwriteAccount.get();
   const result = await runMessagingAction({ action: "start-conversation", listingId });
