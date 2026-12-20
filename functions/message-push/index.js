@@ -7,6 +7,71 @@ const MESSAGES_TABLE_ID = "messages";
 export default async ({ req, res, log, error }) => {
   try {
     const message = req.bodyJson;
+
+    // User-initiated messaging actions run with the function's scoped server key.
+    // The caller identity is supplied by Appwrite from the authenticated execution session.
+    if (message?.action === "start-conversation" || message?.action === "send-message") {
+      const actorId = req.headers["x-appwrite-user-id"];
+      if (!actorId) return res.json({ ok: false, error: "authentication-required" }, 401);
+
+      const blocked = async (firstId, secondId) => {
+        const [forward, reverse] = await Promise.all([
+          tables.listRows({ databaseId: DATABASE_ID, tableId: "user_blocks", queries: [Query.equal("blockerId", [firstId]), Query.equal("blockedId", [secondId]), Query.limit(1)] }),
+          tables.listRows({ databaseId: DATABASE_ID, tableId: "user_blocks", queries: [Query.equal("blockerId", [secondId]), Query.equal("blockedId", [firstId]), Query.limit(1)] }),
+        ]);
+        return forward.rows.length > 0 || reverse.rows.length > 0;
+      };
+
+      if (message.action === "start-conversation") {
+        const listingId = String(message.listingId || "");
+        if (!listingId) return res.json({ ok: false, error: "listing-required" }, 400);
+        const listing = await tables.getRow({ databaseId: DATABASE_ID, tableId: "listings", rowId: listingId });
+        const ownerId = listing.ownerId;
+        if (!ownerId || ownerId === actorId) return res.json({ ok: false, error: "cannot-contact-self" }, 400);
+        if (listing.postType === "question") return res.json({ ok: false, error: "private-messaging-not-available-for-questions" }, 400);
+        if (await blocked(actorId, ownerId)) return res.json({ ok: false, error: "blocked-between-members" }, 403);
+
+        const existing = await tables.listRows({
+          databaseId: DATABASE_ID, tableId: CONVERSATIONS_TABLE_ID,
+          queries: [Query.equal("listingId", [listingId]), Query.limit(100)],
+        });
+        const match = existing.rows.find((row) => Array.isArray(row.participantIds) && row.participantIds.includes(actorId) && row.participantIds.includes(ownerId));
+        if (match) return res.json({ ok: true, conversation: match, existing: true });
+
+        const now = new Date().toISOString();
+        const participants = [actorId, ownerId];
+        const conversation = await tables.createRow({
+          databaseId: DATABASE_ID, tableId: CONVERSATIONS_TABLE_ID, rowId: ID.unique(),
+          data: { listingId, listingTitle: listing.title, participantIds: participants, participantOneId: actorId, participantTwoId: ownerId, createdAt: now, updatedAt: now },
+          permissions: [
+            Permission.read(Role.user(actorId)), Permission.read(Role.user(ownerId)),
+            Permission.update(Role.user(actorId)), Permission.update(Role.user(ownerId)),
+          ],
+        });
+        return res.json({ ok: true, conversation, existing: false });
+      }
+
+      const conversationId = String(message.conversationId || "");
+      const body = String(message.body || "").trim();
+      if (!conversationId || body.length < 1 || body.length > 3000) return res.json({ ok: false, error: "invalid-message" }, 400);
+      const conversation = await tables.getRow({ databaseId: DATABASE_ID, tableId: CONVERSATIONS_TABLE_ID, rowId: conversationId });
+      const participants = Array.isArray(conversation.participantIds) ? conversation.participantIds : [conversation.participantOneId, conversation.participantTwoId].filter(Boolean);
+      if (!participants.includes(actorId)) return res.json({ ok: false, error: "not-a-participant" }, 403);
+      const otherParticipant = participants.find((id) => id !== actorId);
+      if (!otherParticipant || await blocked(actorId, otherParticipant)) return res.json({ ok: false, error: "blocked-between-members" }, 403);
+      const createdAt = new Date().toISOString();
+      const created = await tables.createRow({
+        databaseId: DATABASE_ID, tableId: MESSAGES_TABLE_ID, rowId: ID.unique(),
+        data: { conversationId, senderId: actorId, body, createdAt },
+        permissions: [
+          ...participants.map((id) => Permission.read(Role.user(id))),
+          Permission.update(Role.user(actorId)), Permission.delete(Role.user(actorId)),
+        ],
+      });
+      await tables.updateRow({ databaseId: DATABASE_ID, tableId: CONVERSATIONS_TABLE_ID, rowId: conversationId, data: { updatedAt: createdAt } });
+      return res.json({ ok: true, message: created });
+    }
+
     const messageId = message?.$id;
     const conversationId = message?.conversationId;
     const senderId = message?.senderId;
@@ -22,7 +87,17 @@ export default async ({ req, res, log, error }) => {
       .setKey(req.headers["x-appwrite-key"]);
 
     const tables = new TablesDB(client);
-    const messaging = new Messaging(client);\n\n    const saveNotifications = async (recipients, input) => {\n      for (const recipientId of recipients) {\n        await tables.createRow({\n          databaseId: DATABASE_ID, tableId: "notifications", rowId: ID.unique(),\n          data: { recipientId, actorId: input.actorId || "", type: input.type, title: input.title, body: input.body, targetType: input.targetType, targetId: input.targetId, read: false, createdAt: new Date().toISOString() },\n          permissions: [Permission.read(Role.user(recipientId)), Permission.update(Role.user(recipientId)), Permission.delete(Role.user(recipientId))],\n        });\n      }\n    };
+    const messaging = new Messaging(client);
+
+    const saveNotifications = async (recipients, input) => {
+      for (const recipientId of recipients) {
+        await tables.createRow({
+          databaseId: DATABASE_ID, tableId: "notifications", rowId: ID.unique(),
+          data: { recipientId, actorId: input.actorId || "", type: input.type, title: input.title, body: input.body, targetType: input.targetType, targetId: input.targetId, read: false, createdAt: new Date().toISOString() },
+          permissions: [Permission.read(Role.user(recipientId)), Permission.update(Role.user(recipientId)), Permission.delete(Role.user(recipientId))],
+        });
+      }
+    };
 
     // Collaboration lifecycle events notify the other participant and persist the notice.
     if (message.requesterId && message.ownerId && message.status && !conversationId && !senderId) {
