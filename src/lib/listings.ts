@@ -45,7 +45,7 @@ function toListing(row: ListingRow): Listing {
     remote: row.remote,
     availability: row.availability,
     terms: row.terms,
-    createdAt: new Date(row.createdAt).toLocaleDateString("ar"),
+    createdAt: row.createdAt || row.$createdAt,
   };
 }
 
