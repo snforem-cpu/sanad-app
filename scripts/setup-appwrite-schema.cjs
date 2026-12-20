@@ -44,6 +44,7 @@ async function main() {
 
   const definitions = [
     { key: "ownerId", create: () => tables.createVarcharColumn({ databaseId, tableId, key: "ownerId", size: 36, required: true }) },
+    { key: "ownerName", create: () => tables.createVarcharColumn({ databaseId, tableId, key: "ownerName", size: 100, required: false }) },
     { key: "postType", create: () => tables.createVarcharColumn({ databaseId, tableId, key: "postType", size: 20, required: false }) },
     { key: "kind", create: () => tables.createEnumColumn({ databaseId, tableId, key: "kind", elements: ["request", "offer"], required: true }) },
     { key: "title", create: () => tables.createVarcharColumn({ databaseId, tableId, key: "title", size: 160, required: true }) },
@@ -94,6 +95,7 @@ async function main() {
   const replyDefinitions = [
     { key: "listingId", create: () => tables.createVarcharColumn({ databaseId, tableId: repliesTableId, key: "listingId", size: 36, required: true }) },
     { key: "ownerId", create: () => tables.createVarcharColumn({ databaseId, tableId: repliesTableId, key: "ownerId", size: 36, required: true }) },
+    { key: "ownerName", create: () => tables.createVarcharColumn({ databaseId, tableId: repliesTableId, key: "ownerName", size: 100, required: false }) },
     { key: "body", create: () => tables.createTextColumn({ databaseId, tableId: repliesTableId, key: "body", required: true }) },
     { key: "createdAt", create: () => tables.createDatetimeColumn({ databaseId, tableId: repliesTableId, key: "createdAt", required: true }) },
   ];
