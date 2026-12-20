@@ -18,9 +18,12 @@ export async function listSocialComments(postId:string){const r=await db.listRow
 export async function addSocialComment(postId:string,body:string){const user=await appwriteAccount.get();return db.createRow({databaseId:DATABASE_ID,tableId:COMMENTS,rowId:ID.unique(),data:{postId,ownerId:user.$id,ownerName:user.name||"عضو سند",ownerType:"member",body:body.trim(),createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any()),Permission.delete(Role.user(user.$id))]});}
 
 
-export type MemberProfile = Models.Row & { $id:string; userId:string; displayName:string; bio:string; city:string; interests:string; website:string; avatarId:string; coverId:string; };
+export type MemberProfile = Models.Row & { $id:string; userId:string; username:string; displayName:string; bio:string; city:string; interests:string; website:string; avatarId:string; coverId:string; };
 const PROFILES = "user_profiles";
 export async function getMemberProfile(userId:string):Promise<MemberProfile|null>{try{return await db.getRow<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,rowId:userId});}catch{return null;}}
+export async function getMemberProfileByUsername(username:string):Promise<MemberProfile|null>{const normalized=normalizeUsername(username);try{const result=await db.listRows<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,queries:[Query.equal("username",[normalized]),Query.limit(1)]});return result.rows[0]||null;}catch{return null;}}
+export function normalizeUsername(value:string){return value.trim().replace(/^@+/,"").toLowerCase();}
+export function validateUsername(value:string){return /^[a-z][a-z0-9_]{2,23}$/.test(value);}
 export async function saveMemberProfile(input:{displayName:string;bio:string;city:string;interests:string;website:string}){
  const user=await appwriteAccount.get();const existing=await getMemberProfile(user.$id);
  const data={userId:user.$id,displayName:input.displayName.trim().slice(0,70)||user.name||"عضو سند",bio:input.bio.trim().slice(0,500),city:input.city.trim().slice(0,80),interests:input.interests.trim().slice(0,300),website:input.website.trim().slice(0,180)};
@@ -31,7 +34,7 @@ export async function uploadProfileImage(kind:"avatar"|"cover",file:File){
  const user=await appwriteAccount.get();if(!file.type.startsWith("image/"))throw new Error("يرجى اختيار صورة صالحة.");if(file.size>8*1024*1024)throw new Error("حجم الصورة يجب ألا يتجاوز 8 ميغابايت.");
  const existing=await getMemberProfile(user.$id);const oldId=kind==="avatar"?existing?.avatarId:existing?.coverId;
  const uploaded=await storage.createFile({bucketId:BUCKET,fileId:ID.unique(),file,permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
- const data={userId:user.$id,displayName:existing?.displayName||user.name||"عضو سند",bio:existing?.bio||"",city:existing?.city||"",interests:existing?.interests||"",website:existing?.website||"",avatarId:kind==="avatar"?uploaded.$id:(existing?.avatarId||""),coverId:kind==="cover"?uploaded.$id:(existing?.coverId||"")};
+ const data={userId:user.$id,username:existing?.username||("member_"+user.$id.slice(0,8)),displayName:existing?.displayName||user.name||"عضو سند",bio:existing?.bio||"",city:existing?.city||"",interests:existing?.interests||"",website:existing?.website||"",avatarId:kind==="avatar"?uploaded.$id:(existing?.avatarId||""),coverId:kind==="cover"?uploaded.$id:(existing?.coverId||"")};
  if(existing)await db.updateRow({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data});else await db.createRow({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data,permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
  if(oldId)try{await storage.deleteFile({bucketId:BUCKET,fileId:oldId});}catch{}return uploaded.$id;
 }
