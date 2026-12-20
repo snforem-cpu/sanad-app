@@ -50,6 +50,21 @@ export async function listReplies(listingId: string): Promise<Reply[]> {
     .map(toReply);
 }
 
+export async function listRepliesForListings(listingIds: string[]): Promise<Record<string, Reply[]>> {
+  const grouped: Record<string, Reply[]> = {};
+  for (const id of listingIds) grouped[id] = [];
+  if (!listingIds.length) return grouped;
+  const result = await tablesDB.listRows<ReplyRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLE_ID,
+    queries: [Query.equal("listingId", listingIds), Query.orderAsc("$createdAt"), Query.limit(500)],
+  });
+  for (const row of result.rows) {
+    if (grouped[row.listingId]) grouped[row.listingId].push(toReply(row));
+  }
+  return grouped;
+}
+
 export async function createReply(listingId: string, body: string): Promise<Reply> {
   const cleanBody = body.trim();
   if (cleanBody.length < 2 || cleanBody.length > 2000) {
