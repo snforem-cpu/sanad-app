@@ -1,5 +1,9 @@
 name: SANAD Remove Seeded Community Personas
 on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/cleanup-community-agents.cjs"
   workflow_dispatch:
 permissions:
   contents: read
