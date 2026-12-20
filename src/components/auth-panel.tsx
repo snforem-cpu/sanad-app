@@ -17,6 +17,12 @@ export default function AuthPanel() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
+    const openAuth = () => setOpen(true);
+    window.addEventListener("sanad-open-auth", openAuth);
+    return () => window.removeEventListener("sanad-open-auth", openAuth);
+  }, []);
+
+  useEffect(() => {
     if (!open) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
