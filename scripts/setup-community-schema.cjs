@@ -33,7 +33,7 @@ async function waitColumn(tableId,key){
   throw Error("Column timeout: "+tableId+"."+key);
 }
 async function createColumn(tableId,[key,type,size]){
-  const args={databaseId,tableId,key,required:!["completedAt","updatedBy","requesterCompleted","ownerCompleted"].includes(key)};
+  const args={databaseId,tableId,key,required:!["completedAt","updatedBy","requesterCompleted","ownerCompleted","listingType"].includes(key)};
   if(type==="varchar")await tables.createVarcharColumn({...args,size});
   else if(type==="text")await tables.createTextColumn({...args,required:false});
   else if(type==="datetime")await tables.createDatetimeColumn(args);
