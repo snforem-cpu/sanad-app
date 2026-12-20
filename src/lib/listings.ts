@@ -55,7 +55,16 @@ export async function listListings(): Promise<Listing[]> {
     tableId: TABLE_ID,
     queries: [Query.orderDesc("$createdAt"), Query.limit(100)],
   });
-  return result.rows.map(toListing);
+  let blockedIds:string[]=[];
+  try{
+    const user=await appwriteAccount.get();
+    const [outgoing,incoming]=await Promise.all([
+      tablesDB.listRows<Models.Row & {blockedId:string}>({databaseId,tableId:"user_blocks",queries:[Query.equal("blockerId",[user.$id]),Query.limit(500)]}),
+      tablesDB.listRows<Models.Row & {blockerId:string}>({databaseId,tableId:"user_blocks",queries:[Query.equal("blockedId",[user.$id]),Query.limit(500)]}),
+    ]);
+    blockedIds=[...outgoing.rows.map(x=>x.blockedId),...incoming.rows.map(x=>x.blockerId)];
+  }catch{/* public visitors or accounts without blocks */}
+  return result.rows.filter(row=>!blockedIds.includes(row.ownerId)).map(toListing);
 }
 
 export async function createListing(
