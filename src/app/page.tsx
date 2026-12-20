@@ -18,7 +18,7 @@ import { addSocialComment, currentSocialUser, getSocialCounts, listSocialComment
 const categories=["مساعدة وتطوع","خدمات منزلية","عمل ومهارات","تعليم ومعرفة","مشاريع وتعاون"];
 const icons=[HeartHandshake,Wrench,BriefcaseBusiness,BookOpen,Users];
 export default function Home(){
- const [items,setItems]=useState<Listing[]>([]),[socialPosts,setSocialPosts]=useState<SocialPost[]>([]),[socialCounts,setSocialCounts]=useState<Record<string,{likes:number;liked:boolean;comments:number}>>({}),[socialCommentPost,setSocialCommentPost]=useState<string|null>(null),[socialComments,setSocialComments]=useState<{ $id:string;ownerName:string;body:string;createdAt:string }[]>([]),[socialCommentText,setSocialCommentText]=useState(""),[query,setQuery]=useState(""),[kind,setKind]=useState<"all"|PostType>("all"),[show,setShow]=useState(false),[active,setActive]=useState<Listing|null>(null);
+ const [items,setItems]=useState<Listing[]>([]),[socialPosts,setSocialPosts]=useState<SocialPost[]>([]),[socialCounts,setSocialCounts]=useState<Record<string,{likes:number;liked:boolean;comments:number}>>({}),[socialCommentPost,setSocialCommentPost]=useState<string|null>(null),[socialComments,setSocialComments]=useState<{ $id:string;ownerId:string;ownerName:string;body:string;createdAt:string }[]>([]),[socialCommentText,setSocialCommentText]=useState(""),[query,setQuery]=useState(""),[kind,setKind]=useState<"all"|PostType>("all"),[show,setShow]=useState(false),[active,setActive]=useState<Listing|null>(null);
  const [homeUser,setHomeUser]=useState<boolean>(false);
  const [feedStatus,setFeedStatus]=useState<"loading"|"ready"|"error">("loading");
  const [messagesOpen,setMessagesOpen]=useState(false),[chatConversationId,setChatConversationId]=useState<string|null>(null);
