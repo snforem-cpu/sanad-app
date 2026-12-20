@@ -12,6 +12,8 @@ export type Reply = {
   listingId: string;
   body: string;
   createdAt: string;
+  ownerId?: string;
+  ownerName?: string;
 };
 
 type ReplyRow = Models.Row & {
@@ -25,6 +27,8 @@ type ReplyRow = Models.Row & {
 function toReply(row: ReplyRow): Reply {
   return {
     id: row.$id,
+    ownerId: row.ownerId,
+    ownerName: row.ownerName || "عضو سند",
     listingId: row.listingId,
     body: row.body,
     createdAt: new Date(row.createdAt).toLocaleString("ar"),
@@ -62,6 +66,7 @@ export async function createReply(listingId: string, body: string): Promise<Repl
     data: {
       listingId,
       ownerId: user.$id,
+      ownerName: user.name || "عضو سند",
       body: cleanBody,
       createdAt: new Date().toISOString(),
     },
