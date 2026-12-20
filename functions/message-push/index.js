@@ -1,4 +1,4 @@
-import { Client, ID, Messaging, Query, TablesDB } from "node-appwrite";
+import { Client, ID, Messaging, Permission, Query, Role, TablesDB } from "node-appwrite";
 
 const DATABASE_ID = "sanad";
 const CONVERSATIONS_TABLE_ID = "conversations";
@@ -22,7 +22,7 @@ export default async ({ req, res, log, error }) => {
       .setKey(req.headers["x-appwrite-key"]);
 
     const tables = new TablesDB(client);
-    const messaging = new Messaging(client);
+    const messaging = new Messaging(client);\n\n    const saveNotifications = async (recipients, input) => {\n      for (const recipientId of recipients) {\n        await tables.createRow({\n          databaseId: DATABASE_ID, tableId: "notifications", rowId: ID.unique(),\n          data: { recipientId, actorId: input.actorId || "", type: input.type, title: input.title, body: input.body, targetType: input.targetType, targetId: input.targetId, read: false, createdAt: new Date().toISOString() },\n          permissions: [Permission.read(Role.user(recipientId)), Permission.update(Role.user(recipientId)), Permission.delete(Role.user(recipientId))],\n        });\n      }\n    };
 
     // A new answer on a community question notifies every member following that question.
     if (updatedQuestionId && replyOwnerId && !conversationId && !listingId) {
