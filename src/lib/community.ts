@@ -76,7 +76,11 @@ export async function listMyCollaborations(){
   db.listRows({databaseId,tableId:"collaborations",queries:[Query.equal("ownerId",[uid]),Query.orderDesc("updatedAt"),Query.limit(100)]}),
  ]);
  const rows=new Map<string,any>();for(const x of [...a.rows,...b.rows])rows.set(x.$id,x);
- return [...rows.values()];
+ const ids=[...rows.keys()];
+ if(!ids.length)return [];
+ const reviewRows=await db.listRows({databaseId,tableId:"reviews",queries:[Query.equal("collaborationId",ids),Query.equal("reviewerId",[uid]),Query.limit(100)]});
+ const reviewedIds=new Set(reviewRows.rows.map((row:any)=>row.collaborationId));
+ return [...rows.values()].map(row=>({...row,reviewedByMe:reviewedIds.has(row.$id)}));
 }
 export async function submitCollaborationReview(input:{collaborationId:string;reviewedUserId:string;rating:number;comment:string}){
  const uid=await userId();
