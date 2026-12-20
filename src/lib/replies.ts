@@ -20,6 +20,7 @@ type ReplyRow = Models.Row & {
   $id: string;
   listingId: string;
   ownerId: string;
+  ownerName?: string;
   body: string;
   createdAt: string;
 };
