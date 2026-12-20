@@ -22,6 +22,7 @@ export type MemberProfile = Models.Row & { $id:string; userId:string; username:s
 const PROFILES = "user_profiles";
 export async function getMemberProfile(userId:string):Promise<MemberProfile|null>{try{return await db.getRow<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,rowId:userId});}catch{return null;}}
 export async function getMemberProfileByUsername(username:string):Promise<MemberProfile|null>{const normalized=normalizeUsername(username);try{const result=await db.listRows<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,queries:[Query.equal("username",[normalized]),Query.limit(1)]});return result.rows[0]||null;}catch{return null;}}
+export async function checkMemberUsernameAvailability(username:string,currentUserId:string):Promise<boolean>{const normalized=normalizeUsername(username);if(!validateUsername(normalized))return false;const result=await db.listRows<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,queries:[Query.equal("username",[normalized]),Query.limit(100)]});return !result.rows.some(row=>row.userId!==currentUserId);}
 export function normalizeUsername(value:string){return value.trim().replace(/^@+/,"").toLowerCase();}
 export function validateUsername(value:string){return /^[a-z][a-z0-9_]{2,23}$/.test(value);}
 export async function saveMemberProfile(input:{username?:string;displayName:string;bio:string;city:string;interests:string;website:string}){
