@@ -54,7 +54,7 @@ export default async ({ req, res, log, error }) => {
           tableId: CONVERSATIONS_TABLE_ID,
           rowId: ID.unique(),
           data: {
-            listingId: `direct:${firstId}:${secondId}`,
+            listingId: "direct",
             listingTitle: "محادثة مباشرة",
             participantIds: [firstId, secondId],
             participantOneId: firstId,
