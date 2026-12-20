@@ -17,7 +17,7 @@ export default async ({ req, res, log, error }) => {
 
     // User-initiated messaging actions run with the function's scoped server key.
     // The caller identity is supplied by Appwrite from the authenticated execution session.
-    if (message?.action === "start-conversation" || message?.action === "send-message") {
+    if (message?.action === "start-conversation" || message?.action === "start-direct-conversation" || message?.action === "send-message") {
       const actorId = req.headers["x-appwrite-user-id"];
       if (!actorId) return res.json({ ok: false, error: "authentication-required" }, 401);
 
@@ -28,6 +28,47 @@ export default async ({ req, res, log, error }) => {
         ]);
         return forward.rows.length > 0 || reverse.rows.length > 0;
       };
+
+      if (message.action === "start-direct-conversation") {
+        const targetId = String(message.targetUserId || "");
+        if (!targetId) return res.json({ ok: false, error: "recipient-required" }, 400);
+        if (targetId === actorId) return res.json({ ok: false, error: "cannot-contact-self" }, 400);
+        if (await blocked(actorId, targetId)) return res.json({ ok: false, error: "blocked-between-members" }, 403);
+
+        // Store direct chats under a stable participant pair so both users reopen the same thread.
+        const [firstId, secondId] = [actorId, targetId].sort();
+        const existing = await tables.listRows({
+          databaseId: DATABASE_ID,
+          tableId: CONVERSATIONS_TABLE_ID,
+          queries: [
+            Query.equal("participantOneId", [firstId]),
+            Query.equal("participantTwoId", [secondId]),
+            Query.limit(1),
+          ],
+        });
+        if (existing.rows[0]) return res.json({ ok: true, conversation: existing.rows[0], existing: true });
+
+        const now = new Date().toISOString();
+        const conversation = await tables.createRow({
+          databaseId: DATABASE_ID,
+          tableId: CONVERSATIONS_TABLE_ID,
+          rowId: ID.unique(),
+          data: {
+            listingId: `direct:${firstId}:${secondId}`,
+            listingTitle: "محادثة مباشرة",
+            participantIds: [firstId, secondId],
+            participantOneId: firstId,
+            participantTwoId: secondId,
+            createdAt: now,
+            updatedAt: now,
+          },
+          permissions: [
+            Permission.read(Role.user(firstId)), Permission.read(Role.user(secondId)),
+            Permission.update(Role.user(firstId)), Permission.update(Role.user(secondId)),
+          ],
+        });
+        return res.json({ ok: true, conversation, existing: false });
+      }
 
       if (message.action === "start-conversation") {
         const listingId = String(message.listingId || "");
