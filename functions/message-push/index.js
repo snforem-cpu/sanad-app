@@ -24,6 +24,31 @@ export default async ({ req, res, log, error }) => {
     const tables = new TablesDB(client);
     const messaging = new Messaging(client);\n\n    const saveNotifications = async (recipients, input) => {\n      for (const recipientId of recipients) {\n        await tables.createRow({\n          databaseId: DATABASE_ID, tableId: "notifications", rowId: ID.unique(),\n          data: { recipientId, actorId: input.actorId || "", type: input.type, title: input.title, body: input.body, targetType: input.targetType, targetId: input.targetId, read: false, createdAt: new Date().toISOString() },\n          permissions: [Permission.read(Role.user(recipientId)), Permission.update(Role.user(recipientId)), Permission.delete(Role.user(recipientId))],\n        });\n      }\n    };
 
+    // Collaboration lifecycle events notify the other participant and persist the notice.
+    if (message.requesterId && message.ownerId && message.status && !conversationId && !senderId) {
+      const actorId = message.updatedBy || message.requesterId;
+      const recipientId = actorId === message.ownerId ? message.requesterId : message.ownerId;
+      if (!recipientId || recipientId === actorId) return res.json({ ok: true, skipped: "no-collaboration-recipient" });
+      const titles = {
+        proposed: "طلب تعاون جديد في سند",
+        in_progress: "بدأ التعاون",
+        completed: "تم إكمال التعاون",
+        cancelled: "تم إلغاء التعاون",
+      };
+      const title = titles[message.status] || "تحديث على تعاونك في سند";
+      const body = message.status === "proposed"
+        ? "هناك عضو يرغب في بدء تعاون بخصوص أحد منشوراتك."
+        : message.status === "in_progress"
+          ? "تم تحديث حالة التعاون إلى جارٍ التنفيذ."
+          : message.status === "completed"
+            ? "تم تأكيد إكمال التعاون. يمكنك الآن تقييم التجربة."
+            : "تم إلغاء التعاون.";
+      await saveNotifications([recipientId], { actorId, type: "collaboration", title, body, targetType: "collaboration", targetId: message.$id });
+      await messaging.createPush({ messageId: ID.unique(), title, body, users: [recipientId], data: { type: "collaboration", collaborationId: message.$id }, priority: "high" });
+      log("Collaboration notification queued.");
+      return res.json({ ok: true, notified: 1 });
+    }
+
     // A new answer on a community question notifies every member following that question.
     if (updatedQuestionId && replyOwnerId && !conversationId && !listingId) {
       const followers = await tables.listRows({
