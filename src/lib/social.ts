@@ -11,7 +11,7 @@ async function blockedBetween(firstId:string,secondId:string){
  ]);
  return a.rows.length>0||b.rows.length>0;
 }
-export type SocialPost=Models.Row & {$id:string;ownerId:string;ownerName:string;ownerType:string;body:string;mediaId:string;mediaType:string;createdAt:string;sharedPostId?:string;sharedOriginal?:SocialPost|null;likes?:number};
+export type SocialPost=Models.Row & {$id:string;ownerId:string;ownerName:string;ownerType:string;body:string;mediaId:string;mediaType:string;createdAt:string;ownerCity?:string;sharedPostId?:string;sharedOriginal?:SocialPost|null;likes?:number};
 async function hydrateSharedPosts(rows:SocialPost[]):Promise<SocialPost[]>{return Promise.all(rows.map(async post=>{if(!post.sharedPostId)return post;try{return {...post,sharedOriginal:await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:post.sharedPostId})};}catch{return {...post,sharedOriginal:null};}}));}
 export async function currentSocialUser(){return appwriteAccount.get();}
 export async function listSocialPosts():Promise<SocialPost[]>{
@@ -21,7 +21,7 @@ export async function listSocialPosts():Promise<SocialPost[]>{
   db.listRows<Models.Row & {blockedId:string}>({databaseId:DATABASE_ID,tableId:"user_blocks",queries:[Query.equal("blockerId",[user.$id]),Query.limit(500)]}),
   db.listRows<Models.Row & {blockerId:string}>({databaseId:DATABASE_ID,tableId:"user_blocks",queries:[Query.equal("blockedId",[user.$id]),Query.limit(500)]}),
  ]);blockedIds=[...outgoing.rows.map(x=>x.blockedId),...incoming.rows.map(x=>x.blockerId)];}catch{/* visitors have no personal block list */}
- return await hydrateSharedPosts(r.rows.filter(post=>!blockedIds.includes(post.ownerId)));
+ const hydrated=await hydrateSharedPosts(r.rows.filter(post=>!blockedIds.includes(post.ownerId)));\n const ownerIds=[...new Set(hydrated.map(post=>post.ownerId))];\n if(ownerIds.length){try{const profiles=await db.listRows<Models.Row & {userId:string;city:string}>({databaseId:DATABASE_ID,tableId:PROFILES,queries:[Query.equal("userId",ownerIds),Query.limit(100)]});const cities=new Map(profiles.rows.map(profile=>[profile.userId,profile.city||""]));return hydrated.map(post=>({...post,ownerCity:cities.get(post.ownerId)||""}));}catch{/* profile location is optional */}}\n return hydrated;
 }
 export async function createSocialPost(body:string,file?:File){const user=await appwriteAccount.get();let mediaId="",mediaType="";if(file){if(file.size>35*1024*1024)throw new Error("حجم الملف يتجاوز 35 ميغابايت.");if(!file.type.startsWith("image/")&&!file.type.startsWith("video/"))throw new Error("يمكن رفع الصور أو مقاطع الفيديو فقط.");if(file.type.startsWith("video/")&&file.size>25*1024*1024)throw new Error("حجم الفيديو يجب ألا يتجاوز 25 ميغابايت.");const uploaded=await storage.createFile({bucketId:BUCKET,fileId:ID.unique(),file,permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});mediaId=uploaded.$id;mediaType=file.type.startsWith("video/")?"video":"image";}
 try{const row=await db.createRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:ID.unique(),data:{ownerId:user.$id,ownerName:user.name||"عضو سند",ownerType:"member",body:body.trim(),mediaId,mediaType,createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});return row;}catch(error){if(mediaId)try{await storage.deleteFile({bucketId:BUCKET,fileId:mediaId});}catch{}throw error;}}
