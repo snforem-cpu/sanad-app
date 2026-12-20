@@ -7,6 +7,14 @@ const DATABASE_ID = "sanad";
 const CONVERSATIONS = "conversations";
 const MESSAGES = "messages";
 
+async function hasBlockBetween(firstId:string,secondId:string){
+  const [forward,reverse]=await Promise.all([
+    db.listRows({databaseId:DATABASE_ID,tableId:"user_blocks",queries:[Query.equal("blockerId",[firstId]),Query.equal("blockedId",[secondId]),Query.limit(1)]}),
+    db.listRows({databaseId:DATABASE_ID,tableId:"user_blocks",queries:[Query.equal("blockerId",[secondId]),Query.equal("blockedId",[firstId]),Query.limit(1)]}),
+  ]);
+  return forward.rows.length>0||reverse.rows.length>0;
+}
+
 type ConversationRow = Models.Row & {
   $id: string;
   listingId: string;
@@ -75,6 +83,9 @@ export async function startConversation(listingId: string): Promise<Conversation
   }
   if (!listing.ownerId || listing.ownerId === user.$id) {
     throw new Error("لا يمكنك بدء محادثة مع نفسك.");
+  }
+  if (await hasBlockBetween(user.$id, listing.ownerId)) {
+    throw new Error("لا يمكن بدء المحادثة بسبب وجود حظر بين الحسابين.");
   }
 
   const existing = await db.listRows<ConversationRow>({
@@ -155,6 +166,8 @@ export async function sendMessage(conversationId: string, body: string): Promise
   if (!conversation.participantIds.includes(user.$id)) {
     throw new Error("ليس لديك صلاحية الوصول إلى هذه المحادثة.");
   }
+  const otherParticipant=conversation.participantIds.find((participantId)=>participantId!==user.$id);
+  if(otherParticipant&&await hasBlockBetween(user.$id,otherParticipant))throw new Error("تم إيقاف إرسال الرسائل بسبب الحظر بين الحسابين.");
 
   const row = await db.createRow<MessageRow>({
     databaseId: DATABASE_ID,
