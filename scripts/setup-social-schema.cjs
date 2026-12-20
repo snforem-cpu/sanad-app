@@ -3,7 +3,7 @@ const endpoint=process.env.APPWRITE_ENDPOINT, projectId=process.env.APPWRITE_PRO
 if(!endpoint||!projectId||!apiKey)throw new Error("Missing Appwrite setup environment variables.");
 const client=new Client().setEndpoint(endpoint).setProject(projectId).setKey(apiKey), tables=new TablesDB(client), storage=new Storage(client), databaseId="sanad";
 const definitions={
- social_posts:[["ownerId","varchar",36],["ownerName","varchar",100],["ownerType","varchar",12],["body","text"],["mediaId","varchar",36],["mediaType","varchar",12],["createdAt","datetime"]],
+ social_posts:[["ownerId","varchar",36],["ownerName","varchar",100],["ownerType","varchar",12],["body","text"],["mediaId","varchar",36],["mediaType","varchar",12],["createdAt","datetime"],["sharedPostId","varchar",36]],
  social_follows:[["ownerId","varchar",36],["followerId","varchar",36],["createdAt","datetime"]],
  social_reactions:[["postId","varchar",36],["userId","varchar",36]],
  social_comments:[["postId","varchar",36],["ownerId","varchar",36],["ownerName","varchar",100],["ownerType","varchar",12],["body","text"],["createdAt","datetime"]],
