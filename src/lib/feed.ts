@@ -133,7 +133,7 @@ export function rankSocialFeed(posts: SocialPost[], context: FeedContext | null)
     let score = recencyScore(post.createdAt) + topicScore(context, topics);
     if (context.following.has(post.ownerId)) score += 48;
     if (post.sharedOriginal && context.following.has(post.sharedOriginal.ownerId)) score += 34;
-    if (context.city && post.city && normalize(post.city) === context.city) score += 18;
+    if (context.city && post.ownerCity && normalize(post.ownerCity) === context.city) score += 18;
     if (post.ownerId === context.userId) score -= 12;
     scores.set(post.$id, score);
   }
