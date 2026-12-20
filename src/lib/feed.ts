@@ -151,7 +151,8 @@ export function rankListingFeed(items: Listing[], context: FeedContext | null) {
   for (const item of items) {
     const topics = textTopics([item.title, item.description, item.category, ...(item.skills || [])].join(" "));
     let score = recencyScore(item.createdAt) + topicScore(context, topics);
-    if (item.ownerId && context.following.has(item.ownerId)) score += 48;\n    if (context.followedListings.has(item.id)) score += 60;
+    if (item.ownerId && context.following.has(item.ownerId)) score += 48;
+    if (context.followedListings.has(item.id)) score += 60;
     if (context.city && item.city && normalize(item.city) === context.city) score += 24;
     if (item.remote) score += 5;
     if (item.ownerId === context.userId) score -= 12;
