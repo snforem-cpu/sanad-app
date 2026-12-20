@@ -24,6 +24,21 @@ export async function listSocialPosts():Promise<SocialPost[]>{
 }
 export async function createSocialPost(body:string,file?:File){const user=await appwriteAccount.get();let mediaId="",mediaType="";if(file){if(file.size>35*1024*1024)throw new Error("حجم الملف يتجاوز 35 ميغابايت.");if(!file.type.startsWith("image/")&&!file.type.startsWith("video/"))throw new Error("يمكن رفع الصور أو مقاطع الفيديو فقط.");if(file.type.startsWith("video/")&&file.size>25*1024*1024)throw new Error("حجم الفيديو يجب ألا يتجاوز 25 ميغابايت.");const uploaded=await storage.createFile({bucketId:BUCKET,fileId:ID.unique(),file,permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});mediaId=uploaded.$id;mediaType=file.type.startsWith("video/")?"video":"image";}
 try{const row=await db.createRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:ID.unique(),data:{ownerId:user.$id,ownerName:user.name||"عضو سند",ownerType:"member",body:body.trim(),mediaId,mediaType,createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});return row;}catch(error){if(mediaId)try{await storage.deleteFile({bucketId:BUCKET,fileId:mediaId});}catch{}throw error;}}
+export async function updateSocialPost(postId:string,body:string){
+ const user=await appwriteAccount.get();
+ const post=await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:postId});
+ if(post.ownerId!==user.$id)throw new Error("لا يمكنك تعديل منشور لا تملكه.");
+ const cleanBody=body.trim();
+ if(!cleanBody&&!post.mediaId)throw new Error("أضف نصاً أو وسائط قبل حفظ المنشور.");
+ return db.updateRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:postId,data:{body:cleanBody}});
+}
+export async function deleteSocialPost(postId:string){
+ const user=await appwriteAccount.get();
+ const post=await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:postId});
+ if(post.ownerId!==user.$id)throw new Error("لا يمكنك حذف منشور لا تملكه.");
+ await db.deleteRow({databaseId:DATABASE_ID,tableId:POSTS,rowId:postId});
+ if(post.mediaId)try{await storage.deleteFile({bucketId:BUCKET,fileId:post.mediaId});}catch{/* post deletion remains successful if old media is already unavailable */}
+}
 export function socialMediaUrl(fileId:string){return storage.getFileView({bucketId:BUCKET,fileId}).toString();}
 export async function getSocialCounts(postIds:string[]){const out:Record<string,{likes:number;liked:boolean;comments:number}>={};for(const id of postIds)out[id]={likes:0,liked:false,comments:0};if(!postIds.length)return out;let uid="";try{uid=(await appwriteAccount.get()).$id}catch{}const [reactions,comments]=await Promise.all([db.listRows<Models.Row & {postId:string;userId:string}>({databaseId:DATABASE_ID,tableId:REACTIONS,queries:[Query.equal("postId",postIds),Query.limit(500)]}),db.listRows<Models.Row & {postId:string}>({databaseId:DATABASE_ID,tableId:COMMENTS,queries:[Query.equal("postId",postIds),Query.limit(500)]})]);for(const r of reactions.rows){if(out[r.postId]){out[r.postId].likes++;if(r.userId===uid)out[r.postId].liked=true;}}for(const c of comments.rows)if(out[c.postId])out[c.postId].comments++;return out;}
 export async function toggleSocialLike(postId:string){const user=await appwriteAccount.get();const post=await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:postId});if(post.ownerId!==user.$id&&await blockedBetween(user.$id,post.ownerId))throw new Error("لا يمكنك التفاعل بسبب الحظر بين الحسابين.");const found=await db.listRows<Models.Row & {postId:string;userId:string}>({databaseId:DATABASE_ID,tableId:REACTIONS,queries:[Query.equal("postId",[postId]),Query.equal("userId",[user.$id]),Query.limit(1)]});if(found.rows[0]){await db.deleteRow({databaseId:DATABASE_ID,tableId:REACTIONS,rowId:found.rows[0].$id});return;}await db.createRow({databaseId:DATABASE_ID,tableId:REACTIONS,rowId:ID.unique(),data:{postId,userId:user.$id},permissions:[Permission.read(Role.any()),Permission.delete(Role.user(user.$id))]});}
