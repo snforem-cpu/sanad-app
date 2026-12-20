@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import type { Models } from "appwrite";
 import { ID } from "appwrite";
 import { appwriteAccount } from "@/lib/appwrite";
+import { getMemberProfile, saveMemberProfile } from "@/lib/social";
 
 export default function AuthPanel() {
   const [user, setUser] = useState<Models.User<Models.Preferences> | null>(null);
@@ -57,6 +58,7 @@ export default function AuthPanel() {
       await appwriteAccount.createEmailPasswordSession({ email: email.trim(), password });
       const currentUser = await appwriteAccount.get();
       setUser(currentUser);
+      void getMemberProfile(currentUser.$id).then(existing => existing || saveMemberProfile({displayName:currentUser.name||"عضو سند",bio:"",city:"",interests:"",website:""})).catch(() => {});
       window.dispatchEvent(new Event("sanad-auth-changed"));
       setMessage(mode === "signup" ? "تم إنشاء حسابك وتسجيل الدخول بنجاح." : "تم تسجيل الدخول بنجاح.");
       setPassword("");
