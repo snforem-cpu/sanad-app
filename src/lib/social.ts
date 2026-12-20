@@ -50,21 +50,21 @@ export async function listSocialComments(postId:string){const r=await db.listRow
 export async function addSocialComment(postId:string,body:string){const user=await appwriteAccount.get();const post=await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:postId});if(post.ownerId!==user.$id&&await blockedBetween(user.$id,post.ownerId))throw new Error("لا يمكنك التعليق بسبب الحظر بين الحسابين.");return db.createRow({databaseId:DATABASE_ID,tableId:COMMENTS,rowId:ID.unique(),data:{postId,ownerId:user.$id,ownerName:user.name||"عضو سند",ownerType:"member",body:body.trim(),createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any()),Permission.delete(Role.user(user.$id))]});}
 
 
-export type MemberProfile = Models.Row & { $id:string; userId:string; username:string; displayName:string; bio:string; city:string; interests:string; website:string; avatarId:string; coverId:string; };
+export type MemberProfile = Models.Row & { $id:string; userId:string; username:string; displayName:string; bio:string; city:string; interests:string; website:string; avatarId:string; coverId:string; phone:string; email:string; };
 const PROFILES = "user_profiles";
 export async function getMemberProfile(userId:string):Promise<MemberProfile|null>{try{return await db.getRow<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,rowId:userId});}catch{return null;}}
 export async function getMemberProfileByUsername(username:string):Promise<MemberProfile|null>{const normalized=normalizeUsername(username);try{const result=await db.listRows<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,queries:[Query.equal("username",[normalized]),Query.limit(1)]});return result.rows[0]||null;}catch{return null;}}
 export async function checkMemberUsernameAvailability(username:string,currentUserId:string):Promise<boolean>{const normalized=normalizeUsername(username);if(!validateUsername(normalized))return false;const result=await db.listRows<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,queries:[Query.equal("username",[normalized]),Query.limit(100)]});return !result.rows.some(row=>row.userId!==currentUserId);}
 export function normalizeUsername(value:string){return value.trim().replace(/^@+/,"").toLowerCase();}
 export function validateUsername(value:string){return /^[a-z][a-z0-9_]{2,23}$/.test(value);}
-export async function saveMemberProfile(input:{username?:string;displayName:string;bio:string;city:string;interests:string;website:string}){
+export async function saveMemberProfile(input:{username?:string;displayName:string;bio:string;city:string;interests:string;website:string;phone?:string;email?:string}){
  const user=await appwriteAccount.get();const existing=await getMemberProfile(user.$id);
  const username=normalizeUsername(input.username||existing?.username||("member_"+user.$id.slice(0,8)));
  if(!validateUsername(username))throw new Error("اسم المستخدم يجب أن يبدأ بحرف إنجليزي، ويحتوي على 3 إلى 24 حرفاً أو رقماً أو شرطة سفلية فقط.");
  // Query all matching rows (not only the first) so legacy duplicates are never silently accepted.
  const matches=await db.listRows<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,queries:[Query.equal("username",[username]),Query.limit(100)]});
  if(matches.rows.some(row=>row.userId!==user.$id))throw new Error("اسم المستخدم @"+username+" مستخدم بالفعل. اختر اسماً آخر.");
- const data={userId:user.$id,username,displayName:input.displayName.trim().slice(0,70)||user.name||"عضو سند",bio:input.bio.trim().slice(0,500),city:input.city.trim().slice(0,80),interests:input.interests.trim().slice(0,300),website:input.website.trim().slice(0,180)};
+ const data={userId:user.$id,username,displayName:input.displayName.trim().slice(0,70)||user.name||"عضو سند",bio:input.bio.trim().slice(0,500),city:input.city.trim().slice(0,80),interests:input.interests.trim().slice(0,300),website:input.website.trim().slice(0,180),phone:(input.phone||"").trim().slice(0,30),email:(input.email||"").trim().slice(0,254)};
  try{
   if(existing)return await db.updateRow<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data});
   return await db.createRow<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data:{...data,avatarId:"",coverId:""},permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
