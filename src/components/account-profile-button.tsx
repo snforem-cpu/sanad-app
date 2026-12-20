@@ -1,0 +1,11 @@
+"use client";
+import {useEffect,useState} from "react";
+import {Camera,ChevronDown,UserRound} from "lucide-react";
+import {appwriteAccount} from "@/lib/appwrite";
+import {getMemberProfile,socialMediaUrl} from "@/lib/social";
+export default function AccountProfileButton(){
+ const [user,setUser]=useState<{ $id:string;name:string }|null>(null),[avatar,setAvatar]=useState(""),[open,setOpen]=useState(false);
+ useEffect(()=>{let live=true;const sync=async()=>{try{const u=await appwriteAccount.get();if(!live)return;setUser({$id:u.$id,name:u.name||"عضو سند"});const p=await getMemberProfile(u.$id);if(live)setAvatar(p?.avatarId?socialMediaUrl(p.avatarId):"");}catch{if(live){setUser(null);setAvatar("");}}};void sync();window.addEventListener("sanad-auth-changed",sync);return()=>{live=false;window.removeEventListener("sanad-auth-changed",sync)};},[]);
+ if(!user)return null;
+ return <div className="relative"><button type="button" aria-label="فتح ملفي الشخصي" onClick={()=>setOpen(v=>!v)} className="flex items-center gap-2 rounded-full border border-emerald-100 bg-white p-1 pr-2 shadow-sm hover:border-emerald-300"><span className="grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-emerald-100 font-black text-sanad-700">{avatar?<img src={avatar} alt="" className="h-full w-full object-cover"/>:<UserRound size={19}/>}</span><span className="hidden max-w-24 truncate text-xs font-bold text-slate-700 sm:block">{user.name}</span><ChevronDown size={14} className="text-slate-400"/></button>{open&&<div className="absolute left-0 top-12 z-50 w-52 rounded-2xl border border-slate-100 bg-white p-2 shadow-xl"><a href={`/sanad-app/profile/?id=${encodeURIComponent(user.$id)}`} className="flex items-center gap-2 rounded-xl px-3 py-3 text-sm font-bold text-slate-700 hover:bg-emerald-50"><span className="grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-emerald-100 text-sanad-700">{avatar?<img src={avatar} alt="" className="h-full w-full object-cover"/>:<UserRound size={18}/>}</span><span>ملفي الشخصي</span></a><a href="/sanad-app/profile/" className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-sanad-600 hover:bg-emerald-50"><Camera size={15}/> تعديل الصورة والمعلومات</a></div>}</div>;
+}
