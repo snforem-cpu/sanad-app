@@ -6,7 +6,15 @@ const db=new TablesDB(appwriteClient); const storage=new Storage(appwriteClient)
 const DATABASE_ID="sanad"; const POSTS="social_posts"; const FOLLOWS="social_follows"; const REACTIONS="social_reactions"; const COMMENTS="social_comments"; const BUCKET="sanad-social-media";
 export type SocialPost=Models.Row & {$id:string;ownerId:string;ownerName:string;ownerType:string;body:string;mediaId:string;mediaType:string;createdAt:string;likes?:number};
 export async function currentSocialUser(){return appwriteAccount.get();}
-export async function listSocialPosts():Promise<SocialPost[]>{const r=await db.listRows<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,queries:[Query.orderDesc("$createdAt"),Query.limit(80)]});return r.rows;}
+export async function listSocialPosts():Promise<SocialPost[]>{
+ const r=await db.listRows<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,queries:[Query.orderDesc("$createdAt"),Query.limit(80)]});
+ let blockedIds:string[]=[];
+ try{const user=await appwriteAccount.get();const [outgoing,incoming]=await Promise.all([
+  db.listRows<Models.Row & {blockedId:string}>({databaseId:DATABASE_ID,tableId:"user_blocks",queries:[Query.equal("blockerId",[user.$id]),Query.limit(500)]}),
+  db.listRows<Models.Row & {blockerId:string}>({databaseId:DATABASE_ID,tableId:"user_blocks",queries:[Query.equal("blockedId",[user.$id]),Query.limit(500)]}),
+ ]);blockedIds=[...outgoing.rows.map(x=>x.blockedId),...incoming.rows.map(x=>x.blockerId)];}catch{/* visitors have no personal block list */}
+ return r.rows.filter(post=>!blockedIds.includes(post.ownerId));
+}
 export async function createSocialPost(body:string,file?:File){const user=await appwriteAccount.get();let mediaId="",mediaType="";if(file){if(file.size>35*1024*1024)throw new Error("حجم الملف يتجاوز 35 ميغابايت.");if(!file.type.startsWith("image/")&&!file.type.startsWith("video/"))throw new Error("يمكن رفع الصور أو مقاطع الفيديو فقط.");if(file.type.startsWith("video/")&&file.size>25*1024*1024)throw new Error("حجم الفيديو يجب ألا يتجاوز 25 ميغابايت.");const uploaded=await storage.createFile({bucketId:BUCKET,fileId:ID.unique(),file,permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});mediaId=uploaded.$id;mediaType=file.type.startsWith("video/")?"video":"image";}
 try{const row=await db.createRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:ID.unique(),data:{ownerId:user.$id,ownerName:user.name||"عضو سند",ownerType:"member",body:body.trim(),mediaId,mediaType,createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});return row;}catch(error){if(mediaId)try{await storage.deleteFile({bucketId:BUCKET,fileId:mediaId});}catch{}throw error;}}
 export function socialMediaUrl(fileId:string){return storage.getFileView({bucketId:BUCKET,fileId}).toString();}
