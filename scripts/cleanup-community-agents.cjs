@@ -1,3 +1,4 @@
+// One-time removal of seeded community personas and all persona-owned activity.
 const { Client, TablesDB, Query } = require("node-appwrite");
 const endpoint=process.env.APPWRITE_ENDPOINT, projectId=process.env.APPWRITE_PROJECT_ID, apiKey=process.env.APPWRITE_API_KEY;
 if(!endpoint||!projectId||!apiKey)throw new Error("Missing Appwrite setup environment variables.");
