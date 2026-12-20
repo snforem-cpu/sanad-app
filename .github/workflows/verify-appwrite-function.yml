@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/verify-appwrite-function.yml"
+      - "functions/message-push/**"
   workflow_dispatch:
 
 permissions:
