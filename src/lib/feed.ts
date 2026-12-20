@@ -16,7 +16,7 @@ type FeedEvent = Models.Row & {
 };
 export type FeedContext = {
   userId: string; city: string; interests: string[];
-  following: Set<string>; topicWeights: Map<string, number>;
+  following: Set<string>; followedListings: Set<string>; topicWeights: Map<string, number>;
 };
 
 const normalize = (value: string) => value.trim().toLocaleLowerCase("ar").replace(/[ًٌٍَُِّْـ]/g, "");
@@ -28,7 +28,7 @@ function textTopics(value: string) {
 export async function loadFeedContext(): Promise<FeedContext | null> {
   try {
     const user = await appwriteAccount.get();
-    const [profile, follows, events] = await Promise.all([
+    const [profile, follows, events, questionFollows] = await Promise.all([
       getMemberProfile(user.$id),
       db.listRows<Models.Row & { ownerId: string; followerId: string }>({
         databaseId: DATABASE_ID, tableId: "social_follows",
@@ -146,7 +146,7 @@ export function rankListingFeed(items: Listing[], context: FeedContext | null) {
   for (const item of items) {
     const topics = textTopics([item.title, item.description, item.category, ...(item.skills || [])].join(" "));
     let score = recencyScore(item.createdAt) + topicScore(context, topics);
-    if (item.ownerId && context.following.has(item.ownerId)) score += 48;
+    if (item.ownerId && context.following.has(item.ownerId)) score += 48;\n    if (context.followedListings.has(item.id)) score += 60;
     if (context.city && item.city && normalize(item.city) === context.city) score += 24;
     if (item.remote) score += 5;
     if (item.ownerId === context.userId) score -= 12;
