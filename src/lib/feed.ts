@@ -1,0 +1,156 @@
+"use client";
+import { ID, Permission, Query, Role, TablesDB } from "appwrite";
+import type { Models } from "appwrite";
+import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
+import { getMemberProfile, type SocialPost } from "@/lib/social";
+import type { Listing } from "@/lib/matching";
+
+const db = new TablesDB(appwriteClient);
+const DATABASE_ID = "sanad";
+const EVENTS = "feed_events";
+const recorded = new Set<string>();
+
+type FeedEvent = Models.Row & {
+  userId: string; eventType: string; targetType: string; targetId: string;
+  ownerId: string; city: string; topics: string; createdAt: string;
+};
+export type FeedContext = {
+  userId: string; city: string; interests: string[];
+  following: Set<string>; topicWeights: Map<string, number>;
+};
+
+const normalize = (value: string) => value.trim().toLocaleLowerCase("ar").replace(/[ًٌٍَُِّْـ]/g, "");
+const splitTopics = (value: string) => value.split(/[،,;|\n]/).map(x => normalize(x)).filter(x => x.length > 1);
+function textTopics(value: string) {
+  return splitTopics(value).filter(topic => topic.length >= 2);
+}
+
+export async function loadFeedContext(): Promise<FeedContext | null> {
+  try {
+    const user = await appwriteAccount.get();
+    const [profile, follows, events] = await Promise.all([
+      getMemberProfile(user.$id),
+      db.listRows<Models.Row & { ownerId: string; followerId: string }>({
+        databaseId: DATABASE_ID, tableId: "social_follows",
+        queries: [Query.equal("followerId", [user.$id]), Query.limit(500)],
+      }),
+      db.listRows<FeedEvent>({
+        databaseId: DATABASE_ID, tableId: EVENTS,
+        queries: [Query.equal("userId", [user.$id]), Query.orderDesc("createdAt"), Query.limit(200)],
+      }).catch(() => ({ rows: [] as FeedEvent[] })),
+    ]);
+    const topicWeights = new Map<string, number>();
+    for (const topic of splitTopics(profile?.interests || "")) topicWeights.set(topic, 4);
+    for (const event of events.rows) {
+      const base = event.eventType === "comment" ? 4 : event.eventType === "like" || event.eventType === "follow" ? 3 : event.eventType === "share" ? 2 : 1;
+      for (const topic of splitTopics(event.topics || "")) {
+        topicWeights.set(topic, Math.min(12, (topicWeights.get(topic) || 0) + base));
+      }
+    }
+    return {
+      userId: user.$id, city: normalize(profile?.city || ""),
+      interests: splitTopics(profile?.interests || ""),
+      following: new Set(follows.rows.map(row => row.ownerId)),
+      topicWeights,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function recordFeedEvent(input: {
+  eventType: "impression" | "like" | "comment" | "share" | "follow" | "open";
+  targetType: "listing" | "social_post" | "reply";
+  targetId: string; ownerId?: string; city?: string; topics?: string[];
+}) {
+  try {
+    const user = await appwriteAccount.get();
+    if (input.ownerId === user.$id && input.eventType === "impression") return;
+    const key = [user.$id, input.eventType, input.targetType, input.targetId].join(":");
+    if (recorded.has(key)) return;
+    recorded.add(key);
+    if (recorded.size > 500) recorded.clear();
+    await db.createRow<FeedEvent>({
+      databaseId: DATABASE_ID, tableId: EVENTS, rowId: ID.unique(),
+      data: {
+        userId: user.$id, eventType: input.eventType, targetType: input.targetType,
+        targetId: input.targetId, ownerId: input.ownerId || "", city: input.city || "",
+        topics: (input.topics || []).slice(0, 12).join("|"),
+        createdAt: new Date().toISOString(),
+      },
+      permissions: [
+        Permission.read(Role.user(user.$id)), Permission.update(Role.user(user.$id)),
+        Permission.delete(Role.user(user.$id)),
+      ],
+    });
+  } catch {
+    // Feed personalization is optional; never block reading or interacting with content.
+  }
+}
+
+function topicScore(context: FeedContext, topics: string[]) {
+  let score = 0;
+  const normalized = topics.map(normalize).filter(Boolean);
+  for (const [interest, weight] of context.topicWeights) {
+    if (normalized.some(topic => topic === interest || topic.includes(interest) || interest.includes(topic))) {
+      score += Math.min(18, weight * 2);
+    }
+  }
+  return Math.min(36, score);
+}
+function recencyScore(createdAt: string) {
+  const time = Date.parse(createdAt);
+  if (!Number.isFinite(time)) return 0;
+  const hours = Math.max(0, (Date.now() - time) / 3_600_000);
+  return hours < 6 ? 16 : hours < 24 ? 12 : hours < 72 ? 8 : hours < 168 ? 4 : 0;
+}
+function diversify<T>(items: T[], owner: (item: T) => string, score: (item: T) => number) {
+  const remaining = [...items];
+  const result: T[] = [];
+  const ownerCounts = new Map<string, number>();
+  while (remaining.length) {
+    let bestIndex = 0, bestScore = -Infinity;
+    for (let i = 0; i < remaining.length; i++) {
+      const key = owner(remaining[i]);
+      const penalty = (ownerCounts.get(key) || 0) * 13;
+      const value = score(remaining[i]) - penalty;
+      if (value > bestScore) { bestScore = value; bestIndex = i; }
+    }
+    const [picked] = remaining.splice(bestIndex, 1);
+    result.push(picked);
+    const key = owner(picked);
+    ownerCounts.set(key, (ownerCounts.get(key) || 0) + 1);
+  }
+  return result;
+}
+
+export function rankSocialFeed(posts: SocialPost[], context: FeedContext | null) {
+  if (!context) return posts;
+  const scores = new Map<string, number>();
+  for (const post of posts) {
+    const content = [post.body || "", post.sharedOriginal?.body || ""].join(" ");
+    const topics = textTopics(content);
+    let score = recencyScore(post.createdAt) + topicScore(context, topics);
+    if (context.following.has(post.ownerId)) score += 48;
+    if (post.sharedOriginal && context.following.has(post.sharedOriginal.ownerId)) score += 34;
+    if (context.city && post.city && normalize(post.city) === context.city) score += 18;
+    if (post.ownerId === context.userId) score -= 12;
+    scores.set(post.$id, score);
+  }
+  return diversify(posts, post => post.ownerId, post => scores.get(post.$id) || 0);
+}
+
+export function rankListingFeed(items: Listing[], context: FeedContext | null) {
+  if (!context) return items;
+  const scores = new Map<string, number>();
+  for (const item of items) {
+    const topics = textTopics([item.title, item.description, item.category, ...(item.skills || [])].join(" "));
+    let score = recencyScore(item.createdAt) + topicScore(context, topics);
+    if (item.ownerId && context.following.has(item.ownerId)) score += 48;
+    if (context.city && item.city && normalize(item.city) === context.city) score += 24;
+    if (item.remote) score += 5;
+    if (item.ownerId === context.userId) score -= 12;
+    scores.set(item.id, score);
+  }
+  return diversify(items, item => item.ownerId || item.id, item => scores.get(item.id) || 0);
+}
