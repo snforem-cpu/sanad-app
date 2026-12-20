@@ -6,6 +6,13 @@ const db = new TablesDB(appwriteClient);
 const DATABASE_ID = "sanad";
 const INTERACTIONS = "interactions";
 const FOLLOWERS = "question_followers";
+async function blockedBetween(firstId:string,secondId:string){
+  const [a,b]=await Promise.all([
+    db.listRows({databaseId:DATABASE_ID,tableId:"user_blocks",queries:[Query.equal("blockerId",[firstId]),Query.equal("blockedId",[secondId]),Query.limit(1)]}),
+    db.listRows({databaseId:DATABASE_ID,tableId:"user_blocks",queries:[Query.equal("blockerId",[secondId]),Query.equal("blockedId",[firstId]),Query.limit(1)]}),
+  ]);
+  return a.rows.length>0||b.rows.length>0;
+}
 
 export type InteractionTarget = "listing" | "reply";
 export type ReactionType = "like" | "endorse";
@@ -58,6 +65,9 @@ export async function toggleReaction(
   targetType: InteractionTarget, targetId: string, reactionType: ReactionType,
 ): Promise<void> {
   const user = await appwriteAccount.get();
+  const parent = targetType==="listing" ? await db.getRow({databaseId:DATABASE_ID,tableId:"listings",rowId:targetId}) : await db.getRow({databaseId:DATABASE_ID,tableId:"replies",rowId:targetId});
+  const ownerId=String(parent.ownerId||"");
+  if(ownerId&&ownerId!==user.$id&&await blockedBetween(user.$id,ownerId))throw new Error("لا يمكنك التفاعل بسبب الحظر بين الحسابين.");
   const existing = await db.listRows<InteractionRow>({
     databaseId: DATABASE_ID, tableId: INTERACTIONS,
     queries: [
@@ -101,6 +111,9 @@ export async function getFollowSummaries(listingIds: string[]): Promise<Record<s
 
 export async function toggleQuestionFollow(listingId: string): Promise<void> {
   const user = await appwriteAccount.get();
+  const listing=await db.getRow({databaseId:DATABASE_ID,tableId:"listings",rowId:listingId});
+  const ownerId=String(listing.ownerId||"");
+  if(ownerId&&ownerId!==user.$id&&await blockedBetween(user.$id,ownerId))throw new Error("لا يمكنك متابعة هذا السؤال بسبب الحظر.");
   const existing = await db.listRows<FollowerRow>({
     databaseId: DATABASE_ID, tableId: FOLLOWERS,
     queries: [Query.equal("listingId", [listingId]), Query.equal("userId", [user.$id]), Query.limit(1)],
