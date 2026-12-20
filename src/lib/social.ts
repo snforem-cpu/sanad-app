@@ -28,11 +28,18 @@ export async function saveMemberProfile(input:{username?:string;displayName:stri
  const user=await appwriteAccount.get();const existing=await getMemberProfile(user.$id);
  const username=normalizeUsername(input.username||existing?.username||("member_"+user.$id.slice(0,8)));
  if(!validateUsername(username))throw new Error("اسم المستخدم يجب أن يبدأ بحرف إنجليزي، ويحتوي على 3 إلى 24 حرفاً أو رقماً أو شرطة سفلية فقط.");
- const collision=await getMemberProfileByUsername(username);
- if(collision&&collision.userId!==user.$id)throw new Error("اسم المستخدم محجوز بالفعل. اختر اسماً آخر.");
+ // Query all matching rows (not only the first) so legacy duplicates are never silently accepted.
+ const matches=await db.listRows<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,queries:[Query.equal("username",[username]),Query.limit(100)]});
+ if(matches.rows.some(row=>row.userId!==user.$id))throw new Error("اسم المستخدم @"+username+" مستخدم بالفعل. اختر اسماً آخر.");
  const data={userId:user.$id,username,displayName:input.displayName.trim().slice(0,70)||user.name||"عضو سند",bio:input.bio.trim().slice(0,500),city:input.city.trim().slice(0,80),interests:input.interests.trim().slice(0,300),website:input.website.trim().slice(0,180)};
- if(existing)return db.updateRow<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data});
- return db.createRow<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data:{...data,avatarId:"",coverId:""},permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
+ try{
+  if(existing)return await db.updateRow<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data});
+  return await db.createRow<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data:{...data,avatarId:"",coverId:""},permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
+ }catch(error){
+  const e=error as {code?:number;message?:string};
+  if(e.code===409||/unique|duplicate|already exists/i.test(e.message||""))throw new Error("اسم المستخدم @"+username+" حُجز للتو بواسطة حساب آخر. اختر اسماً مختلفاً.");
+  throw error;
+ }
 }
 export async function uploadProfileImage(kind:"avatar"|"cover",file:File){
  const user=await appwriteAccount.get();if(!file.type.startsWith("image/"))throw new Error("يرجى اختيار صورة صالحة.");if(file.size>8*1024*1024)throw new Error("حجم الصورة يجب ألا يتجاوز 8 ميغابايت.");
