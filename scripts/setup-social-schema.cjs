@@ -1,4 +1,4 @@
-const { Client, TablesDB, Storage, Permission, Role } = require("node-appwrite");
+const { Client, TablesDB, Storage, Permission, Role, Query } = require("node-appwrite");
 const endpoint=process.env.APPWRITE_ENDPOINT, projectId=process.env.APPWRITE_PROJECT_ID, apiKey=process.env.APPWRITE_API_KEY;
 if(!endpoint||!projectId||!apiKey)throw new Error("Missing Appwrite setup environment variables.");
 const client=new Client().setEndpoint(endpoint).setProject(projectId).setKey(apiKey), tables=new TablesDB(client), storage=new Storage(client), databaseId="sanad";
@@ -24,8 +24,8 @@ for(const row of profileRows.rows){if(!row.username){const handle=("member_"+Str
 // Backfill existing member handles before creating the unique index.
 let offset=0;
 while(true){
- const page=await tables.listRows({databaseId,tableId:"user_profiles",queries:[],limit:100,offset});
- for(const row of page.rows){if(!row.username){const base=("member_"+String(row.userId||row.$id).replace(/[^a-z0-9]/gi,"").slice(0,8)).toLowerCase();let handle=base;let suffix=1;while(true){const taken=await tables.listRows({databaseId,tableId:"user_profiles",queries:[require("node-appwrite").Query.equal("username",[handle]),require("node-appwrite").Query.limit(1)]});if(!taken.rows.length)break;handle=(base.slice(0,20)+"_"+suffix++).slice(0,24);}await tables.updateRow({databaseId,tableId:"user_profiles",rowId:row.$id,data:{username:handle}});}}
+ const page=await tables.listRows({databaseId,tableId:"user_profiles",queries:[Query.limit(100),Query.offset(offset)]});
+ for(const row of page.rows){if(!row.username){const base=("member_"+String(row.userId||row.$id).replace(/[^a-z0-9]/gi,"").slice(0,8)).toLowerCase();let handle=base;let suffix=1;while(true){const taken=await tables.listRows({databaseId,tableId:"user_profiles",queries:[Query.equal("username",[handle]),Query.limit(1)]});if(!taken.rows.length)break;handle=(base.slice(0,20)+"_"+suffix++).slice(0,24);}await tables.updateRow({databaseId,tableId:"user_profiles",rowId:row.$id,data:{username:handle}});}}
  if(page.rows.length<100)break;offset+=100;
 }
 const currentProfileIndexes=await tables.listIndexes({databaseId,tableId:"user_profiles",total:false});
