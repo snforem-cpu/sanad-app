@@ -14,7 +14,7 @@ const definitions={
     ["blockerId","varchar",36],["blockedId","varchar",36],["createdAt","datetime"]
   ],
   collaborations:[
-    ["listingId","varchar",36],["listingTitle","varchar",160],["requesterId","varchar",36],
+    ["listingId","varchar",36],["listingTitle","varchar",160],["listingType","varchar",20],["requesterId","varchar",36],
     ["ownerId","varchar",36],["updatedBy","varchar",36],["requesterCompleted","boolean"],["ownerCompleted","boolean"],["status","varchar",24],["startedAt","datetime"],["updatedAt","datetime"],["completedAt","datetime"]
   ],
   reviews:[
