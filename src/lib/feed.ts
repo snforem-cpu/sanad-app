@@ -34,14 +34,14 @@ export async function loadFeedContext(): Promise<FeedContext | null> {
         databaseId: DATABASE_ID, tableId: "social_follows",
         queries: [Query.equal("followerId", [user.$id]), Query.limit(500)],
       }),
-      db.listRows<Models.Row & { listingId: string; userId: string }>({
-        databaseId: DATABASE_ID, tableId: "question_followers",
-        queries: [Query.equal("userId", [user.$id]), Query.limit(500)],
-      }),
       db.listRows<FeedEvent>({
         databaseId: DATABASE_ID, tableId: EVENTS,
         queries: [Query.equal("userId", [user.$id]), Query.orderDesc("createdAt"), Query.limit(200)],
       }).catch(() => ({ rows: [] as FeedEvent[] })),
+      db.listRows<Models.Row & { listingId: string; userId: string }>({
+        databaseId: DATABASE_ID, tableId: "question_followers",
+        queries: [Query.equal("userId", [user.$id]), Query.limit(500)],
+      }),
     ]);
     const topicWeights = new Map<string, number>();
     for (const topic of splitTopics(profile?.interests || "")) topicWeights.set(topic, 4);
