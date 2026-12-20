@@ -20,7 +20,7 @@ export type FeedContext = {
 };
 
 const normalize = (value: string) => value.trim().toLocaleLowerCase("ar").replace(/[ًٌٍَُِّْـ]/g, "");
-const splitTopics = (value: string) => value.split(/[،,;|\n]/).map(x => normalize(x)).filter(x => x.length > 1);
+const splitTopics = (value: string) => value.split(/[،,;|\n\s]+/).map(x => normalize(x)).filter(x => x.length > 1);
 function textTopics(value: string) {
   return splitTopics(value).filter(topic => topic.length >= 2);
 }
