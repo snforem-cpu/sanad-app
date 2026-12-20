@@ -18,3 +18,25 @@ export async function toggleSocialFollow(ownerId:string){const user=await appwri
 export async function getSocialFollowState(ownerId:string){const [followers,following]=await Promise.all([db.listRows<Models.Row & {ownerId:string;followerId:string}>({databaseId:DATABASE_ID,tableId:FOLLOWS,queries:[Query.equal("ownerId",[ownerId]),Query.limit(500)]}),db.listRows<Models.Row & {ownerId:string;followerId:string}>({databaseId:DATABASE_ID,tableId:FOLLOWS,queries:[Query.equal("followerId",[ownerId]),Query.limit(500)]})]);let uid="";try{uid=(await appwriteAccount.get()).$id}catch{}return {followers:followers.total,following:following.total,isFollowing:followers.rows.some(x=>x.followerId===uid)};}
 export async function listSocialComments(postId:string){const r=await db.listRows<Models.Row & {ownerName:string;body:string;createdAt:string}>({databaseId:DATABASE_ID,tableId:COMMENTS,queries:[Query.equal("postId",[postId]),Query.orderAsc("createdAt"),Query.limit(100)]});return r.rows;}
 export async function addSocialComment(postId:string,body:string){const user=await appwriteAccount.get();return db.createRow({databaseId:DATABASE_ID,tableId:COMMENTS,rowId:ID.unique(),data:{postId,ownerId:user.$id,ownerName:user.name||"عضو سند",body:body.trim(),createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any()),Permission.delete(Role.user(user.$id))]});}
+
+
+export type MemberProfile = Models.Row & { $id:string; userId:string; displayName:string; bio:string; city:string; interests:string; website:string; avatarId:string; coverId:string; };
+const PROFILES = "user_profiles";
+export async function getMemberProfile(userId:string):Promise<MemberProfile|null>{try{return await db.getRow<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,rowId:userId});}catch{return null;}}
+export async function saveMemberProfile(input:{displayName:string;bio:string;city:string;interests:string;website:string}){
+ const user=await appwriteAccount.get();const existing=await getMemberProfile(user.$id);
+ const data={userId:user.$id,displayName:input.displayName.trim().slice(0,70)||user.name||"عضو سند",bio:input.bio.trim().slice(0,500),city:input.city.trim().slice(0,80),interests:input.interests.trim().slice(0,300),website:input.website.trim().slice(0,180)};
+ if(existing)return db.updateRow<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data});
+ return db.createRow<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data:{...data,avatarId:"",coverId:""},permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
+}
+export async function uploadProfileImage(kind:"avatar"|"cover",file:File){
+ const user=await appwriteAccount.get();if(!file.type.startsWith("image/"))throw new Error("يرجى اختيار صورة صالحة.");if(file.size>8*1024*1024)throw new Error("حجم الصورة يجب ألا يتجاوز 8 ميغابايت.");
+ const existing=await getMemberProfile(user.$id);const oldId=kind==="avatar"?existing?.avatarId:existing?.coverId;
+ const uploaded=await storage.createFile({bucketId:BUCKET,fileId:ID.unique(),file,permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
+ const data={userId:user.$id,displayName:existing?.displayName||user.name||"عضو سند",bio:existing?.bio||"",city:existing?.city||"",interests:existing?.interests||"",website:existing?.website||"",avatarId:kind==="avatar"?uploaded.$id:(existing?.avatarId||""),coverId:kind==="cover"?uploaded.$id:(existing?.coverId||"")};
+ if(existing)await db.updateRow({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data});else await db.createRow({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data,permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
+ if(oldId)try{await storage.deleteFile({bucketId:BUCKET,fileId:oldId});}catch{}return uploaded.$id;
+}
+export async function listMemberPosts(userId:string){const r=await db.listRows<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,queries:[Query.equal("ownerId",[userId]),Query.orderDesc("$createdAt"),Query.limit(100)]});return r.rows;}
+export async function listMemberListings(userId:string){const r=await db.listRows<Models.Row & {ownerId:string;title:string;description:string;postType:string;city:string;createdAt:string}>({databaseId:DATABASE_ID,tableId:"listings",queries:[Query.equal("ownerId",[userId]),Query.orderDesc("$createdAt"),Query.limit(100)]});return r.rows;}
+export async function listMemberReplies(userId:string){const r=await db.listRows<Models.Row & {ownerId:string;listingId:string;body:string;createdAt:string}>({databaseId:DATABASE_ID,tableId:"replies",queries:[Query.equal("ownerId",[userId]),Query.orderDesc("$createdAt"),Query.limit(100)]});return r.rows;}
