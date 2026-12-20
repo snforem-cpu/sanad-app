@@ -1,6 +1,6 @@
 export type ListingKind = "request" | "offer";
 export type PostType = "request" | "offer" | "question";
-export type Listing = { id:string; kind:ListingKind; postType?:PostType; title:string; description:string; category:string; skills:string[]; city:string; remote:boolean; availability:string; terms:string; createdAt:string };
+export type Listing = { id:string; ownerId?:string; ownerName?:string; kind:ListingKind; postType?:PostType; title:string; description:string; category:string; skills:string[]; city:string; remote:boolean; availability:string; terms:string; createdAt:string };
 export type Match = { listing:Listing; score:number; reasons:string[] };
 const norm=(s:string)=>s.trim().toLocaleLowerCase("ar");
 const overlap=(a:string[],b:string[])=>{const aa=a.map(norm).filter(Boolean),bb=b.map(norm).filter(Boolean);if(!aa.length||!bb.length)return null;return aa.filter(x=>bb.some(y=>x===y||x.includes(y)||y.includes(x))).length/Math.max(aa.length,bb.length)};
