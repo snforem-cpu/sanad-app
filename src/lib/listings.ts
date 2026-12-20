@@ -71,6 +71,7 @@ export async function createListing(
     rowId,
     data: {
       ownerId: user.$id,
+      ownerName: user.name || "عضو سند",
       kind: input.kind,
       postType: input.postType || input.kind,
       title: input.title.trim(),
