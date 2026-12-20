@@ -4,7 +4,7 @@ import type { Models } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 const db=new TablesDB(appwriteClient); const storage=new Storage(appwriteClient);
 const DATABASE_ID="sanad"; const POSTS="social_posts"; const FOLLOWS="social_follows"; const REACTIONS="social_reactions"; const COMMENTS="social_comments"; const BUCKET="sanad-social-media";
-export type SocialPost=Models.Row & {$id:string;ownerId:string;ownerName:string;body:string;mediaId:string;mediaType:string;createdAt:string;likes?:number};
+export type SocialPost=Models.Row & {$id:string;ownerId:string;ownerName:string;ownerType:string;body:string;mediaId:string;mediaType:string;createdAt:string;likes?:number};
 export async function currentSocialUser(){return appwriteAccount.get();}
 export async function listSocialPosts():Promise<SocialPost[]>{const r=await db.listRows<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,queries:[Query.orderDesc("$createdAt"),Query.limit(80)]});return r.rows;}
 export async function createSocialPost(body:string,file?:File){const user=await appwriteAccount.get();let mediaId="",mediaType="";if(file){if(file.size>35*1024*1024)throw new Error("حجم الملف يتجاوز 35 ميغابايت.");if(!file.type.startsWith("image/")&&!file.type.startsWith("video/"))throw new Error("يمكن رفع الصور أو مقاطع الفيديو فقط.");if(file.type.startsWith("video/")&&file.size>25*1024*1024)throw new Error("حجم الفيديو يجب ألا يتجاوز 25 ميغابايت.");const uploaded=await storage.createFile({bucketId:BUCKET,fileId:ID.unique(),file,permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});mediaId=uploaded.$id;mediaType=file.type.startsWith("video/")?"video":"image";}
