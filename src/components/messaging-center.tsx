@@ -114,9 +114,9 @@ export default function MessagingCenter({ open, onClose, initialConversationId }
               {conversations.length ? conversations.map((conversation) => (
                 <button key={conversation.id} onClick={() => setSelectedId(conversation.id)} className={`block w-full border-b border-slate-50 p-4 text-right hover:bg-emerald-50 ${selectedId === conversation.id ? "bg-emerald-50" : "bg-white"}`}>
                   <b className="block truncate text-sm">{conversation.listingTitle}</b>
-                  <span className="mt-1 block text-[11px] text-slate-400">محادثة بخصوص هذا المنشور</span>
+                  <span className="mt-1 block text-[11px] text-slate-400">{conversation.listingId === "direct" ? "محادثة مباشرة" : "محادثة بخصوص هذا المنشور"}</span>
                 </button>
-              )) : <p className="p-5 text-center text-xs leading-6 text-slate-400">لا توجد محادثات بعد. افتح طلباً أو عرض خدمة واضغط «تواصل» لبدء محادثة.</p>}
+              )) : <p className="p-5 text-center text-xs leading-6 text-slate-400">لا توجد محادثات بعد. افتح ملف أحد الأعضاء واضغط «مراسلة» أو تواصل من طلب خدمة لبدء محادثة.</p>}
             </aside>
             <div className="flex min-h-0 flex-1 flex-col">
               {selected ? <>
