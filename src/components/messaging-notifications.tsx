@@ -77,6 +77,16 @@ export default function MessagingNotifications({ onOpenInbox }: Props) {
                 }
                 return;
               }
+              if (envelope.data?.type === "collaboration") {
+                window.dispatchEvent(new CustomEvent("sanad-collaboration-updated", { detail: { collaborationId: envelope.data.collaborationId } }));
+                if ("Notification" in window && Notification.permission === "granted") {
+                  new Notification(envelope.notification?.title || "تحديث على تعاونك في سند", {
+                    body: envelope.notification?.body || "تم تحديث حالة أحد تعاوناتك.",
+                    tag: "sanad-collaboration-" + (envelope.data.collaborationId || "update"),
+                  });
+                }
+                return;
+              }
               const conversationId = envelope.data?.conversationId;
               if (!conversationId) return;
 
