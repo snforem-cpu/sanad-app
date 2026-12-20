@@ -34,6 +34,10 @@ export async function loadFeedContext(): Promise<FeedContext | null> {
         databaseId: DATABASE_ID, tableId: "social_follows",
         queries: [Query.equal("followerId", [user.$id]), Query.limit(500)],
       }),
+      db.listRows<Models.Row & { listingId: string; userId: string }>({
+        databaseId: DATABASE_ID, tableId: "question_followers",
+        queries: [Query.equal("userId", [user.$id]), Query.limit(500)],
+      }),
       db.listRows<FeedEvent>({
         databaseId: DATABASE_ID, tableId: EVENTS,
         queries: [Query.equal("userId", [user.$id]), Query.orderDesc("createdAt"), Query.limit(200)],
@@ -51,6 +55,7 @@ export async function loadFeedContext(): Promise<FeedContext | null> {
       userId: user.$id, city: normalize(profile?.city || ""),
       interests: splitTopics(profile?.interests || ""),
       following: new Set(follows.rows.map(row => row.ownerId)),
+      followedListings: new Set(questionFollows.rows.map(row => row.listingId)),
       topicWeights,
     };
   } catch {
