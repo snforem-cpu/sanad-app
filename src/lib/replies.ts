@@ -75,6 +75,13 @@ export async function createReply(listingId: string, body: string): Promise<Repl
     throw new Error("Replies can only be added to community questions.");
   }
   const user = await appwriteAccount.get();
+  if(parent.ownerId&&parent.ownerId!==user.$id){
+    const [outgoing,incoming]=await Promise.all([
+      tablesDB.listRows({databaseId:DATABASE_ID,tableId:"user_blocks",queries:[Query.equal("blockerId",[user.$id]),Query.equal("blockedId",[String(parent.ownerId)]),Query.limit(1)]}),
+      tablesDB.listRows({databaseId:DATABASE_ID,tableId:"user_blocks",queries:[Query.equal("blockerId",[String(parent.ownerId)]),Query.equal("blockedId",[user.$id]),Query.limit(1)]}),
+    ]);
+    if(outgoing.rows.length||incoming.rows.length)throw new Error("لا يمكنك الإجابة بسبب الحظر بين الحسابين.");
+  }
   const row = await tablesDB.createRow<ReplyRow>({
     databaseId: DATABASE_ID,
     tableId: TABLE_ID,
