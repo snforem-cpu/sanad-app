@@ -6,6 +6,13 @@ const MESSAGES_TABLE_ID = "messages";
 
 export default async ({ req, res, log, error }) => {
   try {
+    const client = new Client()
+      .setEndpoint(process.env.APPWRITE_FUNCTION_API_ENDPOINT || "https://fra.cloud.appwrite.io/v1")
+      .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
+      .setKey(req.headers["x-appwrite-key"]);
+
+    const tables = new TablesDB(client);
+    const messaging = new Messaging(client);
     const message = req.bodyJson;
 
     // User-initiated messaging actions run with the function's scoped server key.
@@ -80,14 +87,6 @@ export default async ({ req, res, log, error }) => {
     const updatedQuestionId = message?.postType === "question" ? messageId : null;
 
     if (!messageId) return res.json({ ok: true, skipped: "not-a-supported-row" });
-
-    const client = new Client()
-      .setEndpoint(process.env.APPWRITE_FUNCTION_API_ENDPOINT || "https://fra.cloud.appwrite.io/v1")
-      .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
-      .setKey(req.headers["x-appwrite-key"]);
-
-    const tables = new TablesDB(client);
-    const messaging = new Messaging(client);
 
     const saveNotifications = async (recipients, input) => {
       for (const recipientId of recipients) {
@@ -215,7 +214,8 @@ export default async ({ req, res, log, error }) => {
     log("Push notification queued for the conversation recipient.");
     return res.json({ ok: true });
   } catch (err) {
-    error(err?.message || String(err));
-    return res.json({ ok: false, error: "push-notification-failed" }, 500);
+    const detail = err?.message || String(err);
+    error(detail);
+    return res.json({ ok: false, error: "messaging-operation-failed", detail }, 500);
   }
 };
