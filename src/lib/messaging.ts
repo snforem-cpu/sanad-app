@@ -14,7 +14,8 @@ async function runMessagingAction(payload: Record<string, string>): Promise<Mess
   try { result = JSON.parse(execution.responseBody || "{}"); } catch { throw new Error("تعذر قراءة استجابة خدمة المراسلة."); }
   if (execution.responseStatusCode < 200 || execution.responseStatusCode >= 300 || !result.ok) {
     const errors: Record<string, string> = { "authentication-required": "يرجى تسجيل الدخول أولاً.", "cannot-contact-self": "لا يمكنك بدء محادثة مع نفسك.", "private-messaging-not-available-for-questions": "المراسلة الخاصة مخصصة لطلبات الخدمات وعروضها.", "blocked-between-members": "لا يمكن بدء التواصل بسبب وجود حظر بين الحسابين.", "not-a-participant": "ليس لديك صلاحية الوصول إلى هذه المحادثة.", "invalid-message": "يجب أن تكون الرسالة بين حرف واحد و3000 حرف." };
-    throw new Error(errors[result.error] || result.error || "تعذر تنفيذ عملية المراسلة.");
+    const errorCode = result.error || "";
+    throw new Error(errors[errorCode] || errorCode || "تعذر تنفيذ عملية المراسلة.");
   }
   return result;
 }
