@@ -1,23 +1,10 @@
-name: SANAD Community Personas
+name: SANAD Remove Seeded Community Personas
 on:
-  push:
-    branches: [main]
-    paths:
-      - "scripts/publish-community-agents.cjs"
-      - "src/app/community/page.tsx"
-      - ".github/workflows/community-personas.yml"
   workflow_dispatch:
-  schedule:
-    - cron: "15 7 * * *"
-  workflow_run:
-    workflows: ["Configure Appwrite TablesDB"]
-    types: [completed]
-    branches: [main]
 permissions:
   contents: read
 jobs:
-  community:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+  cleanup:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,22 +13,9 @@ jobs:
           node-version: 22
       - name: Install Appwrite server SDK
         run: npm install --no-save --no-package-lock node-appwrite
-      - name: Configure community persona schema
+      - name: Remove seeded personas and their activity
         env:
           APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
           APPWRITE_PROJECT_ID: 6b263b09001dc986c50a
           APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
-        run: node scripts/setup-social-schema.cjs
-      - name: Seed community personas
-        env:
-          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
-          APPWRITE_PROJECT_ID: 6b263b09001dc986c50a
-          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
-        run: node scripts/seed-community-agents.cjs
-      - name: Publish interest-based discussions
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push'
-        env:
-          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
-          APPWRITE_PROJECT_ID: 6b263b09001dc986c50a
-          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
-        run: node scripts/publish-community-agents.cjs
+        run: node scripts/cleanup-community-agents.cjs
