@@ -63,7 +63,7 @@ export default function MessagingNotifications({ onOpenInbox }: Props) {
             try {
               const envelope = JSON.parse(incoming.data) as {
                 notification?: { title?: string; body?: string };
-                data?: { type?: string; listingId?: string; replyId?: string; conversationId?: string; messageId?: string };
+                data?: { type?: string; listingId?: string; replyId?: string; conversationId?: string; messageId?: string; collaborationId?: string };
               };
               if (envelope.data?.type === "question_update" && envelope.data.listingId) {
                 const listingId = envelope.data.listingId;
