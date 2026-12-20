@@ -38,11 +38,13 @@ export default async ({ req, res, log, error }) => {
       const title = titles[message.status] || "تحديث على تعاونك في سند";
       const body = message.status === "proposed"
         ? "هناك عضو يرغب في بدء تعاون بخصوص أحد منشوراتك."
-        : message.status === "in_progress"
-          ? "تم تحديث حالة التعاون إلى جارٍ التنفيذ."
-          : message.status === "completed"
-            ? "تم تأكيد إكمال التعاون. يمكنك الآن تقييم التجربة."
-            : "تم إلغاء التعاون.";
+        : message.status === "in_progress" && (message.requesterCompleted || message.ownerCompleted)
+          ? "أكد الطرف الآخر إكمال التعاون. يرجى تأكيد الإكمال من جانبك أيضاً."
+          : message.status === "in_progress"
+            ? "تم قبول طلب التعاون وبدء العمل."
+            : message.status === "completed"
+              ? "أكد الطرفان إكمال التعاون. يمكنك الآن تقييم التجربة."
+              : "تم إلغاء التعاون.";
       await saveNotifications([recipientId], { actorId, type: "collaboration", title, body, targetType: "collaboration", targetId: message.$id });
       await messaging.createPush({ messageId: ID.unique(), title, body, users: [recipientId], data: { type: "collaboration", collaborationId: message.$id }, priority: "high" });
       log("Collaboration notification queued.");
