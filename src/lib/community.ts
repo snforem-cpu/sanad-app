@@ -53,7 +53,7 @@ export async function startCollaboration(listingId:string){
  const existing=await db.listRows({databaseId,tableId:"collaborations",queries:[Query.equal("listingId",[listingId]),Query.equal("requesterId",[uid]),Query.equal("status",["proposed","in_progress"]),Query.limit(1)]});
  if(existing.rows[0])return existing.rows[0];
  const now=new Date().toISOString();
- return db.createRow({databaseId,tableId:"collaborations",rowId:ID.unique(),data:{listingId,listingTitle:listing.title,requesterId:uid,ownerId:listing.ownerId,status:"proposed",startedAt:now,updatedAt:now,completedAt:""},permissions:[Permission.read(Role.user(uid)),Permission.update(Role.user(uid)),Permission.read(Role.user(listing.ownerId)),Permission.update(Role.user(listing.ownerId))]});
+ return db.createRow({databaseId,tableId:"collaborations",rowId:ID.unique(),data:{listingId,listingTitle:listing.title,requesterId:uid,ownerId:listing.ownerId,updatedBy:uid,status:"proposed",startedAt:now,updatedAt:now,completedAt:""},permissions:[Permission.read(Role.user(uid)),Permission.update(Role.user(uid)),Permission.read(Role.user(listing.ownerId)),Permission.update(Role.user(listing.ownerId))]});
 }
 export async function updateCollaborationStatus(collaborationId:string,status:CollaborationStatus){
  const uid=await userId();
