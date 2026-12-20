@@ -1,5 +1,5 @@
 import type { Models } from "appwrite";
-import { Functions, ID, Permission, Query, Role, TablesDB } from "appwrite";
+import { Functions, Query, TablesDB } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 
 const db = new TablesDB(appwriteClient);
@@ -22,14 +22,6 @@ async function runMessagingAction(payload: Record<string, string>): Promise<Mess
 const DATABASE_ID = "sanad";
 const CONVERSATIONS = "conversations";
 const MESSAGES = "messages";
-
-async function hasBlockBetween(firstId:string,secondId:string){
-  const [forward,reverse]=await Promise.all([
-    db.listRows({databaseId:DATABASE_ID,tableId:"user_blocks",queries:[Query.equal("blockerId",[firstId]),Query.equal("blockedId",[secondId]),Query.limit(1)]}),
-    db.listRows({databaseId:DATABASE_ID,tableId:"user_blocks",queries:[Query.equal("blockerId",[secondId]),Query.equal("blockedId",[firstId]),Query.limit(1)]}),
-  ]);
-  return forward.rows.length>0||reverse.rows.length>0;
-}
 
 type ConversationRow = Models.Row & {
   $id: string;
