@@ -6,9 +6,11 @@ const db = new TablesDB(appwriteClient);
 const functions = new Functions(appwriteClient);
 const MESSAGING_FUNCTION_ID = "6b26a094002b222b2ef7";
 
-async function runMessagingAction(payload: Record<string, string>): Promise<any> {
+type MessagingActionResponse = { ok: boolean; error?: string; conversation?: ConversationRow; message?: MessageRow };
+
+async function runMessagingAction(payload: Record<string, string>): Promise<MessagingActionResponse> {
   const execution = await functions.createExecution({ functionId: MESSAGING_FUNCTION_ID, body: JSON.stringify(payload), async: false });
-  let result: any;
+  let result: MessagingActionResponse;
   try { result = JSON.parse(execution.responseBody || "{}"); } catch { throw new Error("تعذر قراءة استجابة خدمة المراسلة."); }
   if (execution.responseStatusCode < 200 || execution.responseStatusCode >= 300 || !result.ok) {
     const errors: Record<string, string> = { "authentication-required": "يرجى تسجيل الدخول أولاً.", "cannot-contact-self": "لا يمكنك بدء محادثة مع نفسك.", "private-messaging-not-available-for-questions": "المراسلة الخاصة مخصصة لطلبات الخدمات وعروضها.", "blocked-between-members": "لا يمكن بدء التواصل بسبب وجود حظر بين الحسابين.", "not-a-participant": "ليس لديك صلاحية الوصول إلى هذه المحادثة.", "invalid-message": "يجب أن تكون الرسالة بين حرف واحد و3000 حرف." };
