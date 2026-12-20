@@ -58,16 +58,24 @@ export async function startCollaboration(listingId:string){
  const existing=await db.listRows({databaseId,tableId:"collaborations",queries:[Query.equal("listingId",[listingId]),Query.equal("requesterId",[uid]),Query.equal("status",["proposed","in_progress"]),Query.limit(1)]});
  if(existing.rows[0])return existing.rows[0];
  const now=new Date().toISOString();
- return db.createRow({databaseId,tableId:"collaborations",rowId:ID.unique(),data:{listingId,listingTitle:listing.title,requesterId:uid,ownerId:listing.ownerId,updatedBy:uid,status:"proposed",startedAt:now,updatedAt:now,completedAt:""},permissions:[Permission.read(Role.user(uid)),Permission.update(Role.user(uid)),Permission.read(Role.user(listing.ownerId)),Permission.update(Role.user(listing.ownerId))]});
+ return db.createRow({databaseId,tableId:"collaborations",rowId:ID.unique(),data:{listingId,listingTitle:listing.title,requesterId:uid,ownerId:listing.ownerId,updatedBy:uid,requesterCompleted:false,ownerCompleted:false,status:"proposed",startedAt:now,updatedAt:now},permissions:[Permission.read(Role.user(uid)),Permission.update(Role.user(uid)),Permission.read(Role.user(listing.ownerId)),Permission.update(Role.user(listing.ownerId))]});
 }
 export async function updateCollaborationStatus(collaborationId:string,status:CollaborationStatus){
  const uid=await userId();
  const row=await db.getRow({databaseId,tableId:"collaborations",rowId:collaborationId}) as any;
  if(row.requesterId!==uid&&row.ownerId!==uid)throw new Error("هذه الخطوة متاحة لطرفي التعاون فقط.");
  if(row.status==="completed"||row.status==="cancelled")throw new Error("تم إغلاق هذا التعاون ولا يمكن تغيير حالته.");
- if(status==="completed"&&row.requesterId!==uid&&row.ownerId!==uid)throw new Error("لا تملك صلاحية إكمال التعاون.");
+ if(status==="in_progress"&&row.status==="proposed"&&uid!==row.ownerId)throw new Error("قبول بدء التعاون متاح لصاحب العرض أو الطلب فقط.");
  const now=new Date().toISOString();
- return db.updateRow({databaseId,tableId:"collaborations",rowId:collaborationId,data:{status,updatedAt:now,completedAt:status==="completed"?now:""}});
+ if(status==="completed"){
+  if(row.status!=="in_progress")throw new Error("ابدأ التعاون أولاً قبل تأكيد إكماله.");
+  const requesterCompleted=Boolean(row.requesterCompleted)||uid===row.requesterId;
+  const ownerCompleted=Boolean(row.ownerCompleted)||uid===row.ownerId;
+  const bothConfirmed=requesterCompleted&&ownerCompleted;
+  return db.updateRow({databaseId,tableId:"collaborations",rowId:collaborationId,data:{requesterCompleted,ownerCompleted,status:bothConfirmed?"completed":"in_progress",updatedAt:now,updatedBy:uid,...(bothConfirmed?{completedAt:now}:{})}});
+ }
+ return db.updateRow({databaseId,tableId:"collaborations",rowId:collaborationId,data:{status,updatedAt:now,updatedBy:uid}});
+
 }
 export async function listMyCollaborations(){
  const uid=await userId();
