@@ -18,17 +18,40 @@ const existing=await tables.listColumns({databaseId,tableId,total:false}),keys=n
 const indexes=[["social_posts","ownerId_createdAt",["ownerId","createdAt"],"key"],["social_follows","follow_pair_unique",["ownerId","followerId"],"unique"],["social_reactions","reaction_unique_v2",["postId","userId"],"unique"],["social_comments","postId_createdAt",["postId","createdAt"],"key"]];
 for(const [tableId,key,columns,type] of indexes){const current=await tables.listIndexes({databaseId,tableId,total:false});const found=current.indexes.find(x=>x.$id===key||x.key===key);if(!found)try{await tables.createIndex({databaseId,tableId,key,type,columns,orders:columns.map(()=> "ASC")});}catch(e){if(e.code!==409)throw e;}else if(found.type!==type)throw Error("Index "+key+" exists with incorrect type "+found.type);}
 try{const bucket=await storage.getBucket({bucketId:"sanad-social-media"});await storage.updateBucket({bucketId:"sanad-social-media",name:bucket.name||"SANAD Social Media",maximumFileSize:35*1024*1024,allowedFileExtensions:["jpg","jpeg","png","webp","gif","mp4","webm","mov"]});console.log("Social media bucket updated: 35 MiB maximum file size.");}catch{await storage.createBucket({bucketId:"sanad-social-media",name:"SANAD Social Media",fileSecurity:true,enabled:true,maximumFileSize:35*1024*1024,allowedFileExtensions:["jpg","jpeg","png","webp","gif","mp4","webm","mov"],permissions:[Permission.read(Role.any()),Permission.create(Role.users())]});}
-// Assign stable, unique handles to existing profiles before relying on the unique index.
-const profileRows=await tables.listRows({databaseId,tableId:"user_profiles",queries:[],total:false});
-for(const row of profileRows.rows){if(!row.username){const handle=("member_"+String(row.userId||row.$id).replace(/[^a-z0-9]/gi,"").slice(0,8)).toLowerCase();await tables.updateRow({databaseId,tableId:"user_profiles",rowId:row.$id,data:{username:handle}});}}
-// Backfill existing member handles before creating the unique index.
+// Repair any existing duplicate handles before enforcing the unique constraint.
+const allProfiles=[];
 let offset=0;
 while(true){
  const page=await tables.listRows({databaseId,tableId:"user_profiles",queries:[Query.limit(100),Query.offset(offset)]});
- for(const row of page.rows){if(!row.username){const base=("member_"+String(row.userId||row.$id).replace(/[^a-z0-9]/gi,"").slice(0,8)).toLowerCase();let handle=base;let suffix=1;while(true){const taken=await tables.listRows({databaseId,tableId:"user_profiles",queries:[Query.equal("username",[handle]),Query.limit(1)]});if(!taken.rows.length)break;handle=(base.slice(0,20)+"_"+suffix++).slice(0,24);}await tables.updateRow({databaseId,tableId:"user_profiles",rowId:row.$id,data:{username:handle}});}}
- if(page.rows.length<100)break;offset+=100;
+ allProfiles.push(...page.rows);
+ if(page.rows.length<100)break;
+ offset+=100;
 }
-const currentProfileIndexes=await tables.listIndexes({databaseId,tableId:"user_profiles",total:false});
-if(!currentProfileIndexes.indexes.some(x=>x.$id==="username_unique"||x.key==="username_unique"))await tables.createIndex({databaseId,tableId:"user_profiles",key:"username_unique",type:"unique",columns:["username"],orders:["ASC"]});
+const seen=new Set();
+for(const row of allProfiles){
+ const current=String(row.username||"").trim().toLowerCase();
+ let handle=current;
+ if(!handle||seen.has(handle)){
+  const seed=String(row.userId||row.$id).toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,12)||"member";
+  const base=("member_"+seed).slice(0,24);
+  handle=base;let n=1;
+  while(seen.has(handle)){const suffix="_"+n++;handle=base.slice(0,24-suffix.length)+suffix;}
+  await tables.updateRow({databaseId,tableId:"user_profiles",rowId:row.$id,data:{username:handle}});
+ }
+ seen.add(handle);
+}
+let profileIndex=(await tables.listIndexes({databaseId,tableId:"user_profiles",total:false})).indexes.find(x=>x.$id==="username_unique"||x.key==="username_unique");
+if(profileIndex&&profileIndex.type!=="unique")throw Error("username_unique exists but is not a unique index.");
+if(!profileIndex){
+ await tables.createIndex({databaseId,tableId:"user_profiles",key:"username_unique",type:"unique",columns:["username"],orders:["ASC"]});
+}
+for(let attempt=0;attempt<60;attempt++){
+ const indexes=(await tables.listIndexes({databaseId,tableId:"user_profiles",total:false})).indexes;
+ profileIndex=indexes.find(x=>x.$id==="username_unique"||x.key==="username_unique");
+ if(profileIndex?.status==="available")break;
+ if(profileIndex?.status==="failed")throw Error("Unique username index failed: "+(profileIndex.error||"unknown error"));
+ if(attempt===59)throw Error("Timed out waiting for unique username index.");
+ await new Promise(r=>setTimeout(r,2000));
+}
 console.log("SANAD social spaces schema and media bucket are ready.");}
 main().catch(e=>{console.error(e);process.exitCode=1;});
