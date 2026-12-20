@@ -50,6 +50,11 @@ export async function startCollaboration(listingId:string){
  const listing=await db.getRow({databaseId,tableId:"listings",rowId:listingId}) as any;
  if(!listing.ownerId||listing.ownerId===uid)throw new Error("لا يمكنك بدء تعاون مع نفسك.");
  if(listing.postType==="question")throw new Error("إدارة التعاون متاحة للطلبات والعروض فقط.");
+ const [outgoingBlock,incomingBlock]=await Promise.all([
+  db.listRows({databaseId,tableId:"user_blocks",queries:[Query.equal("blockerId",[uid]),Query.equal("blockedId",[listing.ownerId]),Query.limit(1)]}),
+  db.listRows({databaseId,tableId:"user_blocks",queries:[Query.equal("blockerId",[listing.ownerId]),Query.equal("blockedId",[uid]),Query.limit(1)]}),
+ ]);
+ if(outgoingBlock.rows.length||incomingBlock.rows.length)throw new Error("لا يمكن بدء التعاون بسبب الحظر بين الحسابين.");
  const existing=await db.listRows({databaseId,tableId:"collaborations",queries:[Query.equal("listingId",[listingId]),Query.equal("requesterId",[uid]),Query.equal("status",["proposed","in_progress"]),Query.limit(1)]});
  if(existing.rows[0])return existing.rows[0];
  const now=new Date().toISOString();
