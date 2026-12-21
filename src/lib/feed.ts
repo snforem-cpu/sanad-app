@@ -180,11 +180,16 @@ export function rankSocialFeed(posts: SocialPost[], context: FeedContext | null,
 }
 
 export function rankListingFeed(items: Listing[], context: FeedContext | null) {
-  if (!context) return items;
+  if (!context) return [...items].sort((a, b) => {
+    const statusPriority = (b.status === "completed" ? 0 : 1) - (a.status === "completed" ? 0 : 1);
+    return statusPriority || Date.parse(b.createdAt) - Date.parse(a.createdAt);
+  });
   const scores = new Map<string, number>();
   for (const item of items) {
     const topics = textTopics([item.title, item.description, item.category, ...(item.skills || [])].join(" "));
     let score = recencyScore(item.createdAt) + topicScore(context, topics);
+    // Keep active requests and offers ahead of completed listings.
+    if ((item.postType ?? item.kind) !== "question") score += item.status === "completed" ? -90 : 90;
     if (item.ownerId && context.following.has(item.ownerId)) score += 48;
     if (context.followedListings.has(item.id)) score += 60;
     if ((item.postType ?? item.kind) !== "question" && context.city && item.city && normalize(item.city) === context.city) score += 24;
