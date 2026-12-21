@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { ShieldCheck, LogOut, Search, RefreshCw, MessageSquare, Clock3, CheckCircle2, AlertCircle, Send, ArrowRight } from "lucide-react";
 import { supportAction, type SupportMessage, type SupportStatus, type SupportTicket } from "@/lib/support";
 
@@ -8,12 +7,11 @@ const statusLabels:Record<string,string>={new:"جديدة",in_progress:"قيد �
 const categoryLabels:Record<string,string>={report:"بلاغ",complaint:"شكوى",technical:"دعم فني",suggestion:"اقتراح"};
 const statuses:SupportStatus[]=["new","in_progress","waiting_user","resolved","closed"];
 export default function AdminPage(){
- const params=useSearchParams();
  const [token,setToken]=useState(""),[password,setPassword]=useState(""),[logged,setLogged]=useState(false);
  const [tickets,setTickets]=useState<SupportTicket[]>([]),[selected,setSelected]=useState<SupportTicket|null>(null),[messages,setMessages]=useState<SupportMessage[]>([]);
  const [filter,setFilter]=useState("all"),[query,setQuery]=useState(""),[reply,setReply]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  async function load(current=token){setBusy(true);setError("");try{const r=await supportAction<{tickets:SupportTicket[]}>({action:"admin-list",adminToken:current});setTickets(r.tickets||[]);setLogged(true);}catch(e){setError(e instanceof Error?e.message:"تعذر تحميل لوحة الإدارة.");setLogged(false);sessionStorage.removeItem("sanad-admin-session");setToken("");}finally{setBusy(false);}}
- useEffect(()=>{const saved=sessionStorage.getItem("sanad-admin-session");if(saved){setToken(saved);void load(saved);}const id=params.get("ticket");if(id)void open(id,saved||"");},[]);
+ useEffect(()=>{const saved=sessionStorage.getItem("sanad-admin-session");if(saved){setToken(saved);void load(saved);}const id=new URLSearchParams(window.location.search).get("ticket");if(id)void open(id,saved||"");},[]);
  async function login(e:React.FormEvent){e.preventDefault();setBusy(true);setError("");try{const r=await supportAction<{token:string}>({action:"admin-login",password});sessionStorage.setItem("sanad-admin-session",r.token);setToken(r.token);setPassword("");await load(r.token);}catch(e){setError(e instanceof Error?e.message:"تعذر تسجيل الدخول.");}finally{setBusy(false);}}
  async function open(id:string,current=token){setBusy(true);setError("");try{const r=await supportAction<{ticket:SupportTicket;messages:SupportMessage[]}>({action:"admin-get",adminToken:current,ticketId:id});setSelected(r.ticket);setMessages(r.messages||[]);}catch(e){setError(e instanceof Error?e.message:"تعذر فتح التذكرة.");}finally{setBusy(false);}}
  async function updateStatus(status:SupportStatus){if(!selected)return;setBusy(true);try{const r=await supportAction<{ticket:SupportTicket}>({action:"admin-status",adminToken:token,ticketId:selected.$id,status});setSelected(r.ticket);setTickets(old=>old.map(t=>t.$id===r.ticket.$id?r.ticket:t));}catch(e){setError(e instanceof Error?e.message:"تعذر تحديث الحالة.");}finally{setBusy(false);}}
