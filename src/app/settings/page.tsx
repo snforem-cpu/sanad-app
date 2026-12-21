@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, UserRound, ShieldCheck, Ban, FileText, Megaphone, ChevronLeft } from "lucide-react";
+import { ArrowRight, UserRound, ShieldCheck, Ban, FileText, Megaphone, ChevronLeft, LifeBuoy } from "lucide-react";
 
 const groups = [
   { title: "حسابك", items: [
@@ -9,7 +9,7 @@ const groups = [
     { href: "/blocked/", title: "الحسابات المحظورة", description: "عرض الحسابات التي حظرتها وإلغاء الحظر", icon: Ban },
     { href: "/privacy/", title: "سياسة الخصوصية", description: "تعرف على البيانات وكيفية استخدامها وحمايتها", icon: ShieldCheck },
   ]},
-  { title: "المعلومات والسياسات", items: [
+  { title: "المساعدة والتواصل", items: [\n    { href: "/support/", title: "مركز المساعدة والدعم", description: "إرسال بلاغ أو شكوى أو طلب مساعدة ومتابعة الردود", icon: LifeBuoy },\n  ]},\n  { title: "المعلومات والسياسات", items: [
     { href: "/terms/", title: "الشروط والأحكام", description: "قواعد استخدام مجتمع سند ومسؤوليات الأعضاء", icon: FileText },
     { href: "/advertising/", title: "الإعلانات الممولة", description: "كيف تعمل الإعلانات وقواعد المعلنين", icon: Megaphone },
   ]},
