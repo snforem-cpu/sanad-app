@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import SanadFeedbackHost from "@/components/sanad-feedback-host";
+import SanadFeedbackHost from "@/components/sanad-feedback-host";\nimport PresenceHeartbeat from "@/components/presence-heartbeat";
 
 export const metadata: Metadata = {
   title: "سند | الحياة أسهل",
@@ -15,5 +15,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="ar" dir="rtl"><body>{children}<SanadFeedbackHost /></body></html>;
+  return <html lang="ar" dir="rtl"><body>{children}<PresenceHeartbeat /><SanadFeedbackHost /></body></html>;
 }
