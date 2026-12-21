@@ -5,7 +5,8 @@ if(!endpoint||!projectId||!apiKey) throw new Error("Missing Appwrite setup envir
 const client=new Client().setEndpoint(endpoint).setProject(projectId).setKey(apiKey);
 const tables=new TablesDB(client), databaseId="sanad";
 
-const definitions={\n  user_presence:[[\"userId\",\"varchar\",36],[\"lastSeenAt\",\"datetime\"]],
+const definitions={
+  user_presence:[["userId","varchar",36],["lastSeenAt","datetime"]],
   reports:[
     ["reporterId","varchar",36],["targetType","varchar",20],["targetId","varchar",36],
     ["targetOwnerId","varchar",36],["reason","varchar",40],["details","text"],["status","varchar",20],["createdAt","datetime"]
@@ -61,7 +62,7 @@ async function main(){
   const keys=new Set(existing.columns.map(c=>c.key));
   for(const column of columns)if(!keys.has(column[0])){console.log("Creating "+tableId+"."+column[0]);await createColumn(tableId,column);}
  }
- await ensureIndex("user_presence","user_presence_user_unique",["userId"],"unique");\n await ensureIndex("user_blocks","block_pair_unique",["blockerId","blockedId"],"unique");
+ await ensureIndex("user_presence","user_presence_user_unique",["userId"],"unique");
  await ensureIndex("user_blocks","blocked_by_index",["blockedId"]);
  await ensureIndex("reports","reporter_target_index",["reporterId","targetType","targetId"]);
  await ensureIndex("collaborations","listing_index",["listingId"]);
