@@ -11,6 +11,7 @@ export type SupportTicket = {
   details: string; targetReference?: string; status: SupportStatus; createdAt: string; updatedAt: string;
 };
 export type SupportMessage = { $id: string; ticketId: string; senderType: "user" | "admin"; senderId?: string; body: string; createdAt: string };
+export type SupportEvent = { $id: string; ticketId: string; actorType: "user" | "admin" | "system"; eventType: string; details?: string; createdAt: string };
 
 export async function supportAction<T = unknown>(payload: Record<string, unknown>): Promise<T> {
   const execution = await functions.createExecution({
