@@ -19,7 +19,7 @@ export default function ServicesPage(){
  const [query,setQuery]=useState("");
  const [kind,setKind]=useState<"all"|"request"|"offer">("all");
  const [city,setCity]=useState("all");
- const [status,setStatus]=useState<"all"|"open"|"completed">("open");
+ const [status,setStatus]=useState<"all"|"open"|"completed">("all");
  const [active,setActive]=useState<Listing|null>(null);
  const [busy,setBusy]=useState(false);
  const [chatOpen,setChatOpen]=useState(false);
@@ -81,7 +81,7 @@ export default function ServicesPage(){
  return <main dir="rtl" className="min-h-screen bg-[#f7faf8] pb-24">
   <header className="sticky top-0 z-20 border-b border-slate-100 bg-white/95 backdrop-blur"><div className="mx-auto flex max-w-3xl items-center gap-3 px-3 py-3"><a href="../" aria-label="العودة للرئيسية" className="rounded-xl bg-emerald-50 p-2 text-sanad-700"><ArrowRight size={19}/></a><div className="min-w-0 flex-1"><h1 className="font-black">الطلبات والعروض</h1><p className="text-[11px] text-slate-500">طلبات المساعدة وعروض الخدمات والمهارات</p></div><AuthPanel/><AccountProfileButton/></div></header>
   <section className="mx-auto max-w-3xl space-y-3 px-3 py-5">
-   <div className="rounded-2xl bg-emerald-50 p-4"><div className="flex items-center gap-2 text-sanad-700"><BriefcaseBusiness size={19}/><b>مساحة الطلبات والعروض</b></div><p className="mt-2 text-sm leading-6 text-slate-600">هنا تجد من يحتاج إلى مساعدة، ومن يقدم خدمة أو مهارة. أما المنشورات والأسئلة فتظهر في الصفحة الرئيسية.</p><button type="button" onClick={()=>{if(!uid){window.dispatchEvent(new Event("sanad-open-auth"));return;}setShowCreate(true)}} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-sanad-600 px-4 py-2.5 text-xs font-bold text-white"><Plus size={15}/> أضف طلباً أو عرضاً</button></div>
+   <div className="rounded-2xl bg-emerald-50 p-4"><div className="flex items-center gap-2 text-sanad-700"><BriefcaseBusiness size={19}/><b>مساحة الطلبات والعروض</b></div><p className="mt-2 text-sm leading-6 text-slate-600">مساحة تجمع احتياجات المجتمع بمهارات أفراده؛ اطلب المساعدة أو شارك خبرتك لتصل إلى من يحتاجها.</p><button type="button" onClick={()=>{if(!uid){window.dispatchEvent(new Event("sanad-open-auth"));return;}setShowCreate(true)}} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-sanad-600 px-4 py-2.5 text-xs font-bold text-white"><Plus size={15}/> أضف طلباً أو عرضاً</button></div>
    <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3"><Search size={18} className="text-slate-400"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="ابحث عن طلب أو خدمة أو مهارة..." className="w-full bg-transparent text-sm outline-none"/></div>
    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
     <select aria-label="نوع المساهمة" value={kind} onChange={e=>setKind(e.target.value as typeof kind)} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs"><option value="all">كل الطلبات والعروض</option><option value="request">طلبات مساعدة</option><option value="offer">عروض خدمات ومهارات</option></select>
