@@ -148,13 +148,17 @@ export async function getMemberInsights(): Promise<MemberInsights> {
       const likes = postReactionCounts.get(post.$id) || 0;
       const comments = postCommentCounts.get(post.$id) || 0;
       const sharesCount = postShareCounts.get(post.$id) || 0;
-      const views = contentViews("social_post", post.$id);\n      const reach = contentReach("social_post", post.$id);\n      return { id: post.$id, title: String(post.body || (post.mediaId ? "منشور بصورة أو فيديو" : "منشور")), type: "منشور" as const, createdAt: String(post.createdAt || post.$createdAt), likes, comments, shares: sharesCount, replies: 0, views, reach, engagement: likes + comments + sharesCount };
+      const views = contentViews("social_post", post.$id);
+      const reach = contentReach("social_post", post.$id);
+      return { id: post.$id, title: String(post.body || (post.mediaId ? "منشور بصورة أو فيديو" : "منشور")), type: "منشور" as const, createdAt: String(post.createdAt || post.$createdAt), likes, comments, shares: sharesCount, replies: 0, views, reach, engagement: likes + comments + sharesCount };
     }),
     ...listings.map(item => {
       const isQuestion = (item.postType || item.kind) === "question";
       const likes = listingLikeCounts.get(item.$id) || 0;
       const answers = answerCounts.get(item.$id) || 0;
-      const views = contentViews("listing", item.$id);\n      const reach = contentReach("listing", item.$id);\n      return { id: item.$id, title: String(item.title || "مساهمة"), type: (isQuestion ? "سؤال" : item.postType === "offer" || item.kind === "offer" ? "عرض" : "طلب") as InsightContent["type"], createdAt: String(item.createdAt || item.$createdAt), likes, comments: 0, shares: 0, replies: answers, views, reach, engagement: likes + answers };
+      const views = contentViews("listing", item.$id);
+      const reach = contentReach("listing", item.$id);
+      return { id: item.$id, title: String(item.title || "مساهمة"), type: (isQuestion ? "سؤال" : item.postType === "offer" || item.kind === "offer" ? "عرض" : "طلب") as InsightContent["type"], createdAt: String(item.createdAt || item.$createdAt), likes, comments: 0, shares: 0, replies: answers, views, reach, engagement: likes + answers };
     }),
   ].sort((a, b) => b.engagement - a.engagement || Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 5);
 
