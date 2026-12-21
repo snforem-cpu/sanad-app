@@ -51,6 +51,18 @@ export default async ({ req, res, log, error }) => {
       });
       return result.rows;
     };
+    const getSupportEvents = async (ticketId) => {
+      const result = await tables.listRows({
+        databaseId: DATABASE_ID, tableId: "support_events",
+        queries: [Query.equal("ticketId", [ticketId]), Query.orderAsc("createdAt"), Query.limit(100)],
+      });
+      return result.rows;
+    };
+    const saveSupportEvent = async (ticketId, actorType, actorId, eventType, details = "") => tables.createRow({
+      databaseId: DATABASE_ID, tableId: "support_events", rowId: ID.unique(),
+      data: { ticketId, actorType, actorId: actorId || "", eventType, details: String(details).slice(0, 500), createdAt: supportNow() },
+      permissions: [],
+    });
     if (supportAction === "admin-login") {
       if (!adminPassword || !sessionSecret) return res.json({ ok: false, error: "admin-not-configured" }, 503);
       const ip = String(req.headers["x-forwarded-for"] || req.headers["x-real-ip"] || "unknown").split(",")[0].trim();
@@ -76,11 +88,14 @@ export default async ({ req, res, log, error }) => {
       let ticket;
       try { ticket = await tables.getRow({ databaseId: DATABASE_ID, tableId: "support_tickets", rowId: ticketId }); }
       catch { return res.json({ ok: false, error: "ticket-not-found" }, 404); }
-      if (supportAction === "admin-get") return res.json({ ok: true, ticket, messages: await getSupportMessages(ticketId) });
+      if (supportAction === "admin-get") return res.json({ ok: true, ticket, messages: await getSupportMessages(ticketId), events: await getSupportEvents(ticketId) });
       if (supportAction === "admin-status") {
         const status = String(message.status || "");
         if (!supportStatuses.includes(status)) return res.json({ ok: false, error: "invalid-status" }, 400);
-        const updated = await tables.updateRow({ databaseId: DATABASE_ID, tableId: "support_tickets", rowId: ticketId, data: { status, updatedAt: supportNow() } });
+        const previousStatus = ticket.status;
+        const changedAt = supportNow();
+        const updated = await tables.updateRow({ databaseId: DATABASE_ID, tableId: "support_tickets", rowId: ticketId, data: { status, updatedAt: changedAt } });
+        await saveSupportEvent(ticketId, "admin", "admin", "status_changed", previousStatus + " → " + status);
         return res.json({ ok: true, ticket: updated });
       }
       const body = String(message.body || "").trim();
@@ -94,6 +109,7 @@ export default async ({ req, res, log, error }) => {
         databaseId: DATABASE_ID, tableId: "support_tickets", rowId: ticketId,
         data: { status: "waiting_user", updatedAt: createdAt },
       });
+      await saveSupportEvent(ticketId, "admin", "admin", "admin_reply_sent", "تم إرسال رد من الإدارة.");
       await tables.createRow({
         databaseId: DATABASE_ID, tableId: "notifications", rowId: ID.unique(),
         data: {
@@ -151,6 +167,7 @@ export default async ({ req, res, log, error }) => {
           data: { ticketId: ticket.$id, senderType: "user", senderId: actorId, body: details, createdAt },
           permissions: [],
         });
+        await saveSupportEvent(ticket.$id, "user", actorId, "ticket_created", "تم إنشاء تذكرة " + ticketNumber);
         return res.json({ ok: true, ticket });
       }
       const ticketId = String(message.ticketId || "");
@@ -166,10 +183,12 @@ export default async ({ req, res, log, error }) => {
         databaseId: DATABASE_ID, tableId: "support_messages", rowId: ID.unique(),
         data: { ticketId, senderType: "user", senderId: actorId, body, createdAt }, permissions: [],
       });
+      const previousStatus = ticket.status;
       const updated = await tables.updateRow({
         databaseId: DATABASE_ID, tableId: "support_tickets", rowId: ticketId,
         data: { status: "in_progress", updatedAt: createdAt },
       });
+      await saveSupportEvent(ticketId, "user", actorId, "user_reply_sent", "رد المستخدم." + (previousStatus === "closed" ? " تمت إعادة فتح التذكرة." : ""));
       return res.json({ ok: true, message: created, ticket: updated });
     }
 
