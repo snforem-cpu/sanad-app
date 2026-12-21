@@ -89,7 +89,7 @@ export async function toggleReaction(
       Permission.delete(Role.user(user.$id)),
     ],
   });
-  if(reactionType==="like"&&ownerId)await createMemberNotification({recipientId:ownerId,type:targetType==="listing"?"listing_like":"reply_like",title:"إعجاب جديد",body:(user.name||"أحد أعضاء سند")+" أعجب بـ"+(targetType==="listing"?"سؤالك أو منشورك.":"ردك."),targetType,targetId});
+  if(reactionType==="like"&&ownerId)await createMemberNotification({recipientId:ownerId,type:targetType==="listing"?"listing_like":"reply_like",title:"إعجاب جديد",body:(user.name||"أحد أعضاء سند")+" أعجب بـ"+(targetType==="listing"?"سؤالك أو منشورك.":"ردك."),targetType:"listing",targetId:targetType==="listing"?targetId:String(parent.listingId||targetId)});
 }
 
 export async function getFollowSummaries(listingIds: string[]): Promise<Record<string, FollowSummary>> {
