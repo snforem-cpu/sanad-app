@@ -31,6 +31,7 @@ export async function supportAction<T = any>(payload: Record<string, unknown>): 
       "not-ticket-owner": "لا تملك صلاحية الوصول إلى هذه التذكرة.",
       "invalid-ticket": "يرجى إدخال عنوان وتفاصيل صحيحة.",
       "invalid-status": "حالة التذكرة غير صحيحة.",
+      "duplicate-report": "سبق أن أرسلت بلاغاً عن هذا المحتوى وما زال قيد المتابعة.",
     };
     throw new Error(messages[result.error] || result.error || "تعذر تنفيذ العملية.");
   }
