@@ -42,6 +42,35 @@ export default async ({ req, res, log, error }) => {
         return payload.role === "admin" && Number(payload.exp) > Date.now();
       } catch { return false; }
     };
+    if (message?.action === "create-notification") {
+      const actorId = req.headers["x-appwrite-user-id"];
+      if (!actorId) return res.json({ ok: false, error: "authentication-required" }, 401);
+      const recipientId = String(message.recipientId || "");
+      const type = String(message.type || "");
+      const targetType = String(message.targetType || "");
+      const targetId = String(message.targetId || "");
+      const title = String(message.title || "").trim().slice(0, 160);
+      const body = String(message.body || "").trim().slice(0, 500);
+      if (!recipientId || recipientId === actorId || !targetId || !title || !body ||
+          !["profile_follow", "social_like", "social_comment", "social_share", "listing_like", "reply_like", "question_follow", "question_answer", "message"].includes(type) ||
+          !["profile", "social_post", "listing", "reply", "conversation"].includes(targetType)) {
+        return res.json({ ok: false, error: "invalid-notification" }, 400);
+      }
+      const existing = await tables.listRows({
+        databaseId: DATABASE_ID, tableId: "notifications",
+        queries: [Query.equal("recipientId", [recipientId]), Query.equal("actorId", [actorId]),
+          Query.equal("type", [type]), Query.equal("targetId", [targetId]), Query.limit(1)],
+      });
+      if (existing.rows.length) return res.json({ ok: true, duplicate: true });
+      const createdAt = new Date().toISOString();
+      await tables.createRow({
+        databaseId: DATABASE_ID, tableId: "notifications", rowId: ID.unique(),
+        data: { recipientId, actorId, type, title, body, targetType, targetId, read: false, createdAt },
+        permissions: [Permission.read(Role.user(recipientId)), Permission.update(Role.user(recipientId)), Permission.delete(Role.user(recipientId))],
+      });
+      return res.json({ ok: true });
+    }
+
     const supportAction = message?.action;
     const supportStatuses = ["new", "in_progress", "waiting_user", "resolved", "closed"];
     const getSupportMessages = async (ticketId) => {
