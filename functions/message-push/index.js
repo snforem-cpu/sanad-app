@@ -59,7 +59,7 @@ export default async ({ req, res, log, error }) => {
       const existing = await tables.listRows({
         databaseId: DATABASE_ID, tableId: "notifications",
         queries: [Query.equal("recipientId", [recipientId]), Query.equal("actorId", [actorId]),
-          Query.equal("type", [type]), Query.equal("targetId", [targetId]), Query.limit(1)],
+          Query.equal("type", [type]), Query.equal("targetId", [targetId]), Query.equal("read", [false]), Query.limit(1)],
       });
       if (existing.rows.length) return res.json({ ok: true, duplicate: true });
       const createdAt = new Date().toISOString();
