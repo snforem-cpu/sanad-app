@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { sanadConfirm, sanadPrompt, sanadToast } from "@/lib/feedback";
 import { Check, Copy, Link2, MoreHorizontal, Pencil, Share2, Trash2 } from "lucide-react";
 
 type PostOptionsMenuProps = {
@@ -64,7 +65,7 @@ export default function PostOptionsMenu({ body = "", anchorId, isOwner = false, 
       window.setTimeout(() => setCopied(null), 1800);
       setOpen(false);
     } catch {
-      window.alert("تعذر النسخ. يرجى المحاولة مرة أخرى.");
+      sanadToast("تعذر النسخ. يرجى المحاولة مرة أخرى.");
     }
   }
 
@@ -79,11 +80,11 @@ export default function PostOptionsMenu({ body = "", anchorId, isOwner = false, 
         await copyText(url);
         setCopied("link");
         setOpen(false);
-        window.alert("المشاركة غير مدعومة في هذا المتصفح؛ تم نسخ رابط المنشور لتتمكن من إرساله.");
+        sanadToast("المشاركة غير مدعومة في هذا المتصفح؛ تم نسخ رابط المنشور لتتمكن من إرساله.");
       }
     } catch (error) {
       if (error instanceof Error && error.name !== "AbortError") {
-        window.alert("تعذرت مشاركة المنشور. يمكنك نسخ رابطه وإرساله.");
+        sanadToast("تعذرت مشاركة المنشور. يمكنك نسخ رابطه وإرساله.");
       }
     } finally {
       setBusy(false);
