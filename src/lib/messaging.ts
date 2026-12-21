@@ -152,3 +152,19 @@ export function subscribeToIncomingMessages(
     },
   );
 }
+
+
+export type PresenceRecord = { userId: string; lastSeenAt: string };
+const PRESENCE_TABLE = "user_presence";
+export async function heartbeatPresence(): Promise<void> {
+ const user=await appwriteAccount.get(),now=new Date().toISOString();
+ try { await db.updateRow({databaseId:DATABASE_ID,tableId:PRESENCE_TABLE,rowId:user.$id,data:{userId:user.$id,lastSeenAt:now}}); }
+ catch(error) { const e=error as {code?:number;type?:string}; if(e.code!==404&&e.type!=="row_not_found")throw error; await db.createRow({databaseId:DATABASE_ID,tableId:PRESENCE_TABLE,rowId:user.$id,data:{userId:user.$id,lastSeenAt:now},permissions:[ "read(\\"any\\")", "update(\\"user:"+user.$id+"\\")" ]}); }
+}
+export async function getConversationPresence(userIds:string[]):Promise<Record<string,PresenceRecord>> {
+ const ids=[...new Set(userIds.filter(Boolean))];if(!ids.length)return {};
+ try {const r=await db.listRows<Models.Row & PresenceRecord>({databaseId:DATABASE_ID,tableId:PRESENCE_TABLE,queries:[Query.equal("userId",ids),Query.limit(100)]});return Object.fromEntries(r.rows.map(x=>[x.userId,{userId:x.userId,lastSeenAt:x.lastSeenAt}]));}catch{return {};}
+}
+export async function listLatestMessages(conversationIds:string[]):Promise<Record<string,DirectMessage>> {
+ const ids=[...new Set(conversationIds.filter(Boolean))];const rows=await Promise.all(ids.map(async id=>{try{const r=await db.listRows<MessageRow>({databaseId:DATABASE_ID,tableId:MESSAGES,queries:[Query.equal("conversationId",[id]),Query.orderDesc("createdAt"),Query.limit(1)]});return r.rows[0]?[id,toMessage(r.rows[0])] as const:null;}catch{return null;}}));return Object.fromEntries(rows.filter((x):x is readonly [string,DirectMessage]=>Boolean(x)));
+}
