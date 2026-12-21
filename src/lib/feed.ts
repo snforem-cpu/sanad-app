@@ -17,6 +17,7 @@ type FeedEvent = Models.Row & {
 export type FeedContext = {
   userId: string; city: string; interests: string[];
   following: Set<string>; followedListings: Set<string>; topicWeights: Map<string, number>;
+  seenPostIds: Set<string>; ownerImpressions: Map<string, number>;
 };
 
 const normalize = (value: string) => value.trim().toLocaleLowerCase("ar").replace(/[ًٌٍَُِّْـ]/g, "");
@@ -57,6 +58,8 @@ export async function loadFeedContext(): Promise<FeedContext | null> {
       following: new Set(follows.rows.map(row => row.ownerId)),
       followedListings: new Set(questionFollows.rows.map(row => row.listingId)),
       topicWeights,
+      seenPostIds: new Set(events.rows.filter(event => event.targetType === "social_post" && event.eventType === "impression").map(event => event.targetId)),
+      ownerImpressions: events.rows.filter(event => event.targetType === "social_post" && event.eventType === "impression").reduce((map, event) => { if (event.ownerId) map.set(event.ownerId, (map.get(event.ownerId) || 0) + 1); return map; }, new Map<string, number>()),
     };
   } catch {
     return null;
@@ -98,48 +101,79 @@ function topicScore(context: FeedContext, topics: string[]) {
   const normalized = topics.map(normalize).filter(Boolean);
   for (const [interest, weight] of context.topicWeights) {
     if (normalized.some(topic => topic === interest || topic.includes(interest) || interest.includes(topic))) {
-      score += Math.min(18, weight * 2);
+      score += Math.min(14, weight * 1.5);
     }
   }
-  return Math.min(36, score);
+  return Math.min(28, score);
 }
 function recencyScore(createdAt: string) {
   const time = Date.parse(createdAt);
   if (!Number.isFinite(time)) return 0;
   const hours = Math.max(0, (Date.now() - time) / 3_600_000);
-  return hours < 6 ? 16 : hours < 24 ? 12 : hours < 72 ? 8 : hours < 168 ? 4 : 0;
+  return hours < 6 ? 20 : hours < 24 ? 16 : hours < 72 ? 11 : hours < 168 ? 6 : hours < 336 ? 2 : 0;
+}
+type SocialEngagement = { likes?: number; comments?: number; shares?: number; activityAt?: string };
+function engagementScore(stats?: SocialEngagement) {
+  if (!stats) return 0;
+  const likes = Math.max(0, stats.likes || 0);
+  const comments = Math.max(0, stats.comments || 0);
+  const shares = Math.max(0, stats.shares || 0);
+  const volume = Math.log1p(likes) * 2.2 + Math.log1p(comments) * 4.2 + Math.log1p(shares) * 3.2;
+  const activityTime = Date.parse(stats.activityAt || "");
+  const hours = Number.isFinite(activityTime) ? Math.max(0, (Date.now() - activityTime) / 3_600_000) : Infinity;
+  const momentum = hours < 6 ? 12 : hours < 24 ? 8 : hours < 72 ? 4 : 0;
+  return Math.min(25, volume) + momentum;
+}
+function stableExploreTie(userId: string, postId: string) {
+  const value = userId + ":" + postId + ":" + new Date().toISOString().slice(0, 10);
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i++) hash = Math.imul(hash ^ value.charCodeAt(i), 16777619);
+  return (hash >>> 0) % 6;
 }
 function diversify<T>(items: T[], owner: (item: T) => string, score: (item: T) => number) {
   const remaining = [...items];
   const result: T[] = [];
-  const ownerCounts = new Map<string, number>();
+  const recentOwners: string[] = [];
   while (remaining.length) {
-    let bestIndex = 0, bestScore = -Infinity;
+    let bestIndex = -1, bestScore = -Infinity;
     for (let i = 0; i < remaining.length; i++) {
-      const key = owner(remaining[i]);
-      const penalty = (ownerCounts.get(key) || 0) * 13;
-      const value = score(remaining[i]) - penalty;
-      if (value > bestScore) { bestScore = value; bestIndex = i; }
+      const key = owner(remaining[i]) || "unknown";
+      const recentCount = recentOwners.slice(-5).filter(value => value === key).length;
+      const value = score(remaining[i]) - recentCount * 22;
+      if (recentCount < 2 && value > bestScore) { bestScore = value; bestIndex = i; }
+    }
+    if (bestIndex < 0) {
+      for (let i = 0; i < remaining.length; i++) {
+        const key = owner(remaining[i]) || "unknown";
+        const value = score(remaining[i]) - recentOwners.slice(-5).filter(x => x === key).length * 22;
+        if (value > bestScore) { bestScore = value; bestIndex = i; }
+      }
     }
     const [picked] = remaining.splice(bestIndex, 1);
     result.push(picked);
-    const key = owner(picked);
-    ownerCounts.set(key, (ownerCounts.get(key) || 0) + 1);
+    recentOwners.push(owner(picked) || "unknown");
   }
   return result;
 }
 
-export function rankSocialFeed(posts: SocialPost[], context: FeedContext | null) {
-  if (!context) return posts;
+export function rankSocialFeed(posts: SocialPost[], context: FeedContext | null, engagement: Record<string, SocialEngagement> = {}) {
+  if (!context) return diversify(posts, post => post.ownerId, post => recencyScore(post.createdAt) + engagementScore(engagement[post.$id]));
   const scores = new Map<string, number>();
   for (const post of posts) {
     const content = [post.body || "", post.sharedOriginal?.body || ""].join(" ");
     const topics = textTopics(content);
-    let score = recencyScore(post.createdAt) + topicScore(context, topics);
-    if (context.following.has(post.ownerId)) score += 48;
-    if (post.sharedOriginal && context.following.has(post.sharedOriginal.ownerId)) score += 34;
-    if (context.city && post.ownerCity && normalize(post.ownerCity) === context.city) score += 18;
-    if (post.ownerId === context.userId) score -= 12;
+    let score = recencyScore(post.createdAt) + topicScore(context, topics) + engagementScore(engagement[post.$id]);
+    // Following is a meaningful preference, never a gate or an overwhelming ranking advantage.
+    if (context.following.has(post.ownerId)) score += 22;
+    if (post.sharedOriginal && context.following.has(post.sharedOriginal.ownerId)) score += 14;
+    // Public posts are global: a creator's city must never raise or suppress their reach.
+    // Reserve explicit exploration value for posts and creators this member has not seen.
+    if (!context.seenPostIds.has(post.$id)) score += 17;
+    const creatorViews = context.ownerImpressions.get(post.ownerId) || 0;
+    if (creatorViews === 0) score += 12;
+    else score -= Math.min(8, creatorViews * 1.5);
+    score += stableExploreTie(context.userId, post.$id);
+    if (post.ownerId === context.userId) score -= 8;
     scores.set(post.$id, score);
   }
   return diversify(posts, post => post.ownerId, post => scores.get(post.$id) || 0);
