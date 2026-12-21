@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ID, Permission, Query, Role, TablesDB } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
+import { supportAction } from "@/lib/support";
 
 const db=new TablesDB(appwriteClient), databaseId="sanad";
 export type ReportTarget="listing"|"reply"|"post"|"comment"|"user"|"message";
@@ -14,9 +15,15 @@ export async function reportContent(input:{targetType:ReportTarget;targetId:stri
  const reporterId=await userId();
  if(!input.targetId||!input.reason.trim())throw new Error("يرجى تحديد سبب البلاغ.");
  if(input.targetOwnerId===reporterId)throw new Error("لا يمكنك الإبلاغ عن محتوى حسابك.");
- const duplicate=await db.listRows({databaseId,tableId:"reports",queries:[Query.equal("reporterId",[reporterId]),Query.equal("targetType",[input.targetType]),Query.equal("targetId",[input.targetId]),Query.equal("status",["open"]),Query.limit(1)]});
- if(duplicate.rows.length)throw new Error("سبق أن أرسلت بلاغاً عن هذا المحتوى.");
- return db.createRow({databaseId,tableId:"reports",rowId:ID.unique(),data:{reporterId,targetType:input.targetType,targetId:input.targetId,targetOwnerId:input.targetOwnerId||"",reason:input.reason.trim().slice(0,40),details:(input.details||"").trim().slice(0,1500),status:"open",createdAt:new Date().toISOString()},permissions:[Permission.read(Role.user(reporterId)),Permission.update(Role.user(reporterId)),Permission.delete(Role.user(reporterId))]});
+ const labels:Record<ReportTarget,string>={listing:"طلب أو عرض",reply:"رد",post:"منشور",comment:"تعليق",user:"حساب",message:"رسالة"};
+ const details=[input.reason.trim(),(input.details||"").trim()].filter(Boolean).join("\n\n");
+ const result=await supportAction<{ticket:unknown}>({
+  action:"support-create",category:"report",
+  subject:"بلاغ عن "+labels[input.targetType],
+  details:"سبب البلاغ: "+details,
+  targetReference:input.targetType+":"+input.targetId,
+ });
+ return result.ticket;
 }
 
 export async function blockMember(blockedId:string){
