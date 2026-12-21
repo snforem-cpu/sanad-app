@@ -126,7 +126,7 @@ export default function InsightsPage() {
             <Metric icon={Heart} label="الإعجابات" value={data.likesReceived + data.listingLikes + data.replyLikes} hint="على منشوراتك وأسئلتك وإجاباتك" tone="rose"/>
             <Metric icon={Share2} label="مرات المشاركة" value={data.sharesReceived} hint="عدد مرات مشاركة منشوراتك" tone="emerald"/>
             <Metric icon={Eye} label="مشاهدات المحتوى" value={data.viewsTotal} hint="مشاهدات مسجلة للأعضاء خلال فترات مشاهدة منفصلة" tone="blue"/>
-            <Metric icon={Users} label="الوصول الفريد" value={data.reachTotal} hint="حسابات مختلفة وصلت إلى كل عنصر من محتواك" tone="violet"/>
+            <Metric icon={Users} label="الوصول الفريد عبر المحتوى" value={data.reachTotal} hint="حسابات فريدة لكل محتوى؛ قد يتكرر الحساب عبر منشورات مختلفة" tone="violet"/>
           </div>
         </section>
 
@@ -158,7 +158,7 @@ export default function InsightsPage() {
         </section>
 
         <section className="rounded-2xl border border-amber-100 bg-amber-50/70 p-4">
-          <div className="flex items-start gap-3"><Eye size={19} className="mt-0.5 shrink-0 text-amber-700"/><div><h2 className="text-sm font-black text-amber-950">حول دقة الإحصائيات</h2><p className="mt-1 text-xs leading-6 text-amber-900">تعرض هذه الصفحة الأرقام المسجلة فعلياً في سند للإعجابات والتعليقات والمشاركات والمتابعات والإجابات. تُسجّل المشاهدة بعد بقاء المحتوى ظاهراً بوضوح على الشاشة، وتُحتسب المشاهدة مرة واحدة للحساب نفسه خلال نافذة 30 دقيقة لكل محتوى. الوصول الفريد يحسب الحساب مرة واحدة لكل محتوى طوال الفترة المسجلة. لا نحتسب مشاهدات صاحب المحتوى نفسه، ولا نعرض هوية من شاهده. الأرقام تبدأ بالتراكم بعد تفعيل النظام، ولا تشمل المشاهدات السابقة.</p></div></div>
+          <div className="flex items-start gap-3"><Eye size={19} className="mt-0.5 shrink-0 text-amber-700"/><div><h2 className="text-sm font-black text-amber-950">حول دقة الإحصائيات</h2><p className="mt-1 text-xs leading-6 text-amber-900">تعرض هذه الصفحة الأرقام المسجلة فعلياً في سند للإعجابات والتعليقات والمشاركات والمتابعات والإجابات. تُسجّل المشاهدة للحساب المسجل بعد ظهور نصف بطاقة المحتوى على الأقل لمدة ثانية، وتُحتسب مرة واحدة للحساب نفسه خلال كل نافذة 30 دقيقة لكل محتوى. الوصول الفريد يحسب الحساب مرة واحدة لكل منشور أو مساهمة طوال الفترة المسجلة. لا نحتسب مشاهدات صاحب المحتوى نفسه أو الزوار غير المسجلين، ولا نعرض هوية من شاهده. مصادر الوصول تقديرية وفق موضع ظهور المحتوى داخل سند. الأرقام تبدأ بالتراكم بعد تفعيل النظام ولا تشمل المشاهدات السابقة؛ وقد يظهر الحساب نفسه في وصول عدة منشورات مختلفة.</p></div></div>
         </section>
       </>}
     </div>
