@@ -7,7 +7,7 @@ export default function PolicyPage({ title, intro, updated, sections }: { title:
   return <main dir="rtl" className="min-h-screen bg-[#f7faf8] text-slate-800">
     <header className="sticky top-0 z-20 border-b border-slate-100 bg-white/95 px-4 py-3 backdrop-blur">
       <div className="mx-auto flex max-w-3xl items-center gap-3">
-        <Link href="/sanad-app/settings/" aria-label="العودة إلى الإعدادات" className="rounded-xl bg-emerald-50 p-2 text-emerald-800"><ArrowRight size={19}/></Link>
+        <Link href="/settings/" aria-label="العودة إلى الإعدادات" className="rounded-xl bg-emerald-50 p-2 text-emerald-800"><ArrowRight size={19}/></Link>
         <div className="min-w-0 flex-1"><b className="block font-black">سند</b><span className="text-xs text-slate-500">معاً، الحياة أسهل</span></div>
         <ShieldCheck className="text-emerald-700" size={22}/>
       </div>
@@ -27,9 +27,9 @@ export default function PolicyPage({ title, intro, updated, sections }: { title:
         </section>)}
       </div>
       <div className="mt-5 flex flex-wrap gap-2 text-xs font-bold">
-        <Link href="/sanad-app/privacy/" className="rounded-xl bg-emerald-50 px-4 py-3 text-emerald-800">سياسة الخصوصية</Link>
-        <Link href="/sanad-app/terms/" className="rounded-xl bg-emerald-50 px-4 py-3 text-emerald-800">الشروط والأحكام</Link>
-        <Link href="/sanad-app/advertising/" className="rounded-xl bg-emerald-50 px-4 py-3 text-emerald-800">سياسة الإعلانات</Link>
+        <Link href="/privacy/" className="rounded-xl bg-emerald-50 px-4 py-3 text-emerald-800">سياسة الخصوصية</Link>
+        <Link href="/terms/" className="rounded-xl bg-emerald-50 px-4 py-3 text-emerald-800">الشروط والأحكام</Link>
+        <Link href="/advertising/" className="rounded-xl bg-emerald-50 px-4 py-3 text-emerald-800">سياسة الإعلانات</Link>
       </div>
       <p className="mt-6 text-center text-[11px] leading-6 text-slate-400">هذه معلومات تشغيلية عامة، ولا تُعد بديلاً عن المراجعة القانونية المتخصصة قبل الإطلاق التجاري.</p>
     </div>
