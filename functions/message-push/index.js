@@ -360,6 +360,11 @@ export default async ({ req, res, log, error }) => {
         ],
       });
       await tables.updateRow({ databaseId: DATABASE_ID, tableId: CONVERSATIONS_TABLE_ID, rowId: conversationId, data: { updatedAt: createdAt } });
+      await tables.createRow({
+        databaseId: DATABASE_ID, tableId: "notifications", rowId: ID.unique(),
+        data: { recipientId: otherParticipant, actorId, type: "message", title: "رسالة جديدة في سند", body: body.slice(0, 240), targetType: "conversation", targetId: conversationId, read: false, createdAt },
+        permissions: [Permission.read(Role.user(otherParticipant)), Permission.update(Role.user(otherParticipant)), Permission.delete(Role.user(otherParticipant))],
+      });
       return res.json({ ok: true, message: created });
     }
 
