@@ -40,6 +40,8 @@ type MessageRow = Models.Row & {
   senderId: string;
   body: string;
   createdAt: string;
+  deliveredAt?: string;
+  readAt?: string;
 };
 
 export type Conversation = {
@@ -117,7 +119,6 @@ export async function listMyConversations(): Promise<Conversation[]> {
 }
 
 export async function listMessages(conversationId: string): Promise<DirectMessage[]> {
-  const result = await db.listRows<MessageRow>({ databaseId: DATABASE_ID, tableId: MESSAGES, queries: [Query.equal("conversationId", [conversationId]), Query.limit(100)] });
   await appwriteAccount.get();
   await runMessagingAction({ action: "mark-read", conversationId });
   const refreshed = await db.listRows<MessageRow>({ databaseId: DATABASE_ID, tableId: MESSAGES, queries: [Query.equal("conversationId", [conversationId]), Query.limit(100)] });
