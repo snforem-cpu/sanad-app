@@ -5,9 +5,8 @@ import { ArrowRight, Search, Users, FileText, MessageCircleQuestion, HandHeart, 
 import AuthPanel from "@/components/auth-panel";
 import AccountProfileButton from "@/components/account-profile-button";
 import ProfileIdentity from "@/components/profile-identity";
-import { listSocialPosts, searchMemberProfiles, type SocialPost } from "@/lib/social";
+import { listSocialPosts, searchMemberProfiles } from "@/lib/social";
 import { listListings } from "@/lib/listings";
-import type { Listing } from "@/lib/matching";
 
 type Filter = "all" | "people" | "posts" | "questions" | "requests" | "offers";
 type Result = { type: Exclude<Filter,"all">; id:string; title:string; body:string; href:string; ownerId:string; ownerName:string; createdAt?:string; avatarId?:string; city?:string; status?:string; mediaId?:string };
@@ -42,7 +41,7 @@ export default function SearchPage(){
    const found:Result[]=[];
    for(const p of people){found.push({type:"people",id:p.userId,title:p.displayName||"عضو سند",body:[p.username?"@"+p.username:"",p.bio||"",p.city||""].filter(Boolean).join(" · "),href:"/sanad-app/profile/?username="+encodeURIComponent(p.username||""),ownerId:p.userId,ownerName:p.displayName||"عضو سند",avatarId:p.avatarId,city:p.city});}
    for(const p of posts){const hay=clean([p.body,p.ownerName,p.sharedOriginal?.body||""].join(" "));if(hay.includes(needle)|| (username&&p.ownerId.toLowerCase()===username)){found.push({type:"posts",id:p.$id,title:"منشور من المجتمع",body:p.body||p.sharedOriginal?.body||"منشور مرفق بوسائط",href:"/sanad-app/community/#post-"+p.$id,ownerId:p.ownerId,ownerName:p.ownerName||"عضو سند",createdAt:p.createdAt,mediaId:p.mediaId});}}
-   for(const item of listings){const type=(item.postType??item.kind)==="question"?"questions":item.postType==="offer"?"offers":"requests";const hay=clean([item.title,item.description,item.category,...item.skills,item.ownerName||""].join(" "));if(hay.includes(needle)|| (username&&item.ownerId?.toLowerCase()===username)){found.push({type,id:item.id,title:item.title,body:item.description,href:"/sanad-app/services/#listing-"+item.id,ownerId:item.ownerId||"",ownerName:item.ownerName||"عضو سند",createdAt:item.createdAt,city:item.city,status:item.status});}}
+   for(const item of listings){const type=(item.postType??item.kind)==="question"?"questions":item.postType==="offer"?"offers":"requests";const hay=clean([item.title,item.description,item.category,...item.skills,item.ownerName||""].join(" "));if(hay.includes(needle)|| (username&&item.ownerId?.toLowerCase()===username)){found.push({type,id:item.id,title:item.title,body:item.description,href:type==="questions"?"/sanad-app/#question-"+item.id:"/sanad-app/services/#listing-"+item.id,ownerId:item.ownerId||"",ownerName:item.ownerName||"عضو سند",createdAt:item.createdAt,city:item.city,status:item.status});}}
    if(active){setResults(found);setSearched(true);}
   }catch{if(active){setError("تعذر تنفيذ البحث حالياً. يرجى المحاولة مرة أخرى.");setResults([]);setSearched(true);}}
   finally{if(active)setLoading(false);}})();
