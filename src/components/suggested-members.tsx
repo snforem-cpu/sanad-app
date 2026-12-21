@@ -2,13 +2,14 @@
 import { useEffect,useMemo,useState } from "react";
 import { ArrowLeft, MapPin, Sparkles, UserRound, UserPlus } from "lucide-react";
 import { Query, TablesDB } from "appwrite";
+import type { Models } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 import { getMemberProfile, socialMediaUrl, toggleSocialFollow, type MemberProfile } from "@/lib/social";
 
 const db=new TablesDB(appwriteClient);
 const normalize=(s:string)=>s.trim().toLocaleLowerCase("ar").replace(/[ًٌٍَُِّْـ]/g,"");
 const tokens=(s:string)=>normalize(s).split(/[،,;|\s]+/).filter(x=>x.length>1);
-type FollowRow={ownerId:string;followerId:string};
+type FollowRow=Models.Row & {ownerId:string;followerId:string};
 type Suggestion={profile:MemberProfile;score:number;reason:string};
 
 export default function SuggestedMembers({compact=false}:{compact?:boolean}){
@@ -24,9 +25,9 @@ export default function SuggestedMembers({compact=false}:{compact?:boolean}){
    const [profiles,follows,events,outgoing,incoming]=await Promise.all([
     db.listRows<MemberProfile>({databaseId:"sanad",tableId:"user_profiles",queries:[Query.limit(500)]}),
     db.listRows<FollowRow>({databaseId:"sanad",tableId:"social_follows",queries:[Query.limit(500)]}),
-    db.listRows<{userId:string;topics:string;eventType:string}>({databaseId:"sanad",tableId:"feed_events",queries:[Query.equal("userId",[user.$id]),Query.limit(200)]}).catch(()=>({rows:[]})),
-    db.listRows<{blockedId:string}>({databaseId:"sanad",tableId:"user_blocks",queries:[Query.equal("blockerId",[user.$id]),Query.limit(500)]}).catch(()=>({rows:[]})),
-    db.listRows<{blockerId:string}>({databaseId:"sanad",tableId:"user_blocks",queries:[Query.equal("blockedId",[user.$id]),Query.limit(500)]}).catch(()=>({rows:[]})),
+    db.listRows<Models.Row & {userId:string;topics:string;eventType:string}>({databaseId:"sanad",tableId:"feed_events",queries:[Query.equal("userId",[user.$id]),Query.limit(200)]}).catch(()=>({rows:[]})),
+    db.listRows<Models.Row & {blockedId:string}>({databaseId:"sanad",tableId:"user_blocks",queries:[Query.equal("blockerId",[user.$id]),Query.limit(500)]}).catch(()=>({rows:[]})),
+    db.listRows<Models.Row & {blockerId:string}>({databaseId:"sanad",tableId:"user_blocks",queries:[Query.equal("blockedId",[user.$id]),Query.limit(500)]}).catch(()=>({rows:[]})),
    ]);
    if(!alive)return;
    const followed=new Set(follows.rows.filter(x=>x.followerId===user.$id).map(x=>x.ownerId));
@@ -46,7 +47,7 @@ export default function SuggestedMembers({compact=false}:{compact?:boolean}){
      return {profile,score,reason};
     }).sort((a,b)=>b.score-a.score||a.profile.displayName.localeCompare(b.profile.displayName,"ar")).slice(0,compact?4:40);
    setRows(suggestions);
-  }catch(e){if(alive)setError("تعذر تحميل الاقتراحات حالياً. حاول تحديث الصفحة.");}
+  }catch{if(alive)setError("تعذر تحميل الاقتراحات حالياً. حاول تحديث الصفحة.");}
   finally{if(alive)setLoading(false);}
  }void load();return()=>{alive=false}},[compact]);
  async function follow(id:string){if(busy)return;setBusy(id);try{await toggleSocialFollow(id);setRows(old=>old.filter(x=>x.profile.userId!==id));}catch{setError("تعذرت متابعة هذا الحساب. حاول مرة أخرى.");}finally{setBusy(null)}}
