@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { appwriteAccount } from "@/lib/appwrite";
-import { getConversationProfiles, socialMediaUrl, type ConversationProfile } from "@/lib/messaging";
+import { getConversationProfiles, type ConversationProfile } from "@/lib/messaging";
+import { socialMediaUrl } from "@/lib/social";
 import {
   listMessages,
   listMyConversations,
