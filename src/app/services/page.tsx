@@ -4,6 +4,7 @@ import { ArrowRight,BriefcaseBusiness,MapPin,MessageCircle,Search,Star,CheckCirc
 import AuthPanel from "@/components/auth-panel";
 import AccountProfileButton from "@/components/account-profile-button";
 import ProfileIdentity from "@/components/profile-identity";
+import { SUDAN_CITIES } from "@/components/city-picker";
 import MessagingCenter from "@/components/messaging-center";
 import { listListings,updateListingStatus,deleteListing,createListing } from "@/lib/listings";
 import { currentSocialUser } from "@/lib/social";
@@ -46,7 +47,7 @@ export default function ServicesPage(){
   (status==="all"||(item.status??"open")===status)&&
   (item.title+" "+item.description+" "+item.city+" "+item.skills.join(" ")).toLocaleLowerCase("ar").includes(query.trim().toLocaleLowerCase("ar"))
  ),[items,kind,city,status,query]);
- const cities=[...new Set(items.map(x=>x.city).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar"));
+ const cities=[...new Set([...SUDAN_CITIES,...items.map(x=>x.city).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,"ar"));
  async function contact(){
   if(!active)return;
   if(!uid){window.dispatchEvent(new Event("sanad-open-auth"));return;}
@@ -81,12 +82,12 @@ export default function ServicesPage(){
  return <main dir="rtl" className="min-h-screen bg-[#f7faf8] pb-24">
   <header className="sticky top-0 z-20 border-b border-slate-100 bg-white/95 backdrop-blur"><div className="mx-auto flex max-w-3xl items-center gap-3 px-3 py-3"><a href="../" aria-label="العودة للرئيسية" className="rounded-xl bg-emerald-50 p-2 text-sanad-700"><ArrowRight size={19}/></a><div className="min-w-0 flex-1"><h1 className="font-black">الطلبات والعروض</h1><p className="text-[11px] text-slate-500">طلبات المساعدة وعروض الخدمات والمهارات</p></div><AuthPanel/><AccountProfileButton/></div></header>
   <section className="mx-auto max-w-3xl space-y-3 px-3 py-5">
-   <div className="rounded-2xl bg-emerald-50 p-4"><div className="flex items-center gap-2 text-sanad-700"><BriefcaseBusiness size={19}/><b>مساحة الطلبات والعروض</b></div><p className="mt-2 text-sm leading-6 text-slate-600">مساحة تجمع احتياجات المجتمع بمهارات أفراده؛ اطلب المساعدة أو شارك خبرتك لتصل إلى من يحتاجها.</p><button type="button" onClick={()=>{if(!uid){window.dispatchEvent(new Event("sanad-open-auth"));return;}setShowCreate(true)}} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-sanad-600 px-4 py-2.5 text-xs font-bold text-white"><Plus size={15}/> أضف طلباً أو عرضاً</button></div>
+   <div className="rounded-2xl bg-emerald-50 p-4"><div className="flex items-center gap-2 text-sanad-700"><BriefcaseBusiness size={19}/><b>مساحة الطلبات والعروض</b></div><p className="mt-2 text-sm leading-6 text-slate-600">مكان يلتقي فيه الاحتياج بالقدرة؛ اطلب ما تحتاجه أو قدّم مهارتك لتصنع فرقاً في حياة الآخرين.</p><button type="button" onClick={()=>{if(!uid){window.dispatchEvent(new Event("sanad-open-auth"));return;}setShowCreate(true)}} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-sanad-600 px-4 py-2.5 text-xs font-bold text-white"><Plus size={15}/> أضف طلباً أو عرضاً</button></div>
    <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3"><Search size={18} className="text-slate-400"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="ابحث عن طلب أو خدمة أو مهارة..." className="w-full bg-transparent text-sm outline-none"/></div>
    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
     <select aria-label="نوع المساهمة" value={kind} onChange={e=>setKind(e.target.value as typeof kind)} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs"><option value="all">كل الطلبات والعروض</option><option value="request">طلبات مساعدة</option><option value="offer">عروض خدمات ومهارات</option></select>
     <select aria-label="المدينة" value={city} onChange={e=>setCity(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs"><option value="all">كل المدن</option>{cities.map(value=><option key={value} value={value}>{value}</option>)}</select>
-    <select aria-label="حالة المساهمة" value={status} onChange={e=>setStatus(e.target.value as typeof status)} className="col-span-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs sm:col-span-1"><option value="open">المفتوحة فقط</option><option value="completed">المكتملة</option><option value="all">كل الحالات</option></select>
+    <select aria-label="حالة المساهمة" value={status} onChange={e=>setStatus(e.target.value as typeof status)} className="col-span-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs sm:col-span-1"><option value="all">كل الحالات</option><option value="open">المفتوحة فقط</option><option value="completed">المكتملة</option></select>
    </div>
    {error&&<p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{error}</p>}
    {loading?<p className="py-16 text-center text-sm text-slate-500">جارٍ تحميل الطلبات والعروض...</p>:filtered.length?filtered.map(item=><article key={item.id} className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
