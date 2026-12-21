@@ -60,7 +60,7 @@ export async function recordContentView(input: {
         topics: "",
         createdAt: new Date(now).toISOString(),
       },
-      permissions: [Permission.read(Role.user(input.ownerId))],
+      permissions: [Permission.read(Role.user(input.ownerId)), Permission.read(Role.user(user.$id))],
     });
   } catch {
     // A duplicate deterministic row ID means this member already viewed
@@ -75,14 +75,9 @@ export async function listOwnedContentViews(ownerId: string): Promise<ViewEvent[
     const page = await db.listRows<ViewEvent>({
       databaseId: DATABASE_ID,
       tableId: EVENTS,
-      queries: [
-        Query.equal("ownerId", [ownerId]),
-        Query.equal("eventType", ["view"]),
-        Query.limit(100),
-        Query.offset(offset),
-      ],
+      queries: [Query.limit(100), Query.offset(offset)],
     });
-    rows.push(...page.rows);
+    rows.push(...page.rows.filter(row => row.eventType === "view" && row.ownerId === ownerId));
     if (page.rows.length < 100) break;
     offset += page.rows.length;
   }
