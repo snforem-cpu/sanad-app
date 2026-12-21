@@ -1,0 +1,11 @@
+name = "sanad-media-storage"
+main = "src/index.ts"
+compatibility_date = "2026-12-21"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "sanad-media"
+
+[vars]
+APPWRITE_ENDPOINT = "https://fra.cloud.appwrite.io/v1"
+APPWRITE_PROJECT_ID = "6b263b09001dc986c50a"
