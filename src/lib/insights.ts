@@ -94,7 +94,9 @@ export async function getMemberInsights(): Promise<MemberInsights> {
   const postViews = viewRows.filter(row => row.targetType === "social_post").length;
   const listingViews = viewRows.filter(row => row.targetType === "listing").length;
   const viewsTotal = postViews + listingViews;
-  const reachTotal = [...reachMembers.values()].reduce((sum, members) => sum + members.size, 0);\n\n  const postReactionCounts = new Map<string, number>();
+  const reachTotal = [...reachMembers.values()].reduce((sum, members) => sum + members.size, 0);
+
+  const postReactionCounts = new Map<string, number>();
   const postCommentCounts = new Map<string, number>();
   const postShareCounts = new Map<string, number>();
   const answerCounts = new Map<string, number>();
