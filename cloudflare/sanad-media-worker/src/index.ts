@@ -1,5 +1,18 @@
+interface StoredMedia {
+  body: ReadableStream;
+  httpEtag: string;
+  customMetadata?: Record<string, string>;
+  writeHttpMetadata(headers: Headers): void;
+}
+interface MediaBucket {
+  get(key: string): Promise<StoredMedia | null>;
+  head(key: string): Promise<StoredMedia | null>;
+  put(key: string, value: ReadableStream, options: { httpMetadata: { contentType: string; cacheControl: string }; customMetadata: Record<string, string> }): Promise<unknown>;
+  delete(key: string): Promise<void>;
+}
+
 export interface Env {
-  MEDIA: R2Bucket;
+  MEDIA: MediaBucket;
   APPWRITE_ENDPOINT: string;
   APPWRITE_PROJECT_ID: string;
 }
