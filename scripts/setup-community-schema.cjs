@@ -55,7 +55,7 @@ async function main(){
   let table;
   try{table=await tables.getTable({databaseId,tableId});}
   catch{table=await tables.createTable({databaseId,tableId,name:"SANAD "+tableId.replaceAll("_"," "),rowSecurity:true,permissions:tableId==="notifications"?[]:[Permission.create(Role.users())]});}
-  const tablePermissions=tableId==="notifications"?[]:[Permission.create(Role.users())];
+  const tablePermissions=tableId==="notifications"?[]:tableId==="user_presence"?[Permission.read(Role.any()),Permission.create(Role.users())]:[Permission.create(Role.users())];
   await tables.updateTable({databaseId,tableId,name:table.name||("SANAD "+tableId),rowSecurity:true,permissions:tablePermissions});
   const existing=await tables.listColumns({databaseId,tableId,total:false});
   const keys=new Set(existing.columns.map(c=>c.key));
