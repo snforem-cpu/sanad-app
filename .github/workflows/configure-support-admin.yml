@@ -1,0 +1,46 @@
+name: Configure SANAD Admin Secrets
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  configure:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate required secrets
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          SANAD_ADMIN_PASSWORD: ${{ secrets.SANAD_ADMIN_PASSWORD }}
+          SANAD_ADMIN_SESSION_SECRET: ${{ secrets.SANAD_ADMIN_SESSION_SECRET }}
+        run: |
+          set -euo pipefail
+          test -n "$APPWRITE_API_KEY" || { echo "::error::APPWRITE_API_KEY is missing"; exit 1; }
+          test -n "$SANAD_ADMIN_PASSWORD" || { echo "::error::SANAD_ADMIN_PASSWORD is missing"; exit 1; }
+          test "${#SANAD_ADMIN_PASSWORD}" -ge 14 || { echo "::error::Use an admin password of at least 14 characters"; exit 1; }
+          test -n "$SANAD_ADMIN_SESSION_SECRET" || { echo "::error::SANAD_ADMIN_SESSION_SECRET is missing"; exit 1; }
+          test "${#SANAD_ADMIN_SESSION_SECRET}" -ge 32 || { echo "::error::Session secret must contain at least 32 characters"; exit 1; }
+      - name: Store secrets as private Appwrite Function variables
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          SANAD_ADMIN_PASSWORD: ${{ secrets.SANAD_ADMIN_PASSWORD }}
+          SANAD_ADMIN_SESSION_SECRET: ${{ secrets.SANAD_ADMIN_SESSION_SECRET }}
+          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
+          APPWRITE_PROJECT_ID: 6b263b09001dc986c50a
+          APPWRITE_FUNCTION_ID: 6b26a094002b222b2ef7
+        run: |
+          set -euo pipefail
+          headers=(-H "X-Appwrite-Project: $APPWRITE_PROJECT_ID" -H "X-Appwrite-Key: $APPWRITE_API_KEY" -H "Content-Type: application/json")
+          curl -fsS "${headers[@]}" "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID/variables" > /tmp/variables.json
+          put_variable() {
+            key="$1"; value="$2"
+            id="$(jq -r --arg key "$key" '.variables[]? | select(.key == $key) | ."$id"' /tmp/variables.json | head -n1)"
+            payload="$(jq -n --arg key "$key" --arg value "$value" '{key:$key,value:$value,secret:true}')"
+            if [ -n "$id" ] && [ "$id" != "null" ]; then
+              curl -fsS -X PUT "${headers[@]}" --data "$payload" "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID/variables/$id" >/dev/null
+            else
+              curl -fsS -X POST "${headers[@]}" --data "$payload" "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID/variables" >/dev/null
+            fi
+          }
+          put_variable "SANAD_ADMIN_PASSWORD" "$SANAD_ADMIN_PASSWORD"
+          put_variable "SANAD_ADMIN_SESSION_SECRET" "$SANAD_ADMIN_SESSION_SECRET"
+          echo "Admin secrets saved as secret Appwrite Function variables. They are never printed."
