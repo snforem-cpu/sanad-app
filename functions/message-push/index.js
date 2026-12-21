@@ -15,6 +15,155 @@ export default async ({ req, res, log, error }) => {
     const messaging = new Messaging(client);
     const message = req.bodyJson;
 
+    // Private support desk: admin access is independent from ordinary SANAD accounts.
+    const crypto = await import("node:crypto");
+    const adminPassword = process.env.SANAD_ADMIN_PASSWORD || "";
+    const sessionSecret = process.env.SANAD_ADMIN_SESSION_SECRET || "";
+    const adminAttempts = globalThis.__sanadAdminAttempts || (globalThis.__sanadAdminAttempts = new Map());
+    const supportNow = () => new Date().toISOString();
+    const safeEqual = (left, right) => {
+      const a = Buffer.from(String(left || ""));
+      const b = Buffer.from(String(right || ""));
+      return a.length === b.length && crypto.timingSafeEqual(a, b);
+    };
+    const signAdminToken = (payload) => {
+      const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
+      const signature = crypto.createHmac("sha256", sessionSecret).update(encoded).digest("base64url");
+      return encoded + "." + signature;
+    };
+    const verifyAdminToken = (token) => {
+      if (!sessionSecret || typeof token !== "string") return false;
+      const [encoded, signature] = token.split(".");
+      if (!encoded || !signature) return false;
+      const expected = crypto.createHmac("sha256", sessionSecret).update(encoded).digest("base64url");
+      if (!safeEqual(signature, expected)) return false;
+      try {
+        const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
+        return payload.role === "admin" && Number(payload.exp) > Date.now();
+      } catch { return false; }
+    };
+    const supportAction = message?.action;
+    const supportStatuses = ["new", "in_progress", "waiting_user", "resolved", "closed"];
+    const getSupportMessages = async (ticketId) => {
+      const result = await tables.listRows({
+        databaseId: DATABASE_ID, tableId: "support_messages",
+        queries: [Query.equal("ticketId", [ticketId]), Query.orderAsc("createdAt"), Query.limit(100)],
+      });
+      return result.rows;
+    };
+    if (supportAction === "admin-login") {
+      if (!adminPassword || !sessionSecret) return res.json({ ok: false, error: "admin-not-configured" }, 503);
+      const ip = String(req.headers["x-forwarded-for"] || req.headers["x-real-ip"] || "unknown").split(",")[0].trim();
+      const attempts = adminAttempts.get(ip) || { count: 0, until: 0 };
+      if (attempts.until > Date.now() && attempts.count >= 8) return res.json({ ok: false, error: "too-many-attempts" }, 429);
+      if (!safeEqual(message?.password, adminPassword)) {
+        const next = attempts.until > Date.now() ? attempts : { count: 0, until: Date.now() + 15 * 60 * 1000 };
+        next.count += 1; adminAttempts.set(ip, next);
+        return res.json({ ok: false, error: "invalid-admin-credentials" }, 401);
+      }
+      adminAttempts.delete(ip);
+      const token = signAdminToken({ role: "admin", exp: Date.now() + 8 * 60 * 60 * 1000 });
+      return res.json({ ok: true, token, expiresIn: 28800 });
+    }
+    if (["admin-list", "admin-get", "admin-reply", "admin-status"].includes(supportAction)) {
+      if (!verifyAdminToken(message?.adminToken)) return res.json({ ok: false, error: "admin-session-invalid" }, 401);
+      if (supportAction === "admin-list") {
+        const result = await tables.listRows({ databaseId: DATABASE_ID, tableId: "support_tickets", queries: [Query.orderDesc("updatedAt"), Query.limit(100)] });
+        return res.json({ ok: true, tickets: result.rows });
+      }
+      const ticketId = String(message.ticketId || "");
+      if (!ticketId) return res.json({ ok: false, error: "ticket-not-found" }, 404);
+      let ticket;
+      try { ticket = await tables.getRow({ databaseId: DATABASE_ID, tableId: "support_tickets", rowId: ticketId }); }
+      catch { return res.json({ ok: false, error: "ticket-not-found" }, 404); }
+      if (supportAction === "admin-get") return res.json({ ok: true, ticket, messages: await getSupportMessages(ticketId) });
+      if (supportAction === "admin-status") {
+        const status = String(message.status || "");
+        if (!supportStatuses.includes(status)) return res.json({ ok: false, error: "invalid-status" }, 400);
+        const updated = await tables.updateRow({ databaseId: DATABASE_ID, tableId: "support_tickets", rowId: ticketId, data: { status, updatedAt: supportNow() } });
+        return res.json({ ok: true, ticket: updated });
+      }
+      const body = String(message.body || "").trim();
+      if (!body || body.length > 4000) return res.json({ ok: false, error: "invalid-message" }, 400);
+      const createdAt = supportNow();
+      const created = await tables.createRow({
+        databaseId: DATABASE_ID, tableId: "support_messages", rowId: ID.unique(),
+        data: { ticketId, senderType: "admin", senderId: "admin", body, createdAt }, permissions: [],
+      });
+      const updated = await tables.updateRow({
+        databaseId: DATABASE_ID, tableId: "support_tickets", rowId: ticketId,
+        data: { status: "waiting_user", updatedAt: createdAt },
+      });
+      await tables.createRow({
+        databaseId: DATABASE_ID, tableId: "notifications", rowId: ID.unique(),
+        data: {
+          recipientId: ticket.requesterId, actorId: "", type: "support_admin_reply",
+          title: "لديك رد جديد من فريق سند",
+          body: "وصل رد جديد بخصوص طلبك " + ticket.ticketNumber + ". اضغط لعرض المحادثة.",
+          targetType: "support_ticket", targetId: ticketId, read: false, createdAt,
+        },
+        permissions: [
+          Permission.read(Role.user(ticket.requesterId)),
+          Permission.update(Role.user(ticket.requesterId)),
+          Permission.delete(Role.user(ticket.requesterId)),
+        ],
+      });
+      return res.json({ ok: true, message: created, ticket: updated });
+    }
+    if (["support-create", "support-my-list", "support-my-get", "support-user-reply"].includes(supportAction)) {
+      const actorId = req.headers["x-appwrite-user-id"];
+      if (!actorId) return res.json({ ok: false, error: "authentication-required" }, 401);
+      if (supportAction === "support-my-list") {
+        const result = await tables.listRows({ databaseId: DATABASE_ID, tableId: "support_tickets", queries: [Query.equal("requesterId", [actorId]), Query.orderDesc("updatedAt"), Query.limit(100)] });
+        return res.json({ ok: true, tickets: result.rows });
+      }
+      if (supportAction === "support-create") {
+        const category = String(message.category || "");
+        const subject = String(message.subject || "").trim();
+        const details = String(message.details || "").trim();
+        const targetReference = String(message.targetReference || "").trim().slice(0, 500);
+        if (!["report", "complaint", "technical", "suggestion"].includes(category) || subject.length < 3 || subject.length > 180 || details.length < 10 || details.length > 4000) {
+          return res.json({ ok: false, error: "invalid-ticket" }, 400);
+        }
+        let requesterName = "";
+        try {
+          const profiles = await tables.listRows({ databaseId: DATABASE_ID, tableId: "user_profiles", queries: [Query.equal("userId", [actorId]), Query.limit(1)] });
+          requesterName = String(profiles.rows[0]?.displayName || profiles.rows[0]?.name || "").slice(0, 120);
+        } catch {}
+        const createdAt = supportNow();
+        const ticketNumber = "SAN-" + Date.now().toString(36).toUpperCase() + "-" + crypto.randomBytes(2).toString("hex").toUpperCase();
+        const ticket = await tables.createRow({
+          databaseId: DATABASE_ID, tableId: "support_tickets", rowId: ID.unique(),
+          data: { ticketNumber, requesterId: actorId, requesterName, category, subject, details, targetReference, status: "new", createdAt, updatedAt: createdAt },
+          permissions: [],
+        });
+        await tables.createRow({
+          databaseId: DATABASE_ID, tableId: "support_messages", rowId: ID.unique(),
+          data: { ticketId: ticket.$id, senderType: "user", senderId: actorId, body: details, createdAt },
+          permissions: [],
+        });
+        return res.json({ ok: true, ticket });
+      }
+      const ticketId = String(message.ticketId || "");
+      let ticket;
+      try { ticket = await tables.getRow({ databaseId: DATABASE_ID, tableId: "support_tickets", rowId: ticketId }); }
+      catch { return res.json({ ok: false, error: "ticket-not-found" }, 404); }
+      if (ticket.requesterId !== actorId) return res.json({ ok: false, error: "not-ticket-owner" }, 403);
+      if (supportAction === "support-my-get") return res.json({ ok: true, ticket, messages: await getSupportMessages(ticketId) });
+      const body = String(message.body || "").trim();
+      if (!body || body.length > 4000) return res.json({ ok: false, error: "invalid-message" }, 400);
+      const createdAt = supportNow();
+      const created = await tables.createRow({
+        databaseId: DATABASE_ID, tableId: "support_messages", rowId: ID.unique(),
+        data: { ticketId, senderType: "user", senderId: actorId, body, createdAt }, permissions: [],
+      });
+      const updated = await tables.updateRow({
+        databaseId: DATABASE_ID, tableId: "support_tickets", rowId: ticketId,
+        data: { status: "in_progress", updatedAt: createdAt },
+      });
+      return res.json({ ok: true, message: created, ticket: updated });
+    }
+
     // User-initiated messaging actions run with the function's scoped server key.
     // The caller identity is supplied by Appwrite from the authenticated execution session.
     if (message?.action === "start-conversation" || message?.action === "start-direct-conversation" || message?.action === "send-message") {
