@@ -56,6 +56,7 @@ async function main() {
     { key: "availability", create: () => tables.createVarcharColumn({ databaseId, tableId, key: "availability", size: 80, required: true }) },
     { key: "terms", create: () => tables.createVarcharColumn({ databaseId, tableId, key: "terms", size: 120, required: true }) },
     { key: "createdAt", create: () => tables.createDatetimeColumn({ databaseId, tableId, key: "createdAt", required: true }) },
+    { key: "status", create: () => tables.createEnumColumn({ databaseId, tableId, key: "status", elements: ["open", "completed"], required: false }) },
   ];
 
   const existing = await tables.listColumns({ databaseId, tableId, total: false });
