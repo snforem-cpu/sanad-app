@@ -125,6 +125,11 @@ export async function listMessages(conversationId: string): Promise<DirectMessag
   return refreshed.rows.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)).map(toMessage);
 }
 
+export async function markMessageDelivered(messageId: string): Promise<void> {
+  await appwriteAccount.get();
+  await runMessagingAction({ action: "mark-delivered", messageId });
+}
+
 export async function sendMessage(conversationId: string, body: string): Promise<DirectMessage> {
   const cleanBody = body.trim();
   if (cleanBody.length < 1 || cleanBody.length > 3000) throw new Error("يجب أن تكون الرسالة بين حرف واحد و3000 حرف.");
