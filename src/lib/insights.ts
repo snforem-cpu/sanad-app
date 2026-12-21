@@ -9,12 +9,13 @@ const db = new TablesDB(appwriteClient);
 const DATABASE_ID = "sanad";
 type Row = Models.Row & { [key: string]: unknown };
 type EventItem = { at: string; kind: "content" | "engagement" | "views"; label: string };
+export type ViewSourceInsight = { source: string; label: string; views: number; reach: number };
 export type InsightContent = { id: string; title: string; type: "منشور" | "سؤال" | "طلب" | "عرض"; createdAt: string; likes: number; comments: number; shares: number; replies: number; views: number; reach: number; engagement: number };
 export type MemberInsights = {
   followers: number; following: number; posts: number; questions: number; listings: number; repliesWritten: number;
   likesReceived: number; commentsReceived: number; sharesReceived: number; listingLikes: number;
   answersReceived: number; questionFollowers: number; replyLikes: number; replyEndorsements: number;
-  engagementTotal: number; viewsTotal: number; reachTotal: number; postViews: number; listingViews: number; events: EventItem[]; topContent: InsightContent[]; generatedAt: string;
+  engagementTotal: number; viewsTotal: number; reachTotal: number; postViews: number; listingViews: number; events: EventItem[]; topContent: InsightContent[]; sourceBreakdown: ViewSourceInsight[]; generatedAt: string;
 };
 
 async function listAll(tableId: string, baseQueries: string[] = []): Promise<Row[]> {
@@ -96,6 +97,18 @@ export async function getMemberInsights(): Promise<MemberInsights> {
   const viewsTotal = postViews + listingViews;
   const reachTotal = [...reachMembers.values()].reduce((sum, members) => sum + members.size, 0);
 
+  const sourceLabels: Record<string, string> = { home_feed: "الخلاصة الرئيسية", community_feed: "مجتمع سند", profile: "الملف الشخصي", listing_detail: "تفاصيل الطلب أو العرض", search: "البحث", other: "مصادر أخرى" };
+  const sourceMap = new Map<string, { views: number; members: Set<string> }>();
+  for (const row of viewRows) {
+    const raw = String(row.city || "source:other");
+    const source = raw.startsWith("source:") ? raw.slice(7) : "other";
+    if (!sourceMap.has(source)) sourceMap.set(source, { views: 0, members: new Set<string>() });
+    const item = sourceMap.get(source)!;
+    item.views++;
+    item.members.add(String(row.userId));
+  }
+  const sourceBreakdown = [...sourceMap.entries()].map(([source, value]) => ({ source, label: sourceLabels[source] || sourceLabels.other, views: value.views, reach: value.members.size })).sort((a, b) => b.views - a.views);
+
   const postReactionCounts = new Map<string, number>();
   const postCommentCounts = new Map<string, number>();
   const postShareCounts = new Map<string, number>();
@@ -149,6 +162,6 @@ export async function getMemberInsights(): Promise<MemberInsights> {
     followers, following, posts: posts.length, questions: questions.length, listings: requestsOffers.length, repliesWritten: writtenReplies.length,
     likesReceived, commentsReceived, sharesReceived, listingLikes, answersReceived, questionFollowers: questionFollowersTotal,
     replyLikes, replyEndorsements, engagementTotal, viewsTotal, reachTotal, postViews, listingViews, events: events.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)),
-    topContent, generatedAt: new Date().toISOString(),
+    topContent, sourceBreakdown, generatedAt: new Date().toISOString(),
   };
 }
