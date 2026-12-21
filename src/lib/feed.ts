@@ -199,3 +199,45 @@ export function rankListingFeed(items: Listing[], context: FeedContext | null) {
   }
   return diversify(items, item => item.ownerId || item.id, item => scores.get(item.id) || 0);
 }
+
+export type CommunityFeedEntry =
+  | { type: "post"; id: string; ownerId: string; createdAt: string; post: SocialPost }
+  | { type: "question"; id: string; ownerId: string; createdAt: string; question: Listing };
+
+export function rankCommunityFeed(posts: SocialPost[], questions: Listing[], context: FeedContext | null, engagement: Record<string, SocialEngagement> = {}): CommunityFeedEntry[] {
+  const entries: CommunityFeedEntry[] = [
+    ...posts.map(post => ({ type: "post" as const, id: post.$id, ownerId: post.ownerId, createdAt: post.createdAt, post })),
+    ...questions.map(question => ({ type: "question" as const, id: question.id, ownerId: question.ownerId || question.id, createdAt: question.createdAt, question })),
+  ];
+  const scores = new Map<string, number>();
+  for (const entry of entries) {
+    if (entry.type === "post") {
+      const post = entry.post;
+      const topics = textTopics([post.body || "", post.sharedOriginal?.body || ""].join(" "));
+      let score = recencyScore(post.createdAt) + engagementScore(engagement[post.$id]);
+      if (context) {
+        score += topicScore(context, topics);
+        if (context.following.has(post.ownerId)) score += 22;
+        if (post.sharedOriginal && context.following.has(post.sharedOriginal.ownerId)) score += 14;
+        if (!context.seenPostIds.has(post.$id)) score += 17;
+        const creatorViews = context.ownerImpressions.get(post.ownerId) || 0;
+        score += creatorViews === 0 ? 12 : -Math.min(8, creatorViews * 1.5);
+        score += stableExploreTie(context.userId, post.$id);
+        if (post.ownerId === context.userId) score -= 8;
+      }
+      scores.set(entry.id, score);
+    } else {
+      const item = entry.question;
+      const topics = textTopics([item.title, item.description, item.category, ...(item.skills || [])].join(" "));
+      let score = recencyScore(item.createdAt);
+      if (context) {
+        score += topicScore(context, topics);
+        if (context.following.has(item.ownerId)) score += 48;
+        if (context.followedListings.has(item.id)) score += 60;
+        if (item.ownerId === context.userId) score -= 12;
+      }
+      scores.set(entry.id, score);
+    }
+  }
+  return diversify(entries, entry => entry.ownerId, entry => scores.get(entry.id) || 0);
+}
