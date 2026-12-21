@@ -63,7 +63,7 @@ export async function getMemberInsights(): Promise<MemberInsights> {
     listAll("replies", [Query.equal("ownerId", [uid]), Query.orderDesc("$createdAt")]),
     countRows("social_follows", [Query.equal("ownerId", [uid])]),
     countRows("social_follows", [Query.equal("followerId", [uid])]),
-    listOwnedContentViews(uid).catch(() => []),
+    listOwnedContentViews(uid),
   ]);
 
   const questions = listings.filter(x => x.postType === "question" || (!x.postType && x.kind === "question"));
