@@ -1,5 +1,6 @@
 "use client";
 import { useEffect,useMemo,useState } from "react";
+import { sanadConfirm, sanadPrompt, sanadToast } from "@/lib/feedback";
 import { ArrowRight,BriefcaseBusiness,MapPin,MessageCircle,Search,Star,CheckCircle2,Trash2,Flag,Plus,X } from "lucide-react";
 import AuthPanel from "@/components/auth-panel";
 import AccountProfileButton from "@/components/account-profile-button";
@@ -58,7 +59,7 @@ export default function ServicesPage(){
   setBusy(true);try{const updated=await updateListingStatus(active.id,next);setItems(old=>old.map(x=>x.id===updated.id?updated:x));setActive(updated)}catch(e){setError(e instanceof Error?e.message:"تعذر تحديث الحالة.")}finally{setBusy(false)}
  }
  async function remove(){
-  if(!active||active.ownerId!==uid||!window.confirm("هل تريد حذف هذا الطلب أو العرض نهائياً؟"))return;
+  if(!active||active.ownerId!==uid||!await sanadConfirm("هل تريد حذف هذا الطلب أو العرض نهائياً؟"))return;
   setBusy(true);try{await deleteListing(active.id);setItems(old=>old.filter(x=>x.id!==active.id));setActive(null)}catch(e){setError(e instanceof Error?e.message:"تعذر الحذف.")}finally{setBusy(false)}
  }
 
@@ -76,8 +77,8 @@ export default function ServicesPage(){
  async function report(){
   if(!active)return;
   if(!uid){window.dispatchEvent(new Event("sanad-open-auth"));return;}
-  const reason=window.prompt("ما سبب الإبلاغ عن هذه المساهمة؟");if(!reason?.trim())return;
-  try{await reportContent({targetType:"listing",targetId:active.id,targetOwnerId:active.ownerId,reason});alert("تم استلام بلاغك بسرية.")}catch(e){setError(e instanceof Error?e.message:"تعذر إرسال البلاغ.")}
+  const reason=await sanadPrompt("ما سبب الإبلاغ عن هذه المساهمة؟");if(!reason?.trim())return;
+  try{await reportContent({targetType:"listing",targetId:active.id,targetOwnerId:active.ownerId,reason});sanadToast("تم استلام بلاغك بسرية.")}catch(e){setError(e instanceof Error?e.message:"تعذر إرسال البلاغ.")}
  }
  return <main dir="rtl" className="min-h-screen bg-[#f7faf8] pb-24">
   <header className="sticky top-0 z-20 border-b border-slate-100 bg-white/95 backdrop-blur"><div className="mx-auto flex max-w-3xl flex-wrap items-center gap-2 px-3 py-2.5 sm:flex-nowrap sm:gap-3 sm:py-3"><a href="../" aria-label="العودة للرئيسية" className="rounded-xl bg-emerald-50 p-2 text-sanad-700"><ArrowRight size={19}/></a><div className="min-w-0 flex-1"><h1 className="font-black">الطلبات والعروض</h1><p className="text-[11px] text-slate-500">طلبات المساعدة وعروض الخدمات والمهارات</p></div><a href="../search/" aria-label="البحث في سند" title="البحث في سند" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-emerald-100 text-sanad-700"><Search size={18}/></a><AuthPanel/><AccountProfileButton/></div></header>
