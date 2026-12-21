@@ -3,17 +3,18 @@
 import type { Models } from "appwrite";
 import { Query, TablesDB } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
+import { listOwnedContentViews } from "@/lib/content-views";
 
 const db = new TablesDB(appwriteClient);
 const DATABASE_ID = "sanad";
 type Row = Models.Row & { [key: string]: unknown };
 type EventItem = { at: string; kind: "content" | "engagement"; label: string };
-export type InsightContent = { id: string; title: string; type: "منشور" | "سؤال" | "طلب" | "عرض"; createdAt: string; likes: number; comments: number; shares: number; replies: number; engagement: number };
+export type InsightContent = { id: string; title: string; type: "منشور" | "سؤال" | "طلب" | "عرض"; createdAt: string; likes: number; comments: number; shares: number; replies: number; views: number; reach: number; engagement: number };
 export type MemberInsights = {
   followers: number; following: number; posts: number; questions: number; listings: number; repliesWritten: number;
   likesReceived: number; commentsReceived: number; sharesReceived: number; listingLikes: number;
   answersReceived: number; questionFollowers: number; replyLikes: number; replyEndorsements: number;
-  engagementTotal: number; events: EventItem[]; topContent: InsightContent[]; generatedAt: string;
+  engagementTotal: number; viewsTotal: number; reachTotal: number; postViews: number; listingViews: number; events: EventItem[]; topContent: InsightContent[]; generatedAt: string;
 };
 
 async function listAll(tableId: string, baseQueries: string[] = []): Promise<Row[]> {
@@ -55,7 +56,7 @@ function addEvents(events: EventItem[], rows: Row[], label: string, kind: EventI
 export async function getMemberInsights(): Promise<MemberInsights> {
   const user = await appwriteAccount.get();
   const uid = user.$id;
-  const [posts, listings, writtenReplies, followers, following] = await Promise.all([
+  const [posts, listings, writtenReplies, followers, following, viewRows] = await Promise.all([
     listAll("social_posts", [Query.equal("ownerId", [uid]), Query.orderDesc("$createdAt")]),
     listAll("listings", [Query.equal("ownerId", [uid]), Query.orderDesc("$createdAt")]),
     listAll("replies", [Query.equal("ownerId", [uid]), Query.orderDesc("$createdAt")]),
@@ -79,7 +80,7 @@ export async function getMemberInsights(): Promise<MemberInsights> {
     listForIds("interactions", "targetId", writtenReplyIds, [Query.equal("targetType", ["reply"])]),
   ]);
 
-  const postReactionCounts = new Map<string, number>();
+  const viewCounts = new Map<string, number>();\n  const reachMembers = new Map<string, Set<string>>();\n  for (const row of viewRows) {\n    const key = String(row.targetType) + ":" + String(row.targetId);\n    viewCounts.set(key, (viewCounts.get(key) || 0) + 1);\n    if (!reachMembers.has(key)) reachMembers.set(key, new Set<string>());\n    reachMembers.get(key)!.add(String(row.userId));\n  }\n  const contentViews = (type: string, id: string) => viewCounts.get(type + ":" + id) || 0;\n  const contentReach = (type: string, id: string) => reachMembers.get(type + ":" + id)?.size || 0;\n  const postViews = viewRows.filter(row => row.targetType === "social_post").length;\n  const listingViews = viewRows.filter(row => row.targetType === "listing").length;\n  const viewsTotal = postViews + listingViews;\n  const reachTotal = [...reachMembers.values()].reduce((sum, members) => sum + members.size, 0);\n\n  const postReactionCounts = new Map<string, number>();
   const postCommentCounts = new Map<string, number>();
   const postShareCounts = new Map<string, number>();
   const answerCounts = new Map<string, number>();
@@ -117,20 +118,20 @@ export async function getMemberInsights(): Promise<MemberInsights> {
       const likes = postReactionCounts.get(post.$id) || 0;
       const comments = postCommentCounts.get(post.$id) || 0;
       const sharesCount = postShareCounts.get(post.$id) || 0;
-      return { id: post.$id, title: String(post.body || (post.mediaId ? "منشور بصورة أو فيديو" : "منشور")), type: "منشور" as const, createdAt: String(post.createdAt || post.$createdAt), likes, comments, shares: sharesCount, replies: 0, engagement: likes + comments + sharesCount };
+      const views = contentViews("social_post", post.$id);\n      const reach = contentReach("social_post", post.$id);\n      return { id: post.$id, title: String(post.body || (post.mediaId ? "منشور بصورة أو فيديو" : "منشور")), type: "منشور" as const, createdAt: String(post.createdAt || post.$createdAt), likes, comments, shares: sharesCount, replies: 0, views, reach, engagement: likes + comments + sharesCount };
     }),
     ...listings.map(item => {
       const isQuestion = (item.postType || item.kind) === "question";
       const likes = listingLikeCounts.get(item.$id) || 0;
       const answers = answerCounts.get(item.$id) || 0;
-      return { id: item.$id, title: String(item.title || "مساهمة"), type: (isQuestion ? "سؤال" : item.postType === "offer" || item.kind === "offer" ? "عرض" : "طلب") as InsightContent["type"], createdAt: String(item.createdAt || item.$createdAt), likes, comments: 0, shares: 0, replies: answers, engagement: likes + answers };
+      const views = contentViews("listing", item.$id);\n      const reach = contentReach("listing", item.$id);\n      return { id: item.$id, title: String(item.title || "مساهمة"), type: (isQuestion ? "سؤال" : item.postType === "offer" || item.kind === "offer" ? "عرض" : "طلب") as InsightContent["type"], createdAt: String(item.createdAt || item.$createdAt), likes, comments: 0, shares: 0, replies: answers, views, reach, engagement: likes + answers };
     }),
   ].sort((a, b) => b.engagement - a.engagement || Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 5);
 
   return {
     followers, following, posts: posts.length, questions: questions.length, listings: requestsOffers.length, repliesWritten: writtenReplies.length,
     likesReceived, commentsReceived, sharesReceived, listingLikes, answersReceived, questionFollowers: questionFollowersTotal,
-    replyLikes, replyEndorsements, engagementTotal, events: events.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)),
+    replyLikes, replyEndorsements, engagementTotal, viewsTotal, reachTotal, postViews, listingViews, events: events.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)),
     topContent, generatedAt: new Date().toISOString(),
   };
 }
