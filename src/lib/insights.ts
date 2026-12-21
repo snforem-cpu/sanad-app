@@ -8,7 +8,7 @@ import { listOwnedContentViews } from "@/lib/content-views";
 const db = new TablesDB(appwriteClient);
 const DATABASE_ID = "sanad";
 type Row = Models.Row & { [key: string]: unknown };
-type EventItem = { at: string; kind: "content" | "engagement"; label: string };
+type EventItem = { at: string; kind: "content" | "engagement" | "views"; label: string };
 export type InsightContent = { id: string; title: string; type: "منشور" | "سؤال" | "طلب" | "عرض"; createdAt: string; likes: number; comments: number; shares: number; replies: number; views: number; reach: number; engagement: number };
 export type MemberInsights = {
   followers: number; following: number; posts: number; questions: number; listings: number; repliesWritten: number;
@@ -126,6 +126,7 @@ export async function getMemberInsights(): Promise<MemberInsights> {
   addEvents(events, questionAnswers, "إجابة على سؤالك", "engagement");
   addEvents(events, questionFollows, "متابعة سؤالك", "engagement");
   addEvents(events, replyInteractions, "تفاعل مع إجابتك", "engagement");
+  addEvents(events, viewRows, "مشاهدة محتوى", "views");
 
   const topContent: InsightContent[] = [
     ...posts.map(post => {
