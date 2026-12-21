@@ -19,6 +19,5 @@ export default function SocialPostComposer({className=""}:{className?:string}){
  {file&&<div className="mt-2 flex items-center justify-between rounded-xl bg-emerald-50 p-2 text-xs"><span className="truncate">{file.name}</span><button type="button" onClick={()=>setFile(null)} aria-label="إزالة المرفق"><X size={16}/></button></div>}
  <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><label className="flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-sanad-700"><Camera size={17}/> صورة / فيديو<input type="file" accept="image/*,video/mp4,video/webm,video/quicktime" className="hidden" onChange={e=>setFile(e.target.files?.[0]||null)}/></label><button disabled={busy||(!body.trim()&&!file)} className="flex items-center gap-2 rounded-xl bg-sanad-600 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50">{busy?"جارٍ النشر...":"نشر للجميع"}<Send size={15}/></button></div>
  {error&&<p role="alert" className="mt-3 rounded-xl bg-rose-50 p-2 text-xs text-rose-700">{error}</p>}
- <p className="mt-2 text-[10px] text-slate-400">سيظهر المنشور في الرئيسية والمجتمع ومساحتك الشخصية. الصور حتى 35MB والفيديو حتى 25MB.</p>
  </form>;
 }
