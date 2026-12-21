@@ -77,8 +77,20 @@ export default async ({ req, res, log, error }) => {
       const token = signAdminToken({ role: "admin", exp: Date.now() + 8 * 60 * 60 * 1000 });
       return res.json({ ok: true, token, expiresIn: 28800 });
     }
-    if (["admin-list", "admin-get", "admin-reply", "admin-status"].includes(supportAction)) {
+    if (["admin-list", "admin-users", "admin-get", "admin-reply", "admin-status"].includes(supportAction)) {
       if (!verifyAdminToken(message?.adminToken)) return res.json({ ok: false, error: "admin-session-invalid" }, 401);
+      if (supportAction === "admin-users") {
+        const result = await tables.listRows({
+          databaseId: DATABASE_ID, tableId: "user_profiles",
+          queries: [Query.orderDesc("$createdAt"), Query.limit(500)],
+        });
+        const members = result.rows.map((row) => ({
+          $id: row.$id, userId: row.userId, username: row.username || "",
+          displayName: row.displayName || "", city: row.city || "",
+          bio: row.bio || "", $createdAt: row.$createdAt || "",
+        }));
+        return res.json({ ok: true, members });
+      }
       if (supportAction === "admin-list") {
         const result = await tables.listRows({ databaseId: DATABASE_ID, tableId: "support_tickets", queries: [Query.orderDesc("updatedAt"), Query.limit(100)] });
         return res.json({ ok: true, tickets: result.rows });
