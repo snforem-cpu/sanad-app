@@ -3,15 +3,15 @@ import { ArrowRight, UserRound, ShieldCheck, Ban, FileText, Megaphone, ChevronLe
 
 const groups = [
   { title: "حسابك", items: [
-    { href: "/sanad-app/profile/", title: "الملف الشخصي", description: "تعديل صورتك ومعلوماتك واهتماماتك", icon: UserRound },
+    { href: "/profile/", title: "الملف الشخصي", description: "تعديل صورتك ومعلوماتك واهتماماتك", icon: UserRound },
   ]},
   { title: "الخصوصية والأمان", items: [
-    { href: "/sanad-app/blocked/", title: "الحسابات المحظورة", description: "عرض الحسابات التي حظرتها وإلغاء الحظر", icon: Ban },
-    { href: "/sanad-app/privacy/", title: "سياسة الخصوصية", description: "تعرف على البيانات وكيفية استخدامها وحمايتها", icon: ShieldCheck },
+    { href: "/blocked/", title: "الحسابات المحظورة", description: "عرض الحسابات التي حظرتها وإلغاء الحظر", icon: Ban },
+    { href: "/privacy/", title: "سياسة الخصوصية", description: "تعرف على البيانات وكيفية استخدامها وحمايتها", icon: ShieldCheck },
   ]},
   { title: "المعلومات والسياسات", items: [
-    { href: "/sanad-app/terms/", title: "الشروط والأحكام", description: "قواعد استخدام مجتمع سند ومسؤوليات الأعضاء", icon: FileText },
-    { href: "/sanad-app/advertising/", title: "الإعلانات الممولة", description: "كيف تعمل الإعلانات وقواعد المعلنين", icon: Megaphone },
+    { href: "/terms/", title: "الشروط والأحكام", description: "قواعد استخدام مجتمع سند ومسؤوليات الأعضاء", icon: FileText },
+    { href: "/advertising/", title: "الإعلانات الممولة", description: "كيف تعمل الإعلانات وقواعد المعلنين", icon: Megaphone },
   ]},
 ];
 
@@ -19,7 +19,7 @@ export default function SettingsPage() {
   return <main dir="rtl" className="min-h-screen bg-[#f7faf8] text-slate-800">
     <header className="sticky top-0 z-20 border-b border-slate-100 bg-white/95 px-4 py-3 backdrop-blur">
       <div className="mx-auto flex max-w-2xl items-center gap-3">
-        <Link href="/sanad-app/" aria-label="العودة للرئيسية" className="rounded-xl bg-emerald-50 p-2 text-emerald-800"><ArrowRight size={19}/></Link>
+        <Link href="/" aria-label="العودة للرئيسية" className="rounded-xl bg-emerald-50 p-2 text-emerald-800"><ArrowRight size={19}/></Link>
         <div><h1 className="font-black">الإعدادات</h1><p className="text-xs text-slate-500">إدارة حسابك وخصوصيتك في سند</p></div>
       </div>
     </header>
