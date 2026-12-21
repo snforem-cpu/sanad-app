@@ -1,7 +1,7 @@
 "use client";
 import { useEffect,useMemo,useState } from "react";
 import { ArrowLeft, MapPin, Sparkles, UserRound, UserPlus, UserCheck } from "lucide-react";
-import { ID, Query, TablesDB } from "appwrite";
+import { Query, TablesDB } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 import { getMemberProfile, socialMediaUrl, toggleSocialFollow, type MemberProfile } from "@/lib/social";
 
@@ -13,7 +13,6 @@ type Suggestion={profile:MemberProfile;score:number;reason:string};
 
 export default function SuggestedMembers({compact=false}:{compact?:boolean}){
  const [rows,setRows]=useState<Suggestion[]>([]);
- const [following,setFollowing]=useState<Set<string>>(new Set());
  const [busy,setBusy]=useState<string|null>(null);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");
@@ -22,19 +21,19 @@ export default function SuggestedMembers({compact=false}:{compact?:boolean}){
   try{
    const user=await appwriteAccount.get();
    const me=await getMemberProfile(user.$id);
-   const [profiles,follows,outgoing,incoming]=await Promise.all([
+   const [profiles,follows,events,outgoing,incoming]=await Promise.all([
     db.listRows<MemberProfile>({databaseId:"sanad",tableId:"user_profiles",queries:[Query.limit(500)]}),
     db.listRows<FollowRow>({databaseId:"sanad",tableId:"social_follows",queries:[Query.limit(500)]}),
+    db.listRows<{userId:string;topics:string;eventType:string}>({databaseId:"sanad",tableId:"feed_events",queries:[Query.equal("userId",[user.$id]),Query.limit(200)]}).catch(()=>({rows:[]})),
     db.listRows<{blockedId:string}>({databaseId:"sanad",tableId:"user_blocks",queries:[Query.equal("blockerId",[user.$id]),Query.limit(500)]}).catch(()=>({rows:[]})),
     db.listRows<{blockerId:string}>({databaseId:"sanad",tableId:"user_blocks",queries:[Query.equal("blockedId",[user.$id]),Query.limit(500)]}).catch(()=>({rows:[]})),
    ]);
    if(!alive)return;
    const followed=new Set(follows.rows.filter(x=>x.followerId===user.$id).map(x=>x.ownerId));
-   setFollowing(followed);
    const blocked=new Set([...outgoing.rows.map(x=>x.blockedId),...incoming.rows.map(x=>x.blockerId)]);
    const mutualSources=follows.rows.filter(x=>x.followerId===user.$id).map(x=>x.ownerId);
    const followedByFollowed=new Set(follows.rows.filter(x=>mutualSources.includes(x.followerId)).map(x=>x.ownerId));
-   const myInterests=tokens(me?.interests||"");
+   const myInterests=[...new Set([...tokens(me?.interests||""),...events.rows.flatMap(x=>tokens(x.topics||""))])];
    const myCity=normalize(me?.city||"");
    const suggestions=profiles.rows.filter(p=>p.userId&&p.userId!==user.$id&&!followed.has(p.userId)&&!blocked.has(p.userId)&&p.username)
     .map(profile=>{
@@ -43,7 +42,7 @@ export default function SuggestedMembers({compact=false}:{compact?:boolean}){
      const sameCity=!!myCity&&normalize(profile.city||"")===myCity;
      const network=followedByFollowed.has(profile.userId);
      const score=shared.length*5+(sameCity?4:0)+(network?3:0)+(profile.bio?1:0);
-     const reason=shared.length? "اهتمامات مشتركة":sameCity?"من مدينتك":network?"ضمن شبكة متابعاتك":"عضو في مجتمع سند";
+     const reason=shared.length? "اهتمامات مشتركة":sameCity?"من مدينتك":network?"ضمن شبكة متابعاتك":"قد يناسب اهتماماتك";
      return {profile,score,reason};
     }).sort((a,b)=>b.score-a.score||a.profile.displayName.localeCompare(b.profile.displayName,"ar")).slice(0,compact?4:40);
    setRows(suggestions);
@@ -60,7 +59,7 @@ export default function SuggestedMembers({compact=false}:{compact?:boolean}){
   {loading?<p className="py-5 text-center text-sm text-slate-400">نبحث عن حسابات مناسبة لك...</p>:error?<p role="status" className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">{error}</p>:visible.length===0?<div className="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500">لا توجد اقتراحات جديدة الآن. سنعرض لك حسابات أخرى مع انضمام أعضاء جدد.</div>:
    <div className={compact?"mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2":"grid grid-cols-1 gap-3 sm:grid-cols-2"}>
     {visible.map(({profile,reason})=><article key={profile.userId} className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3">
-     <a href={`../profile/?username=${encodeURIComponent(profile.username)}`} className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-100 text-sanad-700">
+     <a href={`${compact?"./":"../"}profile/?username=${encodeURIComponent(profile.username)}`} className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-100 text-sanad-700">
       {profile.avatarId?<img src={socialMediaUrl(profile.avatarId)} alt="" className="h-full w-full object-cover"/>:<UserRound size={22}/>}
      </a>
      <div className="min-w-0 flex-1">
