@@ -35,6 +35,7 @@ export async function recordContentView(input: {
   targetType: "social_post" | "listing";
   targetId: string;
   ownerId: string;
+  source?: "home_feed" | "community_feed" | "profile" | "listing_detail" | "search" | "other";
 }): Promise<void> {
   if (!input.targetId || !input.ownerId) return;
   try {
@@ -57,7 +58,7 @@ export async function recordContentView(input: {
         targetType: input.targetType,
         targetId: input.targetId,
         ownerId: input.ownerId,
-        city: "",
+        city: "source:" + (input.source || "other"),
         topics: "",
         createdAt: new Date(now).toISOString(),
       },
