@@ -44,7 +44,7 @@ export default function MessagingCenter({ open, onClose, initialConversationId }
     setLoading(true);
     setError("");
     Promise.all([appwriteAccount.get(), listMyConversations()])
-      .then(([user, rows]) => {
+      .then(async ([user, rows]) => {
         if (!mounted) return;
         setUserId(user.$id);
         setConversations(rows);
