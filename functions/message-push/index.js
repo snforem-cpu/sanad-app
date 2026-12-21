@@ -99,6 +99,17 @@ export default async ({ req, res, log, error }) => {
         return res.json({ ok: true, conversation, existing: false });
       }
 
+      if (message.action === "mark-delivered") {
+        const messageId = String(message.messageId || "");
+        if (!messageId) return res.json({ ok: false, error: "message-required" }, 400);
+        const row = await tables.getRow({ databaseId: DATABASE_ID, tableId: MESSAGES_TABLE_ID, rowId: messageId });
+        const conversation = await tables.getRow({ databaseId: DATABASE_ID, tableId: CONVERSATIONS_TABLE_ID, rowId: row.conversationId });
+        const participants = Array.isArray(conversation.participantIds) ? conversation.participantIds : [conversation.participantOneId, conversation.participantTwoId].filter(Boolean);
+        if (!participants.includes(actorId) || row.senderId === actorId) return res.json({ ok: false, error: "not-a-recipient" }, 403);
+        if (!row.deliveredAt) await tables.updateRow({ databaseId: DATABASE_ID, tableId: MESSAGES_TABLE_ID, rowId: messageId, data: { deliveredAt: new Date().toISOString() } });
+        return res.json({ ok: true });
+      }
+
       if (message.action === "mark-read") {
         const conversationId = String(message.conversationId || "");
         if (!conversationId) return res.json({ ok: false, error: "conversation-required" }, 400);
