@@ -34,15 +34,15 @@ jobs:
           put_variable() {
             key="$1"; value="$2"
             id="$(jq -r --arg key "$key" '.variables[]? | select(.key == $key) | .id' /tmp/variables.json | head -n1)"
-            payload="$(jq -n --arg key "$key" --arg value "$value" '{key:$key,value:$value,secret:true}')"
-            if [ -n "$id" ] && [ "$id" != "null" ]; then
+            if [ -z "$id" ] || [ "$id" = "null" ]; then
+              id="$(printf '%s' "$key" | tr '[:upper:]' '[:lower:]')"
+              method="POST"
+              url="$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID/variables"
+            else
               method="PUT"
               url="$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID/variables/$id"
-            else
-              method="POST"
-              id="$(printf '%s' "$key" | tr '[:upper:]' '[:lower:]')"
-              url="$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID/variables/$id"
             fi
+            payload="$(jq -n --arg id "$id" --arg key "$key" --arg value "$value" '{variableId:$id,key:$key,value:$value,secret:true}')"
             status="$(curl -sS -o /tmp/appwrite-variable-response.json -w '%{http_code}' -X "$method" "${headers[@]}" --data "$payload" "$url")"
             if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
               echo "::error::Appwrite rejected variable $key using $method (HTTP $status)."
