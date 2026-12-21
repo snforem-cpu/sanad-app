@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
-import {ArrowRight,Camera,Heart,MessageCircle,Send,Users, X,Share2,Pencil,Trash2,Check,Search} from "lucide-react";
+import {ArrowRight,Camera,Heart,MessageCircle,Send,Users, X,Share2,Check,Search} from "lucide-react";
 import AuthPanel from "@/components/auth-panel";
 import ProfileIdentity from "@/components/profile-identity";
 import AccountProfileButton from "@/components/account-profile-button";
