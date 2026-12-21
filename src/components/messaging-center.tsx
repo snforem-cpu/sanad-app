@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { appwriteAccount } from "@/lib/appwrite";
+import { getConversationProfiles, socialMediaUrl, type ConversationProfile } from "@/lib/messaging";
 import {
   listMessages,
   listMyConversations,
@@ -25,6 +26,7 @@ export default function MessagingCenter({ open, onClose, initialConversationId }
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [userId, setUserId] = useState("");
+  const [profiles, setProfiles] = useState<Record<string, ConversationProfile>>({});
 
   const refreshConversations = useCallback(async () => {
     const rows = await listMyConversations();
@@ -46,6 +48,9 @@ export default function MessagingCenter({ open, onClose, initialConversationId }
         if (!mounted) return;
         setUserId(user.$id);
         setConversations(rows);
+        const memberProfiles = await getConversationProfiles([...new Set(rows.flatMap((row) => row.participantIds))]);
+        if (!mounted) return;
+        setProfiles(memberProfiles);
         setSelectedId((current) => initialConversationId ?? current ?? rows[0]?.id ?? null);
       })
       .catch(() => {
@@ -63,7 +68,7 @@ export default function MessagingCenter({ open, onClose, initialConversationId }
       return;
     }
     let mounted = true;
-    const load = () => refreshMessages(selectedId).catch(() => {
+    const load = () => refreshMessages(selectedId).then(() => {
       if (mounted) setError("تعذر تحميل رسائل هذه المحادثة.");
     });
     const onIncomingMessage = (event: Event) => {
@@ -99,6 +104,10 @@ export default function MessagingCenter({ open, onClose, initialConversationId }
   if (!open) return null;
 
   const selected = conversations.find((item) => item.id === selectedId);
+  const otherId = selected?.participantIds.find((id) => id !== userId) || "";
+  const other = profiles[otherId];
+  const otherName = other?.displayName || "عضو سند";
+  const otherAvatar = other?.avatarId ? socialMediaUrl(other.avatarId) : "";
 
   return (
     <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
@@ -120,22 +129,23 @@ export default function MessagingCenter({ open, onClose, initialConversationId }
             </aside>
             <div className="flex min-h-0 flex-1 flex-col">
               {selected ? <>
-                <div className="border-b border-slate-100 px-4 py-3"><b className="text-sm">{selected.listingTitle}</b><p className="mt-1 text-[11px] text-slate-400">حافظ على الاحترام ولا تشارك معلوماتك الحساسة.</p></div>
-                <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50/70 p-4">
+                <div className="flex items-center gap-3 border-b border-slate-100 bg-white px-4 py-3"><div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-100 text-lg font-black text-emerald-800">{otherAvatar ? <img src={otherAvatar} alt={otherName} className="h-full w-full object-cover"/> : otherName.slice(0,1)}</div><div className="min-w-0 flex-1"><b className="block truncate text-sm text-slate-900">{otherName}</b><p className="mt-1 truncate text-[11px] text-slate-400">{selected.listingId === "direct" ? "محادثة خاصة" : `بخصوص: ${selected.listingTitle}`}</p></div></div>
+                <div className="flex-1 space-y-3 overflow-y-auto bg-[#f3f7f5] p-4 sm:p-5">
                   {messages.map((message) => {
                     const mine = message.senderId === userId;
-                    return <div key={message.id} className={`flex ${mine ? "justify-start" : "justify-end"}`}>
-                      <div className={`max-w-[85%] rounded-2xl px-4 py-3 ${mine ? "rounded-tr-sm bg-emerald-100 text-emerald-950" : "rounded-tl-sm bg-white text-slate-700 shadow-sm"}`}>
-                        <p className="whitespace-pre-wrap break-words text-sm leading-6">{message.body}</p>
-                        <time className="mt-1 block text-[10px] opacity-60">{new Date(message.createdAt).toLocaleString("ar")}</time>
+                    return <div key={message.id} className={`flex w-full ${mine ? "justify-start" : "justify-end"}`}>
+                      <div className={`max-w-[88%] min-w-[110px] rounded-2xl px-4 py-3 shadow-sm sm:max-w-[75%] ${mine ? "rounded-tr-sm bg-emerald-600 text-white" : "rounded-tl-sm border border-slate-100 bg-white text-slate-800"}`}>
+                        {!mine && <p className="mb-1 text-[11px] font-extrabold text-emerald-700">{otherName}</p>}
+                        <p className="whitespace-pre-wrap break-words text-sm leading-7">{message.body}</p>
+                        <div className={`mt-2 flex items-center gap-2 text-[10px] ${mine ? "justify-start text-emerald-50/80" : "justify-end text-slate-400"}`}><time>{new Date(message.createdAt).toLocaleTimeString("ar", { hour: "numeric", minute: "2-digit" })}</time>{mine && <span>{message.readAt ? "✓✓ تمت القراءة" : message.deliveredAt ? "✓✓ تم الاستلام" : "✓ تم الإرسال"}</span>}</div>
                       </div>
                     </div>;
                   })}
                   {!messages.length && <p className="py-8 text-center text-xs text-slate-400">ابدأ المحادثة برسالة ترحيب أو استفسار واضح.</p>}
                 </div>
-                <form onSubmit={submit} className="flex gap-2 border-t border-slate-100 p-3">
-                  <input value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={3000} placeholder="اكتب رسالتك..." className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-3 text-sm outline-none focus:border-emerald-500" />
-                  <button disabled={busy || !draft.trim()} className="rounded-xl bg-sanad-600 px-5 text-sm font-bold text-white disabled:opacity-50">{busy ? "..." : "إرسال"}</button>
+                <form onSubmit={submit} className="flex items-end gap-2 border-t border-slate-100 bg-white p-3 sm:p-4">
+                  <input value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={3000} placeholder="اكتب رسالتك..." className="min-w-0 flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-emerald-500 focus:bg-white" />
+                  <button disabled={busy || !draft.trim()} className="rounded-2xl bg-sanad-600 px-5 py-3 text-sm font-bold text-white shadow-sm disabled:opacity-50">{busy ? "..." : "إرسال"}</button>
                 </form>
               </> : <div className="flex flex-1 items-center justify-center p-8 text-center text-sm text-slate-400">اختر محادثة من القائمة، أو ابدأ محادثة من أحد الطلبات أو عروض الخدمات.</div>}
             </div>
