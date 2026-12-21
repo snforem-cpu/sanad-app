@@ -80,6 +80,17 @@ async function main() {
     { key: "createdAt", create: () => tables.createDatetimeColumn({ databaseId, tableId: "support_messages", key: "createdAt", required: true }) },
   ]);
   await ensureIndex("support_messages", "support_messages_ticket_index", ["ticketId"]);
-  console.log("Private SANAD support schema is ready. Table-level permissions are intentionally empty; access is mediated by the server function.");
+
+  await ensureTable("support_events", "SANAD Private Support Audit Trail");
+  await ensureColumns("support_events", [
+    { key: "ticketId", create: () => tables.createVarcharColumn({ databaseId, tableId: "support_events", key: "ticketId", size: 36, required: true }) },
+    { key: "actorType", create: () => tables.createEnumColumn({ databaseId, tableId: "support_events", key: "actorType", elements: ["user", "admin", "system"], required: true }) },
+    { key: "actorId", create: () => tables.createVarcharColumn({ databaseId, tableId: "support_events", key: "actorId", size: 36, required: false }) },
+    { key: "eventType", create: () => tables.createVarcharColumn({ databaseId, tableId: "support_events", key: "eventType", size: 40, required: true }) },
+    { key: "details", create: () => tables.createVarcharColumn({ databaseId, tableId: "support_events", key: "details", size: 500, required: false }) },
+    { key: "createdAt", create: () => tables.createDatetimeColumn({ databaseId, tableId: "support_events", key: "createdAt", required: true }) },
+  ]);
+  await ensureIndex("support_events", "support_events_ticket_index", ["ticketId"]);
+  console.log("Private SANAD support schema and audit trail are ready. Table-level permissions are intentionally empty; access is mediated by the server function.");
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });
