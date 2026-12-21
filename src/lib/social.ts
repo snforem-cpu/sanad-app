@@ -15,8 +15,8 @@ export type SocialPost=Models.Row & {$id:string;ownerId:string;ownerName:string;
 async function hydrateSharedPosts(rows:SocialPost[]):Promise<SocialPost[]>{return Promise.all(rows.map(async post=>{if(!post.sharedPostId)return post;try{return {...post,sharedOriginal:await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:post.sharedPostId})};}catch{return {...post,sharedOriginal:null};}}));}
 export async function currentSocialUser(){return appwriteAccount.get();}
 export async function listSocialPosts():Promise<SocialPost[]>{
- const rows:SocialPost[]=[];let offset=0;const pageSize=100;const maxPosts=200;
- while(rows.length<maxPosts){const page=await db.listRows<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,queries:[Query.orderDesc("$createdAt"),Query.limit(Math.min(pageSize,maxPosts-rows.length)),Query.offset(offset)]});rows.push(...page.rows);if(page.rows.length<pageSize||rows.length>=maxPosts)break;offset+=page.rows.length;}
+ const rows:SocialPost[]=[];let offset=0;const pageSize=100;
+ while(true){const page=await db.listRows<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,queries:[Query.orderDesc("$createdAt"),Query.limit(pageSize),Query.offset(offset)]});rows.push(...page.rows);if(page.rows.length<pageSize)break;offset+=page.rows.length;}
  const r={rows};
  let blockedIds:string[]=[];
  try{const user=await appwriteAccount.get();const [outgoing,incoming]=await Promise.all([
