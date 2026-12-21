@@ -33,7 +33,7 @@ export default function ServicesPage(){
    const [rows,user]=await Promise.all([listListings(),currentSocialUser().catch(()=>null)]);
    const services=rows.filter(row=>(row.postType??row.kind)!=="question");
    setItems(services);setUid(user?.$id||"");
-   const owners=[...new Set(services.filter(row=>(row.postType??row.kind)==="offer").map(row=>row.ownerId))];
+   const owners=[...new Set(services.filter(row=>(row.postType??row.kind)==="offer"&&!!row.ownerId).map(row=>row.ownerId as string))];
    const ratingRows=await Promise.all(owners.map(async id=>[id,await getMemberRating(id).catch(()=>({average:0,count:0}))] as const));
    setRatings(Object.fromEntries(ratingRows));
   }catch{setError("تعذر تحميل الطلبات والعروض حالياً.");}
