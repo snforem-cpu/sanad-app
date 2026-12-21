@@ -1,6 +1,7 @@
 import type { Models } from "appwrite";
 import { ID, Permission, Query, Role, TablesDB } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
+import { createMemberNotification } from "@/lib/community";
 
 const tablesDB = new TablesDB(appwriteClient);
 const DATABASE_ID = "sanad";
@@ -99,5 +100,6 @@ export async function createReply(listingId: string, body: string): Promise<Repl
       Permission.delete(Role.user(user.$id)),
     ],
   });
+  if(parent.ownerId)await createMemberNotification({recipientId:String(parent.ownerId),type:"question_answer",title:"إجابة جديدة على سؤالك",body:(user.name||"أحد أعضاء سند")+" أضاف إجابة: "+cleanBody.slice(0,100),targetType:"listing",targetId:listingId});
   return toReply(row);
 }
