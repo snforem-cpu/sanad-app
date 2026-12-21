@@ -52,11 +52,19 @@ function toListing(row: ListingRow): Listing {
 }
 
 export async function listListings(): Promise<Listing[]> {
-  const result = await tablesDB.listRows<ListingRow>({
-    databaseId: DATABASE_ID,
-    tableId: TABLE_ID,
-    queries: [Query.orderDesc("$createdAt"), Query.limit(100)],
-  });
+  const rows: ListingRow[] = [];
+  let offset = 0;
+  const pageSize = 100;
+  while (true) {
+    const page = await tablesDB.listRows<ListingRow>({
+      databaseId: DATABASE_ID,
+      tableId: TABLE_ID,
+      queries: [Query.orderDesc("$createdAt"), Query.limit(pageSize), Query.offset(offset)],
+    });
+    rows.push(...page.rows);
+    if (page.rows.length < pageSize) break;
+    offset += page.rows.length;
+  }
   let blockedIds:string[]=[];
   try{
     const user=await appwriteAccount.get();
@@ -66,7 +74,7 @@ export async function listListings(): Promise<Listing[]> {
     ]);
     blockedIds=[...outgoing.rows.map(x=>x.blockedId),...incoming.rows.map(x=>x.blockerId)];
   }catch{/* public visitors or accounts without blocks */}
-  return result.rows.filter(row=>!blockedIds.includes(row.ownerId)).map(toListing);
+  return rows.filter(row=>!blockedIds.includes(row.ownerId)).map(toListing);
 }
 
 export async function createListing(
