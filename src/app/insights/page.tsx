@@ -54,20 +54,36 @@ export default function InsightsPage() {
   const activity = useMemo(() => {
     if (!data) return [];
     const today = new Date();
-    const days = selected.days || 30;
-    return Array.from({ length: days }, (_, index) => {
-      const day = new Date(today);
-      day.setHours(0, 0, 0, 0);
-      day.setDate(day.getDate() - (days - index - 1));
-      const next = new Date(day);
-      next.setDate(next.getDate() + 1);
+    const buckets = range === "all"
+      ? Array.from({ length: 12 }, (_, index) => {
+          const start = new Date(today.getFullYear(), today.getMonth() - 11 + index, 1);
+          return { start, end: new Date(today.getFullYear(), today.getMonth() - 10 + index, 1), label: start.toLocaleDateString("ar", { month: "short" }) };
+        })
+      : range === "90"
+        ? Array.from({ length: 13 }, (_, index) => {
+            const start = new Date(today);
+            start.setHours(0, 0, 0, 0);
+            start.setDate(start.getDate() - (13 - index) * 7);
+            const end = new Date(start);
+            end.setDate(end.getDate() + 7);
+            return { start, end, label: dateLabel(start) };
+          })
+        : Array.from({ length: selected.days }, (_, index) => {
+            const start = new Date(today);
+            start.setHours(0, 0, 0, 0);
+            start.setDate(start.getDate() - (selected.days - index - 1));
+            const end = new Date(start);
+            end.setDate(end.getDate() + 1);
+            return { start, end, label: selected.days > 7 && index % 5 !== 0 ? "" : dateLabel(start) };
+          });
+    return buckets.map(bucket => {
       const events = data.events.filter(event => {
         const time = Date.parse(event.at);
-        return time >= day.getTime() && time < next.getTime();
+        return time >= bucket.start.getTime() && time < bucket.end.getTime();
       });
-      return { date: day, total: events.length, content: events.filter(x => x.kind === "content").length, engagement: events.filter(x => x.kind === "engagement").length };
+      return { date: bucket.start, label: bucket.label, total: events.length, content: events.filter(x => x.kind === "content").length, engagement: events.filter(x => x.kind === "engagement").length };
     });
-  }, [data, selected.days]);
+  }, [data, range, selected.days]);
   const periodTotals = useMemo(() => {
     if (!data) return { content: 0, engagement: 0, total: 0 };
     const cutoff = selected.days ? Date.now() - selected.days * 86400000 : 0;
@@ -115,7 +131,7 @@ export default function InsightsPage() {
         <section className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-black">نشاط الحساب</h2><p className="mt-1 text-xs text-slate-500">حركة النشر والتفاعل المسجلة خلال الفترة</p></div><div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">{ranges.map(item=><button key={item.value} type="button" onClick={() => setRange(item.value)} className={"rounded-lg px-3 py-2 text-[11px] font-bold transition " + (range === item.value ? "bg-white text-emerald-800 shadow-sm" : "text-slate-500 hover:text-slate-800")}>{item.label}</button>)}</div></div>
           <div className="mt-4 grid grid-cols-3 gap-2"><div className="rounded-xl bg-slate-50 p-3"><span className="text-[11px] text-slate-500">إجمالي النشاط</span><b className="mt-1 block text-xl font-black">{number(periodTotals.total)}</b></div><div className="rounded-xl bg-emerald-50 p-3"><span className="text-[11px] text-emerald-700">نشر ومساهمات</span><b className="mt-1 block text-xl font-black text-emerald-800">{number(periodTotals.content)}</b></div><div className="rounded-xl bg-sky-50 p-3"><span className="text-[11px] text-sky-700">تفاعلات مستلمة</span><b className="mt-1 block text-xl font-black text-sky-800">{number(periodTotals.engagement)}</b></div></div>
-          <div className="mt-6 flex h-36 items-end gap-1.5 sm:gap-2">{activity.map((day, index)=><div key={day.date.toISOString()} className="group flex min-w-0 flex-1 flex-col items-center justify-end gap-1"><div title={number(day.total) + " نشاط"} className="flex h-28 w-full items-end justify-center gap-0.5"><div className="w-1/2 max-w-4 rounded-t-sm bg-emerald-500" style={{ height: (day.content / maxActivity * 100) + "%" }}/><div className="w-1/2 max-w-4 rounded-t-sm bg-sky-500" style={{ height: (day.engagement / maxActivity * 100) + "%" }}/></div><span className="truncate text-[9px] text-slate-400">{index % (selected.days > 30 ? 10 : selected.days > 7 ? 5 : 1) === 0 ? dateLabel(day.date) : ""}</span></div>)}</div>
+          <div className="mt-6 flex h-36 items-end gap-1.5 sm:gap-2">{activity.map((day, index)=><div key={day.date.toISOString()} className="group flex min-w-0 flex-1 flex-col items-center justify-end gap-1"><div title={number(day.total) + " نشاط"} className="flex h-28 w-full items-end justify-center gap-0.5"><div className="w-1/2 max-w-4 rounded-t-sm bg-emerald-500" style={{ height: (day.content / maxActivity * 100) + "%" }}/><div className="w-1/2 max-w-4 rounded-t-sm bg-sky-500" style={{ height: (day.engagement / maxActivity * 100) + "%" }}/></div><span className="truncate text-[9px] text-slate-400">{day.label}</span></div>)}</div>
           <div className="mt-3 flex flex-wrap gap-4 text-[11px] text-slate-500"><span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm bg-emerald-500"/> النشر والمساهمات</span><span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm bg-sky-500"/> التفاعلات المستلمة</span></div>
           {periodTotals.total === 0 && <p className="mt-3 text-center text-xs text-slate-400">لا توجد أنشطة مسجلة خلال هذه الفترة.</p>}
         </section>
