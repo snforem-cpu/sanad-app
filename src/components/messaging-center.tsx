@@ -6,6 +6,8 @@ import { getConversationProfiles, socialMediaUrl, type ConversationProfile } fro
 import {
   listMessages,
   listMyConversations,
+  markMessageDelivered,
+  subscribeToIncomingMessages,
   sendMessage,
   type Conversation,
   type DirectMessage,
@@ -61,6 +63,21 @@ export default function MessagingCenter({ open, onClose, initialConversationId }
       });
     return () => { mounted = false; };
   }, [open, initialConversationId]);
+
+  useEffect(() => {
+    if (!open || !userId) return;
+    return subscribeToIncomingMessages(userId, (message) => {
+      void markMessageDelivered(message.id).catch(() => {});
+      void refreshConversations();
+      if (message.conversationId === selectedId) void refreshMessages(selectedId);
+    });
+  }, [open, userId, selectedId, refreshConversations, refreshMessages]);
+
+  useEffect(() => {
+    if (!open || !selectedId) return;
+    const timer = window.setInterval(() => { void refreshMessages(selectedId).catch(() => {}); }, 5000);
+    return () => window.clearInterval(timer);
+  }, [open, selectedId, refreshMessages]);
 
   useEffect(() => {
     if (!open || !selectedId) {
