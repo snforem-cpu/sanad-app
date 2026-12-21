@@ -28,6 +28,7 @@ type ListingRow = Models.Row & {
   availability: string;
   terms: string;
   createdAt: string;
+  status?: "open" | "completed";
 };
 
 function toListing(row: ListingRow): Listing {
@@ -46,6 +47,7 @@ function toListing(row: ListingRow): Listing {
     availability: row.availability,
     terms: row.terms,
     createdAt: row.createdAt || row.$createdAt,
+    status: row.status === "completed" ? "completed" : "open",
   };
 }
 
@@ -92,6 +94,7 @@ export async function createListing(
       availability: input.availability,
       terms: input.terms,
       createdAt,
+      status: "open",
     },
     permissions: [
       Permission.read(Role.any()),
@@ -101,4 +104,22 @@ export async function createListing(
   });
 
   return toListing(row);
+}
+
+
+export async function updateListingStatus(listingId: string, status: "open" | "completed"): Promise<Listing> {
+  const user = await appwriteAccount.get();
+  const existing = await tablesDB.getRow<ListingRow>({ databaseId: DATABASE_ID, tableId: TABLE_ID, rowId: listingId });
+  if (existing.ownerId !== user.$id) throw new Error("لا يمكنك تغيير حالة مساهمة لا تملكها.");
+  const row = await tablesDB.updateRow<ListingRow>({
+    databaseId: DATABASE_ID, tableId: TABLE_ID, rowId: listingId, data: { status },
+  });
+  return toListing(row);
+}
+
+export async function deleteListing(listingId: string): Promise<void> {
+  const user = await appwriteAccount.get();
+  const existing = await tablesDB.getRow<ListingRow>({ databaseId: DATABASE_ID, tableId: TABLE_ID, rowId: listingId });
+  if (existing.ownerId !== user.$id) throw new Error("لا يمكنك حذف مساهمة لا تملكها.");
+  await tablesDB.deleteRow({ databaseId: DATABASE_ID, tableId: TABLE_ID, rowId: listingId });
 }
