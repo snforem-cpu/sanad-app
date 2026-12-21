@@ -423,6 +423,7 @@ export default async ({ req, res, log, error }) => {
       });
       const recipients = [...new Set(followers.rows.map((row) => row.userId).filter((userId) => userId && userId !== replyOwnerId))];
       if (!recipients.length) return res.json({ ok: true, skipped: "no-question-followers" });
+      await saveNotifications(recipients, { actorId: replyOwnerId, type: "question_update", title: "تم تحديث سؤال تتابعه", body: "أجرى صاحب السؤال تحديثاً جديداً على منشوره في سند.", targetType: "listing", targetId: updatedQuestionId });
       await messaging.createPush({
         messageId: ID.unique(),
         title: "تم تحديث سؤال تتابعه",
@@ -451,6 +452,7 @@ export default async ({ req, res, log, error }) => {
       });
       if (question.postType !== "question") return res.json({ ok: true, skipped: "not-a-question" });
 
+      await saveNotifications(recipients, { actorId: replyOwnerId, type: "question_answer", title: "إجابة جديدة على سؤال تتابعه", body: "أُضيفت إجابة جديدة إلى سؤال تتابعه في سند.", targetType: "listing", targetId: listingId });
       await messaging.createPush({
         messageId: ID.unique(),
         title: "تحديث جديد على سؤال تتابعه",
