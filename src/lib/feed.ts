@@ -194,7 +194,7 @@ export function rankListingFeed(items: Listing[], context: FeedContext | null) {
     if (context.followedListings.has(item.id)) score += 60;
     if ((item.postType ?? item.kind) !== "question" && context.city && item.city && normalize(item.city) === context.city) score += 24;
     if (item.remote) score += 5;
-    if (entry.ownerId === context.userId) score -= 12;
+    if (item.ownerId === context.userId) score -= 12;
     scores.set(item.id, score);
   }
   return diversify(items, item => item.ownerId || item.id, item => scores.get(item.id) || 0);
@@ -234,7 +234,7 @@ export function rankCommunityFeed(posts: SocialPost[], questions: Listing[], con
         score += topicScore(context, topics);
         if (context.following.has(entry.ownerId)) score += 48;
         if (context.followedListings.has(item.id)) score += 60;
-        if (item.ownerId === context.userId) score -= 12;
+        if (entry.ownerId === context.userId) score -= 12;
       }
       scores.set(entry.id, score);
     }
