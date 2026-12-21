@@ -1,10 +1,10 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { ID, Permission, Query, Role, TablesDB } from "appwrite";
+import { Functions, ID, Permission, Query, Role, TablesDB } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 import { supportAction } from "@/lib/support";
 
-const db=new TablesDB(appwriteClient), databaseId="sanad";
+const db=new TablesDB(appwriteClient), functions=new Functions(appwriteClient), databaseId="sanad";
 export type ReportTarget="listing"|"reply"|"post"|"comment"|"user"|"message";
 export type CollaborationStatus="proposed"|"in_progress"|"completed"|"cancelled";
 export type Notice={id:string;type:string;title:string;body:string;targetType:string;targetId:string;read:boolean;createdAt:string};
@@ -117,6 +117,17 @@ export async function getMemberRating(memberId:string){
  const result=await db.listRows({databaseId,tableId:"reviews",queries:[Query.equal("reviewedUserId",[memberId]),Query.limit(500)]});
  const ratings=result.rows.map((x:any)=>Number(x.rating)).filter((x:number)=>x>=1&&x<=5);
  return {count:ratings.length,average:ratings.length?Math.round(ratings.reduce((a:number,b:number)=>a+b,0)/ratings.length*10)/10:0};
+}
+
+
+export async function createMemberNotification(input:{recipientId:string;type:string;title:string;body:string;targetType:string;targetId:string}){
+ const actorId=await userId();
+ if(!input.recipientId||input.recipientId===actorId)return;
+ try{
+  const execution=await functions.createExecution({functionId:"6b26a094002b222b2ef7",body:JSON.stringify({action:"create-notification",...input}),async:false});
+  const result=JSON.parse(execution.responseBody||"{}");
+  if(execution.responseStatusCode<200||execution.responseStatusCode>=300||!result.ok)throw new Error(result.error||"notification-failed");
+ }catch(error){console.error("SANAD notification could not be saved",error);}
 }
 
 export async function listMyNotifications():Promise<Notice[]>{
