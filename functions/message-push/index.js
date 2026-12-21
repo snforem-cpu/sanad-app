@@ -130,6 +130,15 @@ export default async ({ req, res, log, error }) => {
           const profiles = await tables.listRows({ databaseId: DATABASE_ID, tableId: "user_profiles", queries: [Query.equal("userId", [actorId]), Query.limit(1)] });
           requesterName = String(profiles.rows[0]?.displayName || profiles.rows[0]?.name || "").slice(0, 120);
         } catch {}
+        if (category === "report" && targetReference) {
+          const prior = await tables.listRows({
+            databaseId: DATABASE_ID, tableId: "support_tickets",
+            queries: [Query.equal("requesterId", [actorId]), Query.equal("category", ["report"]), Query.equal("targetReference", [targetReference]), Query.limit(20)],
+          });
+          if (prior.rows.some((row) => !["resolved", "closed"].includes(row.status))) {
+            return res.json({ ok: false, error: "duplicate-report" }, 409);
+          }
+        }
         const createdAt = supportNow();
         const ticketNumber = "SAN-" + Date.now().toString(36).toUpperCase() + "-" + crypto.randomBytes(2).toString("hex").toUpperCase();
         const ticket = await tables.createRow({
