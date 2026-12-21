@@ -224,6 +224,8 @@ async function main() {
     { key: "senderId", create: () => tables.createVarcharColumn({ databaseId, tableId: messagesTableId, key: "senderId", size: 36, required: true }) },
     { key: "body", create: () => tables.createTextColumn({ databaseId, tableId: messagesTableId, key: "body", required: true }) },
     { key: "createdAt", create: () => tables.createDatetimeColumn({ databaseId, tableId: messagesTableId, key: "createdAt", required: true }) },
+    { key: "deliveredAt", create: () => tables.createDatetimeColumn({ databaseId, tableId: messagesTableId, key: "deliveredAt", required: false }) },
+    { key: "readAt", create: () => tables.createDatetimeColumn({ databaseId, tableId: messagesTableId, key: "readAt", required: false }) },
   ]);
 
   await ensureIndex(conversationsTableId, "listingId_index", ["listingId"]);
