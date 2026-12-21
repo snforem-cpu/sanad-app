@@ -36,11 +36,17 @@ jobs:
             id="$(jq -r --arg key "$key" '.variables[]? | select(.key == $key) | .id' /tmp/variables.json | head -n1)"
             payload="$(jq -n --arg key "$key" --arg value "$value" '{key:$key,value:$value,secret:true}')"
             if [ -n "$id" ] && [ "$id" != "null" ]; then
-              curl -fsS -X PUT "${headers[@]}" --data "$payload" "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID/variables/$id" >/dev/null
+              method="PUT"
+              url="$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID/variables/$id"
             else
-              curl -fsS -X POST "${headers[@]}" --data "$payload" "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID/variables" >/dev/null
+              method="POST"
+              url="$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID/variables"
+            fi
+            status="$(curl -sS -o /tmp/appwrite-variable-response.json -w '%{http_code}' -X "$method" "${headers[@]}" --data "$payload" "$url")"
+            if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+              echo "::error::Appwrite rejected variable $key using $method (HTTP $status). Response:"
+              jq -c '{message,code,type}' /tmp/appwrite-variable-response.json 2>/dev/null || cat /tmp/appwrite-variable-response.json
+              return 1
             fi
           }
-          put_variable "SANAD_ADMIN_PASSWORD" "$SANAD_ADMIN_PASSWORD"
-          put_variable "SANAD_ADMIN_SESSION_SECRET" "$SANAD_ADMIN_SESSION_SECRET"
           echo "Admin secrets saved as secret Appwrite Function variables. They are never printed."
