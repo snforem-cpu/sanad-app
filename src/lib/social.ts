@@ -16,7 +16,7 @@ async function uploadMediaFile(file:File,purpose:"post"|"avatar"="post"):Promise
   return result.id;
  }
  const user=await appwriteAccount.get();
- const uploadedId=await uploadMediaFile(file,"avatar");
+ const uploaded=await storage.createFile({bucketId:BUCKET,fileId:ID.unique(),file,permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
  return uploaded.$id;
 }
 async function deleteMediaFile(fileId:string){
