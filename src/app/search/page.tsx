@@ -5,7 +5,7 @@ import { ArrowRight, Search, Users, FileText, MessageCircleQuestion, HandHeart, 
 import AuthPanel from "@/components/auth-panel";
 import AccountProfileButton from "@/components/account-profile-button";
 import ProfileIdentity from "@/components/profile-identity";
-import { listSocialPosts, searchMemberProfiles, socialMediaUrl, type SocialPost } from "@/lib/social";
+import { listSocialPosts, searchMemberProfiles, type SocialPost } from "@/lib/social";
 import { listListings } from "@/lib/listings";
 import type { Listing } from "@/lib/matching";
 
