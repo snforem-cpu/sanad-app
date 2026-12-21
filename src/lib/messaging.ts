@@ -159,7 +159,7 @@ const PRESENCE_TABLE = "user_presence";
 export async function heartbeatPresence(): Promise<void> {
  const user=await appwriteAccount.get(),now=new Date().toISOString();
  try { await db.updateRow({databaseId:DATABASE_ID,tableId:PRESENCE_TABLE,rowId:user.$id,data:{userId:user.$id,lastSeenAt:now}}); }
- catch(error) { const e=error as {code?:number;type?:string}; if(e.code!==404&&e.type!=="row_not_found")throw error; await db.createRow({databaseId:DATABASE_ID,tableId:PRESENCE_TABLE,rowId:user.$id,data:{userId:user.$id,lastSeenAt:now},permissions:[ "read(\\"any\\")", "update(\\"user:"+user.$id+"\\")" ]}); }
+ catch(error) { const e=error as {code?:number;type?:string}; if(e.code!==404&&e.type!=="row_not_found")throw error; await db.createRow({databaseId:DATABASE_ID,tableId:PRESENCE_TABLE,rowId:user.$id,data:{userId:user.$id,lastSeenAt:now},permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id))]}); }
 }
 export async function getConversationPresence(userIds:string[]):Promise<Record<string,PresenceRecord>> {
  const ids=[...new Set(userIds.filter(Boolean))];if(!ids.length)return {};
