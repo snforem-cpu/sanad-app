@@ -102,6 +102,7 @@ async function toggleHomeLike(postId:string){if(!homeUser){window.dispatchEvent(
     <a onClick={()=>setMobileMenuOpen(false)} href="./community/" className="rounded-xl bg-slate-50 px-3 py-3 text-sm font-bold text-slate-700">المجتمع</a>
     <a onClick={()=>setMobileMenuOpen(false)} href="./services/" className="rounded-xl bg-slate-50 px-3 py-3 text-sm font-bold text-slate-700">الطلبات والعروض</a>
     <a onClick={()=>setMobileMenuOpen(false)} href="./collaborations/" className="rounded-xl bg-slate-50 px-3 py-3 text-sm font-bold text-slate-700">تعاوناتي</a>
+    <a onClick={()=>setMobileMenuOpen(false)} href="./settings/" className="rounded-xl bg-emerald-50 px-3 py-3 text-sm font-bold text-emerald-800">الإعدادات والخصوصية</a>
     <button type="button" onClick={()=>{setMobileMenuOpen(false);if(!homeUser){window.dispatchEvent(new Event("sanad-open-auth"));return;}setChatConversationId(null);setMessagesOpen(true)}} className="rounded-xl bg-slate-50 px-3 py-3 text-right text-sm font-bold text-slate-700">رسائلي</button>
     <button type="button" onClick={()=>{setMobileMenuOpen(false);if(!homeUser){window.dispatchEvent(new Event("sanad-open-auth"));return;}setForm(f=>({...f,postType:"question"}));setShow(true)}} className="col-span-2 rounded-xl bg-sanad-600 px-3 py-3 text-sm font-bold text-white">+ اطرح سؤالاً</button>
    </div>
