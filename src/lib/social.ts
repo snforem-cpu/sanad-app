@@ -128,3 +128,43 @@ export async function uploadProfileImage(kind:"avatar"|"cover",file:File){
 export async function listMemberPosts(userId:string){const r=await db.listRows<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,queries:[Query.equal("ownerId",[userId]),Query.orderDesc("$createdAt"),Query.limit(100)]});return await hydrateSharedPosts(r.rows);}
 export async function listMemberListings(userId:string){const r=await db.listRows<Models.Row & {ownerId:string;title:string;description:string;postType:string;city:string;createdAt:string}>({databaseId:DATABASE_ID,tableId:"listings",queries:[Query.equal("ownerId",[userId]),Query.orderDesc("$createdAt"),Query.limit(100)]});return r.rows;}
 export async function listMemberReplies(userId:string){const r=await db.listRows<Models.Row & {ownerId:string;listingId:string;body:string;createdAt:string}>({databaseId:DATABASE_ID,tableId:"replies",queries:[Query.equal("ownerId",[userId]),Query.orderDesc("$createdAt"),Query.limit(100)]});return r.rows;}
+
+export type SearchMember = Pick<MemberProfile, "$id" | "userId" | "username" | "displayName" | "bio" | "city" | "avatarId">;
+export async function searchMemberProfiles(term: string): Promise<SearchMember[]> {
+  const query = normalizeUsername(term.replace(/^.*[?&]username=/i, "").replace(/.*\/profile\//i, "").replace(/[?#].*$/, ""));
+  const needle = term.trim().toLocaleLowerCase("ar");
+  if (!needle) return [];
+  const rows: MemberProfile[] = [];
+  let offset = 0;
+  const pageSize = 100;
+  while (true) {
+    const page = await db.listRows<MemberProfile>({
+      databaseId: DATABASE_ID, tableId: PROFILES,
+      queries: [Query.orderDesc("$createdAt"), Query.limit(pageSize), Query.offset(offset)],
+    });
+    rows.push(...page.rows);
+    if (page.rows.length < pageSize) break;
+    offset += page.rows.length;
+  }
+  const aliasRows = await db.listRows<Models.Row & { username: string; userId: string }>({
+    databaseId: DATABASE_ID, tableId: "username_aliases",
+    queries: [Query.limit(500)],
+  }).catch(() => ({ rows: [] as Array<Models.Row & { username: string; userId: string }> }));
+  const byId = new Map(rows.map(profile => [profile.userId, profile]));
+  for (const alias of aliasRows.rows) {
+    if (alias.username?.toLowerCase().includes(query) && alias.userId && !byId.has(alias.userId)) {
+      const profile = await getMemberProfile(alias.userId);
+      if (profile) byId.set(alias.userId, profile);
+    }
+  }
+  const normalizedNeedle = needle.replace(/^@/, "");
+  return [...byId.values()].filter(profile => {
+    const username = (profile.username || "").toLowerCase();
+    const name = (profile.displayName || "").toLocaleLowerCase("ar");
+    const bio = (profile.bio || "").toLocaleLowerCase("ar");
+    return username.includes(normalizedNeedle) || name.includes(needle) || bio.includes(needle);
+  }).slice(0, 60).map(profile => ({
+    $id: profile.$id, userId: profile.userId, username: profile.username,
+    displayName: profile.displayName, bio: profile.bio, city: profile.city, avatarId: profile.avatarId,
+  }));
+}
