@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 
-const SUDAN_CITIES = [
+export const SUDAN_CITIES = [
   "الخرطوم",
   "أم درمان",
   "الخرطوم بحري",
