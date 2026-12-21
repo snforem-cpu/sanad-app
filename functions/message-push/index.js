@@ -379,6 +379,12 @@ export default async ({ req, res, log, error }) => {
 
     const saveNotifications = async (recipients, input) => {
       for (const recipientId of recipients) {
+        const duplicate = await tables.listRows({
+          databaseId: DATABASE_ID, tableId: "notifications",
+          queries: [Query.equal("recipientId", [recipientId]), Query.equal("actorId", [input.actorId || ""]),
+            Query.equal("type", [input.type]), Query.equal("targetId", [input.targetId]), Query.equal("read", [false]), Query.limit(1)],
+        });
+        if (duplicate.rows.length) continue;
         await tables.createRow({
           databaseId: DATABASE_ID, tableId: "notifications", rowId: ID.unique(),
           data: { recipientId, actorId: input.actorId || "", type: input.type, title: input.title, body: input.body, targetType: input.targetType, targetId: input.targetId, read: false, createdAt: new Date().toISOString() },
