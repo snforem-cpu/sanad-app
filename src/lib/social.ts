@@ -149,7 +149,7 @@ export async function saveMemberProfile(input:{username?:string;displayName:stri
 export async function uploadProfileImage(kind:"avatar"|"cover",file:File){
  const user=await appwriteAccount.get();if(!file.type.startsWith("image/"))throw new Error("يرجى اختيار صورة صالحة.");if(file.size>8*1024*1024)throw new Error("حجم الصورة يجب ألا يتجاوز 8 ميغابايت.");
  const existing=await getMemberProfile(user.$id);const oldId=kind==="avatar"?existing?.avatarId:existing?.coverId;
- const uploaded=await storage.createFile({bucketId:BUCKET,fileId:ID.unique(),file,permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
+ const uploadedId=await uploadMediaFile(file,"avatar");
  const data={userId:user.$id,username:existing?.username||("member_"+user.$id.slice(0,8)),displayName:existing?.displayName||user.name||"عضو سند",bio:existing?.bio||"",city:existing?.city||"",interests:existing?.interests||"",website:existing?.website||"",avatarId:kind==="avatar"?uploadedId:(existing?.avatarId||""),coverId:kind==="cover"?uploadedId:(existing?.coverId||"")};
  if(existing)await db.updateRow({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data});else await db.createRow({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data,permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
  if(oldId)try{await deleteMediaFile(oldId);}catch{}return uploadedId;
