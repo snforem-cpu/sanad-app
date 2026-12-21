@@ -1,6 +1,7 @@
 import type { Models } from "appwrite";
 import { ID, Permission, Query, Role, TablesDB } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
+import { createMemberNotification } from "@/lib/community";
 
 const db = new TablesDB(appwriteClient);
 const DATABASE_ID = "sanad";
@@ -88,6 +89,7 @@ export async function toggleReaction(
       Permission.delete(Role.user(user.$id)),
     ],
   });
+  if(reactionType==="like"&&ownerId)await createMemberNotification({recipientId:ownerId,type:targetType==="listing"?"listing_like":"reply_like",title:"إعجاب جديد",body:(user.name||"أحد أعضاء سند")+" أعجب بـ"+(targetType==="listing"?"سؤالك أو منشورك.":"ردك."),targetType,targetId});
 }
 
 export async function getFollowSummaries(listingIds: string[]): Promise<Record<string, FollowSummary>> {
@@ -130,4 +132,5 @@ export async function toggleQuestionFollow(listingId: string): Promise<void> {
       Permission.delete(Role.user(user.$id)),
     ],
   });
+  if(ownerId)await createMemberNotification({recipientId:ownerId,type:"question_follow",title:"عضو جديد يتابع سؤالك",body:(user.name||"أحد أعضاء سند")+" بدأ بمتابعة سؤالك.",targetType:"listing",targetId:listingId});
 }
