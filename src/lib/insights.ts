@@ -6,7 +6,7 @@ import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 
 const db = new TablesDB(appwriteClient);
 const DATABASE_ID = "sanad";
-type Row = Models.Row & Record<string, any>;
+type Row = Models.Row & { [key: string]: unknown };
 type EventItem = { at: string; kind: "content" | "engagement"; label: string };
 export type InsightContent = { id: string; title: string; type: "منشور" | "سؤال" | "طلب" | "عرض"; createdAt: string; likes: number; comments: number; shares: number; replies: number; engagement: number };
 export type MemberInsights = {
