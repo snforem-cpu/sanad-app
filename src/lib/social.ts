@@ -5,7 +5,7 @@ import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 import { createMemberNotification } from "@/lib/community";
 const db=new TablesDB(appwriteClient); const storage=new Storage(appwriteClient);
 const DATABASE_ID="sanad"; const POSTS="social_posts"; const FOLLOWS="social_follows"; const REACTIONS="social_reactions"; const COMMENTS="social_comments"; const BUCKET="sanad-social-media";
-const mediaWorkerUrl=()=>process.env.NEXT_PUBLIC_SANAD_MEDIA_WORKER_URL?.trim().replace(/\\/+$/,"")||"";
+const mediaWorkerUrl=()=>process.env.NEXT_PUBLIC_SANAD_MEDIA_WORKER_URL?.trim().replace(/\/+$/,"")||"";
 async function uploadMediaFile(file:File,purpose:"post"|"avatar"="post"):Promise<string>{
  const worker=mediaWorkerUrl();
  if(worker){
