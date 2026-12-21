@@ -71,8 +71,23 @@ export async function addSocialComment(postId:string,body:string){const user=awa
 export type MemberProfile = Models.Row & { $id:string; userId:string; username:string; displayName:string; bio:string; city:string; interests:string; website:string; avatarId:string; coverId:string; phone:string; email:string; };
 const PROFILES = "user_profiles";
 export async function getMemberProfile(userId:string):Promise<MemberProfile|null>{try{return await db.getRow<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,rowId:userId});}catch{return null;}}
-export async function getMemberProfileByUsername(username:string):Promise<MemberProfile|null>{const normalized=normalizeUsername(username);try{const result=await db.listRows<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,queries:[Query.equal("username",[normalized]),Query.limit(1)]});return result.rows[0]||null;}catch{return null;}}
-export async function checkMemberUsernameAvailability(username:string,currentUserId:string):Promise<boolean>{const normalized=normalizeUsername(username);if(!validateUsername(normalized))return false;const result=await db.listRows<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,queries:[Query.equal("username",[normalized]),Query.limit(100)]});return !result.rows.some(row=>row.userId!==currentUserId);}
+export async function getMemberProfileByUsername(username:string):Promise<MemberProfile|null>{
+ const normalized=normalizeUsername(username);
+ try{
+  const current=await db.listRows<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,queries:[Query.equal("username",[normalized]),Query.limit(1)]});
+  if(current.rows[0])return current.rows[0];
+  const aliases=await db.listRows<Models.Row & {username:string;userId:string}>({databaseId:DATABASE_ID,tableId:"username_aliases",queries:[Query.equal("username",[normalized]),Query.limit(1)]});
+  return aliases.rows[0]?.userId?await getMemberProfile(aliases.rows[0].userId):null;
+ }catch{return null;}
+}
+export async function checkMemberUsernameAvailability(username:string,currentUserId:string):Promise<boolean>{
+ const normalized=normalizeUsername(username);if(!validateUsername(normalized))return false;
+ const [current,aliases]=await Promise.all([
+  db.listRows<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,queries:[Query.equal("username",[normalized]),Query.limit(100)]}),
+  db.listRows<Models.Row & {username:string;userId:string}>({databaseId:DATABASE_ID,tableId:"username_aliases",queries:[Query.equal("username",[normalized]),Query.limit(100)]})
+ ]);
+ return !current.rows.some(row=>row.userId!==currentUserId)&&!aliases.rows.some(row=>row.userId!==currentUserId);
+}
 export function normalizeUsername(value:string){return value.trim().replace(/^@+/,"").toLowerCase();}
 export function validateUsername(value:string){return /^[a-z][a-z0-9_]{2,23}$/.test(value);}
 export async function saveMemberProfile(input:{username?:string;displayName:string;bio:string;city:string;interests:string;website:string;phone?:string;email?:string}){
@@ -80,10 +95,20 @@ export async function saveMemberProfile(input:{username?:string;displayName:stri
  const username=normalizeUsername(input.username||existing?.username||("member_"+user.$id.slice(0,8)));
  if(!validateUsername(username))throw new Error("اسم المستخدم يجب أن يبدأ بحرف إنجليزي، ويحتوي على 3 إلى 24 حرفاً أو رقماً أو شرطة سفلية فقط.");
  // Query all matching rows (not only the first) so legacy duplicates are never silently accepted.
- const matches=await db.listRows<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,queries:[Query.equal("username",[username]),Query.limit(100)]});
- if(matches.rows.some(row=>row.userId!==user.$id))throw new Error("اسم المستخدم @"+username+" مستخدم بالفعل. اختر اسماً آخر.");
+ const [matches,aliasMatches]=await Promise.all([
+  db.listRows<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,queries:[Query.equal("username",[username]),Query.limit(100)]}),
+  db.listRows<Models.Row & {username:string;userId:string}>({databaseId:DATABASE_ID,tableId:"username_aliases",queries:[Query.equal("username",[username]),Query.limit(100)]})
+ ]);
+ if(matches.rows.some(row=>row.userId!==user.$id)||aliasMatches.rows.some(row=>row.userId!==user.$id))throw new Error("اسم المستخدم @"+username+" محجوز حالياً أو استُخدم سابقاً بواسطة حساب آخر. اختر اسماً مختلفاً.");
  const data={userId:user.$id,username,displayName:input.displayName.trim().slice(0,70)||user.name||"عضو سند",bio:input.bio.trim().slice(0,500),city:input.city.trim().slice(0,80),interests:input.interests.trim().slice(0,300),website:input.website.trim().slice(0,180),phone:(input.phone||"").trim().slice(0,30),email:(input.email||"").trim().slice(0,254)};
  try{
+  // Reserve the previous handle permanently before releasing it on the profile row.
+  if(existing?.username&&existing.username!==username){
+   const previous=normalizeUsername(existing.username);
+   const previousAlias=await db.listRows<Models.Row & {userId:string}>({databaseId:DATABASE_ID,tableId:"username_aliases",queries:[Query.equal("username",[previous]),Query.limit(1)]});
+   if(previousAlias.rows[0]&&previousAlias.rows[0].userId!==user.$id)throw new Error("تعذر حفظ اسم المستخدم القديم لأنه مرتبط بحساب آخر. تواصل مع الدعم.");
+   if(!previousAlias.rows[0])await db.createRow({databaseId:DATABASE_ID,tableId:"username_aliases",rowId:ID.unique(),data:{username:previous,userId:user.$id,createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
+  }
   if(existing)return await db.updateRow<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data});
   return await db.createRow<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data:{...data,avatarId:"",coverId:""},permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
  }catch(error){
