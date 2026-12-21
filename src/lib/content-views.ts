@@ -1,6 +1,7 @@
 "use client";
 
 import { ID, Permission, Query, Role, TablesDB } from "appwrite";
+import type { Models } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 
 const db = new TablesDB(appwriteClient);
@@ -8,7 +9,7 @@ const DATABASE_ID = "sanad";
 const EVENTS = "feed_events";
 const VIEW_WINDOW_MS = 30 * 60 * 1000;
 
-type ViewEvent = {
+type ViewEvent = Models.Row & { [key: string]: unknown;
   userId: string;
   eventType: string;
   targetType: string;
