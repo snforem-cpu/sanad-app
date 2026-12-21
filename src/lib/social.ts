@@ -151,10 +151,14 @@ export async function searchMemberProfiles(term: string): Promise<SearchMember[]
     queries: [Query.limit(500)],
   }).catch(() => ({ rows: [] as Array<Models.Row & { username: string; userId: string }> }));
   const byId = new Map(rows.map(profile => [profile.userId, profile]));
+  const aliasMatched = new Set<string>();
   for (const alias of aliasRows.rows) {
-    if (alias.username?.toLowerCase().includes(query) && alias.userId && !byId.has(alias.userId)) {
-      const profile = await getMemberProfile(alias.userId);
-      if (profile) byId.set(alias.userId, profile);
+    if (alias.username?.toLowerCase().includes(query) && alias.userId) {
+      aliasMatched.add(alias.userId);
+      if (!byId.has(alias.userId)) {
+        const profile = await getMemberProfile(alias.userId);
+        if (profile) byId.set(alias.userId, profile);
+      }
     }
   }
   const normalizedNeedle = needle.replace(/^@/, "");
@@ -162,7 +166,7 @@ export async function searchMemberProfiles(term: string): Promise<SearchMember[]
     const username = (profile.username || "").toLowerCase();
     const name = (profile.displayName || "").toLocaleLowerCase("ar");
     const bio = (profile.bio || "").toLocaleLowerCase("ar");
-    return username.includes(normalizedNeedle) || name.includes(needle) || bio.includes(needle);
+    return aliasMatched.has(profile.userId) || username.includes(normalizedNeedle) || name.includes(needle) || bio.includes(needle);
   }).slice(0, 60).map(profile => ({
     $id: profile.$id, userId: profile.userId, username: profile.username,
     displayName: profile.displayName, bio: profile.bio, city: profile.city, avatarId: profile.avatarId,
