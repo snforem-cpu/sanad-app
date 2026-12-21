@@ -12,13 +12,13 @@ export type SupportTicket = {
 };
 export type SupportMessage = { $id: string; ticketId: string; senderType: "user" | "admin"; senderId?: string; body: string; createdAt: string };
 
-export async function supportAction<T = any>(payload: Record<string, unknown>): Promise<T> {
+export async function supportAction<T = unknown>(payload: Record<string, unknown>): Promise<T> {
   const execution = await functions.createExecution({
     functionId: SUPPORT_FUNCTION_ID,
     body: JSON.stringify(payload),
     async: false,
   });
-  let result: any;
+  let result: Record<string, unknown>;
   try { result = JSON.parse(execution.responseBody || "{}"); }
   catch { throw new Error("تعذر قراءة استجابة خدمة الدعم."); }
   if (execution.responseStatusCode < 200 || execution.responseStatusCode >= 300 || !result.ok) {
@@ -33,7 +33,8 @@ export async function supportAction<T = any>(payload: Record<string, unknown>): 
       "invalid-status": "حالة التذكرة غير صحيحة.",
       "duplicate-report": "سبق أن أرسلت بلاغاً عن هذا المحتوى وما زال قيد المتابعة.",
     };
-    throw new Error(messages[result.error] || result.error || "تعذر تنفيذ العملية.");
+    const errorCode = typeof result.error === "string" ? result.error : "";
+    throw new Error(messages[errorCode] || errorCode || "تعذر تنفيذ العملية.");
   }
   return result as T;
 }
