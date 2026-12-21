@@ -24,7 +24,9 @@ export default function ServicesPage(){
  const [busy,setBusy]=useState(false);
  const [chatOpen,setChatOpen]=useState(false);
  const [conversationId,setConversationId]=useState<string|null>(null);
- const [ratings,setRatings]=useState<Record<string,{average:number;count:number}>>({});\n const [showCreate,setShowCreate]=useState(false);\n const [createForm,setCreateForm]=useState({postType:"request" as "request"|"offer",title:"",description:"",city:"",skills:"",terms:"قابل للنقاش"});
+ const [ratings,setRatings]=useState<Record<string,{average:number;count:number}>>({});
+ const [showCreate,setShowCreate]=useState(false);
+ const [createForm,setCreateForm]=useState({postType:"request" as "request"|"offer",title:"",description:"",city:"",skills:"",terms:"قابل للنقاش"});
  async function load(){
   setLoading(true);setError("");
   try{
