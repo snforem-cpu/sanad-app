@@ -1,175 +1,34 @@
 "use client";
+import {useCallback,useEffect,useMemo,useState} from "react";
+import {ArrowRight,Check,CheckCheck,MessageCircle,MoreHorizontal,Search,Send,X} from "lucide-react";
+import {appwriteAccount} from "@/lib/appwrite";
+import {getConversationProfiles,getConversationPresence,heartbeatPresence,listLatestMessages,type ConversationProfile,type PresenceRecord,listMessages,listMyConversations,markMessageDelivered,subscribeToIncomingMessages,sendMessage,type Conversation,type DirectMessage} from "@/lib/messaging";
+import {socialMediaUrl} from "@/lib/social";
 
-import { useCallback, useEffect, useState } from "react";
-import { appwriteAccount } from "@/lib/appwrite";
-import { getConversationProfiles, type ConversationProfile } from "@/lib/messaging";
-import { socialMediaUrl } from "@/lib/social";
-import {
-  listMessages,
-  listMyConversations,
-  markMessageDelivered,
-  subscribeToIncomingMessages,
-  sendMessage,
-  type Conversation,
-  type DirectMessage,
-} from "@/lib/messaging";
-
-type Props = {
-  open: boolean;
-  onClose: () => void;
-  initialConversationId?: string | null;
-};
-
-export default function MessagingCenter({ open, onClose, initialConversationId }: Props) {
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(initialConversationId ?? null);
-  const [messages, setMessages] = useState<DirectMessage[]>([]);
-  const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [userId, setUserId] = useState("");
-  const [profiles, setProfiles] = useState<Record<string, ConversationProfile>>({});
-
-  const refreshConversations = useCallback(async () => {
-    const rows = await listMyConversations();
-    setConversations(rows);
-  }, []);
-
-  const refreshMessages = useCallback(async (conversationId: string) => {
-    const rows = await listMessages(conversationId);
-    setMessages(rows);
-  }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    let mounted = true;
-    setLoading(true);
-    setError("");
-    Promise.all([appwriteAccount.get(), listMyConversations()])
-      .then(async ([user, rows]) => {
-        if (!mounted) return;
-        setUserId(user.$id);
-        setConversations(rows);
-        const memberProfiles = await getConversationProfiles([...new Set(rows.flatMap((row) => row.participantIds))]);
-        if (!mounted) return;
-        setProfiles(memberProfiles);
-        setSelectedId((current) => initialConversationId ?? current ?? rows[0]?.id ?? null);
-      })
-      .catch(() => {
-        if (mounted) setError("سجّل الدخول أولاً لعرض رسائلك والتواصل مع الأعضاء.");
-      })
-      .finally(() => {
-        if (mounted) setLoading(false);
-      });
-    return () => { mounted = false; };
-  }, [open, initialConversationId]);
-
-  useEffect(() => {
-    if (!open || !userId) return;
-    return subscribeToIncomingMessages(userId, (message) => {
-      void markMessageDelivered(message.id).catch(() => {});
-      void refreshConversations();
-      if (message.conversationId === selectedId) void refreshMessages(selectedId);
-    });
-  }, [open, userId, selectedId, refreshConversations, refreshMessages]);
-
-  useEffect(() => {
-    if (!open || !selectedId) return;
-    const timer = window.setInterval(() => { void refreshMessages(selectedId).catch(() => {}); }, 5000);
-    return () => window.clearInterval(timer);
-  }, [open, selectedId, refreshMessages]);
-
-  useEffect(() => {
-    if (!open || !selectedId) {
-      setMessages([]);
-      return;
-    }
-    let mounted = true;
-    const load = () => refreshMessages(selectedId).then(() => {
-      if (mounted) setError("تعذر تحميل رسائل هذه المحادثة.");
-    });
-    const onIncomingMessage = (event: Event) => {
-      const message = (event as CustomEvent<DirectMessage>).detail;
-      if (message?.conversationId === selectedId) load();
-      void refreshConversations();
-    };
-    load();
-    window.addEventListener("sanad-message-received", onIncomingMessage);
-    return () => {
-      mounted = false;
-      window.removeEventListener("sanad-message-received", onIncomingMessage);
-    };
-  }, [open, selectedId, refreshMessages]);
-
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selectedId || !draft.trim() || busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      const created = await sendMessage(selectedId, draft);
-      setMessages((current) => [...current, created]);
-      setDraft("");
-      await refreshConversations();
-    } catch {
-      setError("تعذر إرسال الرسالة. تحقق من اتصالك وحاول مرة أخرى.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (!open) return null;
-
-  const selected = conversations.find((item) => item.id === selectedId);
-  const otherId = selected?.participantIds.find((id) => id !== userId) || "";
-  const other = profiles[otherId];
-  const otherName = other?.displayName || "عضو سند";
-  const otherAvatar = other?.avatarId ? socialMediaUrl(other.avatarId) : "";
-
-  return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <section dir="rtl" className="flex h-[94dvh] max-h-[94dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl sm:h-[min(760px,88dvh)] sm:max-h-[88dvh] sm:rounded-3xl">
-        <header className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-          <div><h2 className="text-lg font-black">رسائلي</h2><p className="mt-1 text-xs text-slate-500">محادثات خاصة بين أعضاء سند</p></div>
-          <button onClick={onClose} className="rounded-xl bg-slate-100 px-3 py-2 text-sm font-bold">إغلاق</button>
-        </header>
-        {error && <p role="alert" className="mx-4 mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-6 text-amber-800">{error}</p>}
-        {loading ? <p className="p-10 text-center text-sm text-slate-500">جارٍ تحميل محادثاتك...</p> : (
-          <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] md:grid-rows-1 md:grid-cols-[260px_1fr]">
-            <aside className="max-h-32 overflow-y-auto border-b border-slate-100 md:max-h-none md:border-b-0 md:border-l">
-              {conversations.length ? conversations.map((conversation) => (
-                <button key={conversation.id} onClick={() => setSelectedId(conversation.id)} className={`block w-full border-b border-slate-50 p-4 text-right hover:bg-emerald-50 ${selectedId === conversation.id ? "bg-emerald-50" : "bg-white"}`}>
-                  <b className="block truncate text-sm">{conversation.listingTitle}</b>
-                  <span className="mt-1 block text-[11px] text-slate-400">{conversation.listingId === "direct" ? "محادثة مباشرة" : "محادثة بخصوص هذا المنشور"}</span>
-                </button>
-              )) : <p className="p-5 text-center text-xs leading-6 text-slate-400">لا توجد محادثات بعد. افتح ملف أحد الأعضاء واضغط «مراسلة» أو تواصل من طلب خدمة لبدء محادثة.</p>}
-            </aside>
-            <div className="flex min-h-0 flex-1 flex-col">
-              {selected ? <>
-                <div className="flex items-center gap-3 border-b border-slate-100 bg-white px-4 py-3"><div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-100 text-lg font-black text-emerald-800">{otherAvatar ? <img src={otherAvatar} alt={otherName} className="h-full w-full object-cover"/> : otherName.slice(0,1)}</div><div className="min-w-0 flex-1"><b className="block truncate text-sm text-slate-900">{otherName}</b><p className="mt-1 truncate text-[11px] text-slate-400">{selected.listingId === "direct" ? "محادثة خاصة" : `بخصوص: ${selected.listingTitle}`}</p></div></div>
-                <div className="flex-1 space-y-3 overflow-y-auto bg-[#f3f7f5] p-4 sm:p-5">
-                  {messages.map((message) => {
-                    const mine = message.senderId === userId;
-                    return <div key={message.id} className={`flex w-full ${mine ? "justify-start" : "justify-end"}`}>
-                      <div className={`max-w-[88%] min-w-[110px] rounded-2xl px-4 py-3 shadow-sm sm:max-w-[75%] ${mine ? "rounded-tr-sm bg-emerald-600 text-white" : "rounded-tl-sm border border-slate-100 bg-white text-slate-800"}`}>
-                        {!mine && <p className="mb-1 text-[11px] font-extrabold text-emerald-700">{otherName}</p>}
-                        <p className="whitespace-pre-wrap break-words text-sm leading-7">{message.body}</p>
-                        <div className={`mt-2 flex items-center gap-2 text-[10px] ${mine ? "justify-start text-emerald-50/80" : "justify-end text-slate-400"}`}><time>{new Date(message.createdAt).toLocaleTimeString("ar", { hour: "numeric", minute: "2-digit" })}</time>{mine && <span>{message.readAt ? "✓✓ تمت القراءة" : message.deliveredAt ? "✓✓ تم الاستلام" : "✓ تم الإرسال"}</span>}</div>
-                      </div>
-                    </div>;
-                  })}
-                  {!messages.length && <p className="py-8 text-center text-xs text-slate-400">ابدأ المحادثة برسالة ترحيب أو استفسار واضح.</p>}
-                </div>
-                <form onSubmit={submit} className="flex items-end gap-2 border-t border-slate-100 bg-white p-3 sm:p-4">
-                  <input value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={3000} placeholder="اكتب رسالتك..." className="min-w-0 flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-emerald-500 focus:bg-white" />
-                  <button disabled={busy || !draft.trim()} className="rounded-2xl bg-sanad-600 px-5 py-3 text-sm font-bold text-white shadow-sm disabled:opacity-50">{busy ? "..." : "إرسال"}</button>
-                </form>
-              </> : <div className="flex flex-1 items-center justify-center p-8 text-center text-sm text-slate-400">اختر محادثة من القائمة، أو ابدأ محادثة من أحد الطلبات أو عروض الخدمات.</div>}
-            </div>
-          </div>
-        )}
-      </section>
-    </div>
-  );
+function seenAt(value?:string){if(!value)return "آخر ظهور غير متاح";const n=Date.now()-Date.parse(value);if(!Number.isFinite(n)||n<0)return "آخر ظهور غير متاح";if(n<120000)return "متصل الآن";const m=Math.floor(n/60000);if(m<60)return "آخر ظهور منذ "+m+" دقيقة";const h=Math.floor(m/60);if(h<24)return "آخر ظهور منذ "+h+" ساعة";return "آخر ظهور "+new Date(value).toLocaleDateString("ar",{day:"numeric",month:"short"});}
+type Props={open:boolean;onClose:()=>void;initialConversationId?:string|null};
+export default function MessagingCenter({open,onClose,initialConversationId}:Props){
+ const [conversations,setConversations]=useState<Conversation[]>([]),[selectedId,setSelectedId]=useState<string|null>(initialConversationId??null),[messages,setMessages]=useState<DirectMessage[]>([]),[previews,setPreviews]=useState<Record<string,DirectMessage>>({}),[profiles,setProfiles]=useState<Record<string,ConversationProfile>>({}),[presence,setPresence]=useState<Record<string,PresenceRecord>>({}),[userId,setUserId]=useState(""),[draft,setDraft]=useState(""),[search,setSearch]=useState(""),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[mobileChat,setMobileChat]=useState(Boolean(initialConversationId));
+ const refreshConversations=useCallback(async()=>{const rows=await listMyConversations();setConversations(rows);const [latest,p,pres]=await Promise.all([listLatestMessages(rows.map(x=>x.id)),getConversationProfiles([...new Set(rows.flatMap(x=>x.participantIds))]),getConversationPresence([...new Set(rows.flatMap(x=>x.participantIds))])]);setPreviews(latest);setProfiles(p);setPresence(pres);},[]);
+ const refreshMessages=useCallback(async(id:string)=>setMessages(await listMessages(id)),[]);
+ useEffect(()=>{if(!open)return;let live=true;setLoading(true);Promise.all([appwriteAccount.get(),listMyConversations()]).then(async([user,rows])=>{if(!live)return;setUserId(user.$id);setConversations(rows);const ids=[...new Set(rows.flatMap(x=>x.participantIds))];const [p,pres,latest]=await Promise.all([getConversationProfiles(ids),getConversationPresence(ids),listLatestMessages(rows.map(x=>x.id))]);if(!live)return;setProfiles(p);setPresence(pres);setPreviews(latest);setSelectedId(initialConversationId??rows[0]?.id??null);}).catch(()=>live&&setError("سجّل الدخول أولاً لعرض رسائلك والتواصل مع الأعضاء.")).finally(()=>live&&setLoading(false));return()=>{live=false};},[open,initialConversationId]);
+ useEffect(()=>{if(!open||!userId)return;const beat=()=>{if(document.visibilityState==="visible")void heartbeatPresence().catch(()=>{});};beat();const t=window.setInterval(beat,60000);document.addEventListener("visibilitychange",beat);return()=>{clearInterval(t);document.removeEventListener("visibilitychange",beat)};},[open,userId]);
+ useEffect(()=>{if(!open||!userId)return;return subscribeToIncomingMessages(userId,msg=>{void markMessageDelivered(msg.id).catch(()=>{});void refreshConversations();if(msg.conversationId===selectedId)void refreshMessages(selectedId);});},[open,userId,selectedId,refreshConversations,refreshMessages]);
+ useEffect(()=>{if(!open||!selectedId){setMessages([]);return;}let live=true;const load=()=>refreshMessages(selectedId).catch(()=>live&&setError("تعذر تحميل رسائل هذه المحادثة."));void load();const t=window.setInterval(load,5000);return()=>{live=false;clearInterval(t)};},[open,selectedId,refreshMessages]);
+ useEffect(()=>{if(!open)return;const t=window.setInterval(()=>void getConversationPresence([...new Set(conversations.flatMap(x=>x.participantIds))]).then(setPresence).catch(()=>{}),30000);return()=>clearInterval(t)},[open,conversations]);
+ async function submit(e:React.FormEvent<HTMLFormElement>){e.preventDefault();if(!selectedId||!draft.trim()||busy)return;setBusy(true);setError("");try{const msg=await sendMessage(selectedId,draft);setMessages(x=>[...x,msg]);setPreviews(x=>({...x,[selectedId]:msg}));setDraft("");await refreshConversations();}catch(e){setError(e instanceof Error?e.message:"تعذر إرسال الرسالة.");}finally{setBusy(false)}}
+ const selected=conversations.find(x=>x.id===selectedId),otherId=selected?.participantIds.find(x=>x!==userId)||"",other=profiles[otherId],name=other?.displayName||"عضو سند",avatar=other?.avatarId?socialMediaUrl(other.avatarId):"",online=Boolean(presence[otherId]?.lastSeenAt&&Date.now()-Date.parse(presence[otherId].lastSeenAt)<120000);
+ const visible=useMemo(()=>conversations.filter(c=>{const id=c.participantIds.find(x=>x!==userId)||"";return ((profiles[id]?.displayName||"")+" "+c.listingTitle+" "+(previews[c.id]?.body||"")).toLocaleLowerCase("ar").includes(search.trim().toLocaleLowerCase("ar"));}),[conversations,userId,profiles,previews,search]);
+ if(!open)return null;
+ const avatarNode=(n:string,url:string,isOnline:boolean,size="h-12 w-12")=><span className={`relative grid ${size} shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-100 font-black text-emerald-800`}>{url?<img src={url} alt="" className="h-full w-full object-cover"/>:n.slice(0,1)}{isOnline&&<i className="absolute bottom-0 left-0 h-3.5 w-3.5 rounded-full border-2 border-white bg-emerald-500"/>}</span>;
+ return <main dir="rtl" className="fixed inset-0 z-[100] flex min-h-0 flex-col bg-[#f4f8f6] text-slate-800">
+ <header className="flex h-[68px] shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 shadow-sm sm:px-6"><div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-2xl bg-emerald-50 text-emerald-700"><MessageCircle size={21}/></span><div><h1 className="text-lg font-black text-slate-900">الرسائل</h1><p className="hidden text-[11px] text-slate-400 sm:block">تواصل مباشر مع أعضاء سند</p></div></div><button onClick={onClose} className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600"><X size={16}/> إغلاق</button></header>
+ {error&&<p role="alert" className="mx-4 mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">{error}</p>}
+ {loading?<div className="grid flex-1 place-items-center text-sm text-slate-500">جارٍ تحميل محادثاتك...</div>:<div className="mx-auto my-0 flex min-h-0 w-full max-w-7xl flex-1 overflow-hidden bg-white sm:my-5 sm:rounded-2xl sm:border sm:border-slate-200 sm:shadow-sm">
+ <aside className={`flex w-full shrink-0 flex-col border-l border-slate-100 bg-white md:w-[340px] lg:w-[390px] ${mobileChat?"hidden md:flex":"flex"}`}><div className="border-b border-slate-100 p-4 sm:p-5"><div className="mb-4 flex items-center justify-between"><div><h2 className="font-black text-slate-900">المحادثات</h2><p className="mt-1 text-[11px] text-slate-400">{conversations.length} محادثة</p></div><span className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700">الأحدث أولاً</span></div><label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5"><Search size={17} className="text-slate-400"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث في المحادثات..." className="w-full bg-transparent text-sm outline-none"/></label></div>
+ <div className="min-h-0 flex-1 overflow-y-auto">{visible.map(c=>{const id=c.participantIds.find(x=>x!==userId)||"",p=profiles[id],n=p?.displayName||"عضو سند",last=previews[c.id],isOn=Boolean(presence[id]?.lastSeenAt&&Date.now()-Date.parse(presence[id].lastSeenAt)<120000);return <button key={c.id} onClick={()=>{setSelectedId(c.id);setMobileChat(true)}} className={`flex w-full items-center gap-3 border-b border-slate-50 px-4 py-4 text-right hover:bg-emerald-50/70 ${selectedId===c.id?"bg-emerald-50":"bg-white"}`}>{avatarNode(n,p?.avatarId?socialMediaUrl(p.avatarId):"",isOn)}<span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><b className="truncate text-sm text-slate-900">{n}</b><time className="shrink-0 text-[10px] text-slate-400">{last?new Date(last.createdAt).toLocaleDateString("ar",{day:"numeric",month:"short"}):""}</time></span><span className="mt-1 block truncate text-xs text-slate-500">{last?.body||c.listingTitle||"ابدأ المحادثة"}</span><span className={`mt-1 block truncate text-[10px] ${isOn?"font-bold text-emerald-600":"text-slate-400"}`}>{seenAt(presence[id]?.lastSeenAt)} · {c.listingId==="direct"?"محادثة خاصة":"بخصوص: "+c.listingTitle}</span></span></button>})}{!visible.length&&<div className="px-6 py-14 text-center"><MessageCircle className="mx-auto text-slate-300" size={30}/><b className="mt-4 block text-sm">{search?"لا توجد نتائج":"لا توجد محادثات بعد"}</b><p className="mt-2 text-xs leading-6 text-slate-400">{search?"جرّب كلمة أخرى.":"ابدأ محادثة من الملف الشخصي لأحد الأعضاء أو من أحد عروض الخدمات."}</p></div>}</div></aside>
+ <section className={`min-h-0 min-w-0 flex-1 flex-col bg-[#f8faf9] ${mobileChat?"flex":"hidden md:flex"}`}>{selected?<><div className="flex shrink-0 items-center gap-3 border-b border-slate-100 bg-white px-4 py-3 sm:px-6"><button onClick={()=>setMobileChat(false)} className="rounded-lg p-2 text-slate-500 md:hidden" aria-label="العودة للمحادثات"><ArrowRight size={19}/></button>{avatarNode(name,avatar,online,"h-11 w-11")}<div className="min-w-0 flex-1"><b className="block truncate text-sm text-slate-900">{name}</b><p className={`mt-1 text-[11px] ${online?"font-bold text-emerald-600":"text-slate-400"}`}>{seenAt(presence[otherId]?.lastSeenAt)} · {selected.listingId==="direct"?"محادثة خاصة":"بخصوص: "+selected.listingTitle}</p></div><button onClick={()=>{setSelectedId(null);setMobileChat(false)}} title="إغلاق المحادثة" className="rounded-xl p-2 text-slate-400 hover:bg-slate-100"><MoreHorizontal size={20}/></button></div>
+ <div className="flex min-h-0 flex-1 flex-col justify-end overflow-y-auto px-3 py-5 sm:px-7"><div className="mb-5 text-center"><span className="rounded-full bg-white px-3 py-1.5 text-[10px] text-slate-400 shadow-sm">{selected.listingId==="direct"?"محادثة خاصة":"المحادثة بخصوص: "+selected.listingTitle}</span></div><div className="space-y-3">{messages.map(m=>{const mine=m.senderId===userId;return <div key={m.id} className={`flex w-full ${mine?"justify-start":"justify-end"}`}><div className={`max-w-[88%] rounded-2xl px-4 py-3 shadow-sm sm:max-w-[72%] ${mine?"rounded-tr-sm bg-emerald-600 text-white":"rounded-tl-sm border border-slate-100 bg-white text-slate-800"}`}><p className="whitespace-pre-wrap break-words text-sm leading-7">{m.body}</p><div className={`mt-2 flex items-center gap-1.5 text-[10px] ${mine?"text-emerald-100":"text-slate-400"}`}><time>{new Date(m.createdAt).toLocaleTimeString("ar",{hour:"numeric",minute:"2-digit"})}</time>{mine&&(m.readAt?<><CheckCheck size={13}/> تمت القراءة</>:m.deliveredAt?<><CheckCheck size={13}/> تم الاستلام</>:<><Check size={13}/> تم الإرسال</>)}</div></div></div>})}{!messages.length&&<p className="py-16 text-center text-xs text-slate-400">ابدأ المحادثة برسالة ترحيب أو استفسار واضح.</p>}</div></div>
+ <form onSubmit={submit} className="flex shrink-0 items-end gap-2 border-t border-slate-100 bg-white p-3 sm:px-6 sm:py-4"><textarea value={draft} onChange={e=>setDraft(e.target.value)} maxLength={3000} rows={1} placeholder="اكتب رسالتك هنا..." className="max-h-32 min-h-12 min-w-0 flex-1 resize-y rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:bg-white"/><button disabled={busy||!draft.trim()} className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-emerald-600 text-white disabled:opacity-50" aria-label="إرسال الرسالة">{busy?"…":<Send size={18}/>}</button></form></>:<div className="hidden flex-1 flex-col items-center justify-center p-8 text-center md:flex"><span className="grid h-20 w-20 place-items-center rounded-3xl bg-emerald-50 text-emerald-600"><MessageCircle size={34}/></span><h3 className="mt-5 text-lg font-black">رسائلك في سند</h3><p className="mt-2 max-w-xs text-sm leading-7 text-slate-400">اختر محادثة من القائمة لعرض الرسائل ومتابعة التواصل.</p></div>}</section></div>}
+ </main>;
 }
