@@ -56,7 +56,18 @@ export type DirectMessage = {
   senderId: string;
   body: string;
   createdAt: string;
+  deliveredAt?: string;
+  readAt?: string;
 };
+
+export type ConversationProfile = { userId: string; displayName: string; avatarId: string };
+
+export async function getConversationProfiles(userIds: string[]): Promise<Record<string, ConversationProfile>> {
+  const ids = [...new Set(userIds.filter(Boolean))];
+  if (!ids.length) return {};
+  const result = await db.listRows<Models.Row & ConversationProfile>({ databaseId: DATABASE_ID, tableId: "user_profiles", queries: [Query.equal("userId", ids), Query.limit(100)] });
+  return Object.fromEntries(result.rows.map((row) => [row.userId, { userId: row.userId, displayName: row.displayName || "عضو سند", avatarId: row.avatarId || "" }]));
+}
 
 function toConversation(row: ConversationRow): Conversation {
   return {
@@ -75,6 +86,8 @@ function toMessage(row: MessageRow): DirectMessage {
     senderId: row.senderId,
     body: row.body,
     createdAt: row.createdAt,
+    deliveredAt: row.deliveredAt || "",
+    readAt: row.readAt || "",
   };
 }
 
@@ -104,17 +117,11 @@ export async function listMyConversations(): Promise<Conversation[]> {
 }
 
 export async function listMessages(conversationId: string): Promise<DirectMessage[]> {
-  const result = await db.listRows<MessageRow>({
-    databaseId: DATABASE_ID,
-    tableId: MESSAGES,
-    queries: [
-      Query.equal("conversationId", [conversationId]),
-      Query.limit(100),
-    ],
-  });
-  return result.rows
-    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
-    .map(toMessage);
+  const result = await db.listRows<MessageRow>({ databaseId: DATABASE_ID, tableId: MESSAGES, queries: [Query.equal("conversationId", [conversationId]), Query.limit(100)] });
+  await appwriteAccount.get();
+  await runMessagingAction({ action: "mark-read", conversationId });
+  const refreshed = await db.listRows<MessageRow>({ databaseId: DATABASE_ID, tableId: MESSAGES, queries: [Query.equal("conversationId", [conversationId]), Query.limit(100)] });
+  return refreshed.rows.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)).map(toMessage);
 }
 
 export async function sendMessage(conversationId: string, body: string): Promise<DirectMessage> {
