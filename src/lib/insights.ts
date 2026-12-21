@@ -62,6 +62,7 @@ export async function getMemberInsights(): Promise<MemberInsights> {
     listAll("replies", [Query.equal("ownerId", [uid]), Query.orderDesc("$createdAt")]),
     countRows("social_follows", [Query.equal("ownerId", [uid])]),
     countRows("social_follows", [Query.equal("followerId", [uid])]),
+    listOwnedContentViews(uid).catch(() => []),
   ]);
 
   const questions = listings.filter(x => x.postType === "question" || (!x.postType && x.kind === "question"));
@@ -80,7 +81,20 @@ export async function getMemberInsights(): Promise<MemberInsights> {
     listForIds("interactions", "targetId", writtenReplyIds, [Query.equal("targetType", ["reply"])]),
   ]);
 
-  const viewCounts = new Map<string, number>();\n  const reachMembers = new Map<string, Set<string>>();\n  for (const row of viewRows) {\n    const key = String(row.targetType) + ":" + String(row.targetId);\n    viewCounts.set(key, (viewCounts.get(key) || 0) + 1);\n    if (!reachMembers.has(key)) reachMembers.set(key, new Set<string>());\n    reachMembers.get(key)!.add(String(row.userId));\n  }\n  const contentViews = (type: string, id: string) => viewCounts.get(type + ":" + id) || 0;\n  const contentReach = (type: string, id: string) => reachMembers.get(type + ":" + id)?.size || 0;\n  const postViews = viewRows.filter(row => row.targetType === "social_post").length;\n  const listingViews = viewRows.filter(row => row.targetType === "listing").length;\n  const viewsTotal = postViews + listingViews;\n  const reachTotal = [...reachMembers.values()].reduce((sum, members) => sum + members.size, 0);\n\n  const postReactionCounts = new Map<string, number>();
+  const viewCounts = new Map<string, number>();
+  const reachMembers = new Map<string, Set<string>>();
+  for (const row of viewRows) {
+    const key = String(row.targetType) + ":" + String(row.targetId);
+    viewCounts.set(key, (viewCounts.get(key) || 0) + 1);
+    if (!reachMembers.has(key)) reachMembers.set(key, new Set<string>());
+    reachMembers.get(key)!.add(String(row.userId));
+  }
+  const contentViews = (type: string, id: string) => viewCounts.get(type + ":" + id) || 0;
+  const contentReach = (type: string, id: string) => reachMembers.get(type + ":" + id)?.size || 0;
+  const postViews = viewRows.filter(row => row.targetType === "social_post").length;
+  const listingViews = viewRows.filter(row => row.targetType === "listing").length;
+  const viewsTotal = postViews + listingViews;
+  const reachTotal = [...reachMembers.values()].reduce((sum, members) => sum + members.size, 0);\n\n  const postReactionCounts = new Map<string, number>();
   const postCommentCounts = new Map<string, number>();
   const postShareCounts = new Map<string, number>();
   const answerCounts = new Map<string, number>();
