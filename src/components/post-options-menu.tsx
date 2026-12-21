@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { sanadConfirm, sanadPrompt, sanadToast } from "@/lib/feedback";
+import { sanadToast } from "@/lib/feedback";
 import { Check, Copy, Link2, MoreHorizontal, Pencil, Share2, Trash2 } from "lucide-react";
 
 type PostOptionsMenuProps = {
