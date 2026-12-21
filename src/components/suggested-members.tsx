@@ -1,6 +1,6 @@
 "use client";
 import { useEffect,useMemo,useState } from "react";
-import { ArrowLeft, MapPin, Sparkles, UserRound, UserPlus, UserCheck } from "lucide-react";
+import { ArrowLeft, MapPin, Sparkles, UserRound, UserPlus } from "lucide-react";
 import { Query, TablesDB } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 import { getMemberProfile, socialMediaUrl, toggleSocialFollow, type MemberProfile } from "@/lib/social";
@@ -49,7 +49,7 @@ export default function SuggestedMembers({compact=false}:{compact?:boolean}){
   }catch(e){if(alive)setError("تعذر تحميل الاقتراحات حالياً. حاول تحديث الصفحة.");}
   finally{if(alive)setLoading(false);}
  }void load();return()=>{alive=false}},[compact]);
- async function follow(id:string){if(busy)return;setBusy(id);try{await toggleSocialFollow(id);setFollowing(old=>new Set([...old,id]));setRows(old=>old.filter(x=>x.profile.userId!==id));}catch{setError("تعذرت متابعة هذا الحساب. حاول مرة أخرى.");}finally{setBusy(null)}}
+ async function follow(id:string){if(busy)return;setBusy(id);try{await toggleSocialFollow(id);setRows(old=>old.filter(x=>x.profile.userId!==id));}catch{setError("تعذرت متابعة هذا الحساب. حاول مرة أخرى.");}finally{setBusy(null)}}
  const visible=useMemo(()=>rows,[rows]);
  return <section className={compact?"rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm":"space-y-4"}>
   <div className="flex items-center justify-between gap-3">
@@ -63,7 +63,7 @@ export default function SuggestedMembers({compact=false}:{compact?:boolean}){
       {profile.avatarId?<img src={socialMediaUrl(profile.avatarId)} alt="" className="h-full w-full object-cover"/>:<UserRound size={22}/>}
      </a>
      <div className="min-w-0 flex-1">
-      <a href={`../profile/?username=${encodeURIComponent(profile.username)}`} className="block truncate text-sm font-black text-slate-800 hover:text-sanad-700">{profile.displayName||profile.username}</a>
+      <a href={`${compact?"./":"../"}profile/?username=${encodeURIComponent(profile.username)}`} className="block truncate text-sm font-black text-slate-800 hover:text-sanad-700">{profile.displayName||profile.username}</a>
       <p className="truncate text-[11px] text-slate-500">@{profile.username}</p>
       <p className="mt-1 flex items-center gap-1 truncate text-[10px] font-semibold text-emerald-700">{profile.city?<><MapPin size={11}/>{profile.city} · </>:null}{reason}</p>
      </div>
