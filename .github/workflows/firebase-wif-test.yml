@@ -42,4 +42,4 @@ jobs:
           response="$(curl --fail-with-body --silent --show-error \
             -H "Authorization: Bearer ${ACCESS_TOKEN}" \
             "https://firebase.googleapis.com/v1beta1/projects/sanad-cb730")"
-          printf '%s\\n' "$response" | python -c 'import json,sys; d=json.load(sys.stdin); print("Firebase project read succeeded."); print("Project ID:", d.get("projectId", "not returned")); print("Display name:", d.get("displayName", "not returned"))'
+          echo "$response" | python -c 'import json,sys; d=json.load(sys.stdin); print("Firebase project read succeeded."); print("Project ID:", d.get("projectId", "not returned")); print("Display name:", d.get("displayName", "not returned"))'
