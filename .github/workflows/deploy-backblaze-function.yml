@@ -68,6 +68,20 @@ jobs:
           B2_REGION: eu-central-003
         run: node functions/media-storage/test-storage.mjs
 
+      - name: Dry-run the orphan scanner without deleting any files
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
+          APPWRITE_PROJECT_ID: 6b263b09001dc986c50a
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          B2_BUCKET_NAME: sanad-community-media
+          B2_S3_ENDPOINT: https://s3.eu-central-003.backblazeb2.com
+          B2_REGION: eu-central-003
+          CLEANUP_RETENTION_DAYS: "7"
+          CLEANUP_DRY_RUN: "true"
+        run: node functions/media-storage/cleanup-orphaned-media.mjs
+
   cleanup-orphaned-media:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
