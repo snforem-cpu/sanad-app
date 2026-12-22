@@ -28,6 +28,7 @@ export function createSanadApiClient(options: {
     let url: URL;
     try {
       url = new URL(path.replace(/^\/+/, ""), options.baseUrl.endsWith("/") ? options.baseUrl : options.baseUrl + "/");
+      if (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname))) throw new Error("insecure-api-url");
     } catch {
       throw new SanadApiError(0, "invalid_api_url", "عنوان خدمة سند غير صالح.");
     }
