@@ -4,6 +4,8 @@ import type { Models } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 import { createMemberNotification } from "@/lib/community";
 import { uploadPostImage, deletePostImage } from "@/lib/media-storage";
+import { normalizeUsername, validateUsername, isUsernameAvailableForUser } from "@/lib/username-rules";
+export { normalizeUsername, validateUsername } from "@/lib/username-rules";
 const db=new TablesDB(appwriteClient); const storage=new Storage(appwriteClient);
 const DATABASE_ID="sanad"; const POSTS="social_posts"; const FOLLOWS="social_follows"; const REACTIONS="social_reactions"; const COMMENTS="social_comments"; const BUCKET="sanad-social-media";
 async function blockedBetween(firstId:string,secondId:string){
@@ -114,10 +116,8 @@ export async function checkMemberUsernameAvailability(username:string,currentUse
   db.listRows<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,queries:[Query.equal("username",[normalized]),Query.limit(100)]}),
   db.listRows<Models.Row & {username:string;userId:string}>({databaseId:DATABASE_ID,tableId:"username_aliases",queries:[Query.equal("username",[normalized]),Query.limit(100)]})
  ]);
- return !current.rows.some(row=>row.userId!==currentUserId)&&!aliases.rows.some(row=>row.userId!==currentUserId);
+ return isUsernameAvailableForUser(current.rows,aliases.rows,currentUserId);
 }
-export function normalizeUsername(value:string){return value.trim().replace(/^@+/,"").toLowerCase();}
-export function validateUsername(value:string){return /^[a-z][a-z0-9_]{2,23}$/.test(value);}
 export async function saveMemberProfile(input:{username?:string;displayName:string;bio:string;city:string;interests:string;website:string;phone?:string;email?:string}){
  const user=await appwriteAccount.get();const existing=await getMemberProfile(user.$id);
  const username=normalizeUsername(input.username||existing?.username||("member_"+user.$id.slice(0,8)));
@@ -127,7 +127,7 @@ export async function saveMemberProfile(input:{username?:string;displayName:stri
   db.listRows<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,queries:[Query.equal("username",[username]),Query.limit(100)]}),
   db.listRows<Models.Row & {username:string;userId:string}>({databaseId:DATABASE_ID,tableId:"username_aliases",queries:[Query.equal("username",[username]),Query.limit(100)]})
  ]);
- if(matches.rows.some(row=>row.userId!==user.$id)||aliasMatches.rows.some(row=>row.userId!==user.$id))throw new Error("اسم المستخدم @"+username+" محجوز حالياً أو استُخدم سابقاً بواسطة حساب آخر. اختر اسماً مختلفاً.");
+ if(!isUsernameAvailableForUser(matches.rows,aliasMatches.rows,user.$id))throw new Error("اسم المستخدم @"+username+" محجوز حالياً أو استُخدم سابقاً بواسطة حساب آخر. اختر اسماً مختلفاً.");
  const data={userId:user.$id,username,displayName:input.displayName.trim().slice(0,70)||user.name||"عضو سند",bio:input.bio.trim().slice(0,500),city:input.city.trim().slice(0,80),interests:input.interests.trim().slice(0,300),website:input.website.trim().slice(0,180),phone:(input.phone||"").trim().slice(0,30),email:(input.email||"").trim().slice(0,254)};
  try{
   // Reserve the previous handle permanently before releasing it on the profile row.
