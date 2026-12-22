@@ -347,3 +347,56 @@ Still required before implementation:
 - screenshot-based visual baseline for each important route and mobile interaction state.
 
 The map is therefore a detailed working inventory, not yet a signed-off implementation specification. Do not start destructive backend replacement until the remaining checks are complete.
+
+
+## 9. Source-level dependency audit — 2026-12-22
+
+This section records the additional source audit completed after the initial route/table inventory. It is a source inspection only; no application source or production deployment was changed.
+
+### Direct Appwrite client dependencies confirmed
+
+The current browser-side Appwrite coupling is broader than the small `src/lib/appwrite.ts` initializer. The following modules instantiate or call Appwrite services directly and must be included in the migration boundary:
+
+- Authentication: `src/components/auth-panel.tsx` calls Account create, email/password session creation, current-user lookup and session deletion. The same auth state is consumed by profile/header, support, messaging and presence components.
+- Domain data access: `src/lib/community.ts`, `content-views.ts`, `feed.ts`, `insights.ts`, `interactions.ts`, `listings.ts`, `messaging.ts`, `replies.ts`, and `social.ts` use TablesDB operations and Appwrite Query/ID/Permission/Role helpers.
+- Secondary data access: `src/components/suggested-members.tsx` directly queries profiles, follows, feed events and blocks; it must be moved behind the same domain API rather than overlooked as a UI-only component.
+- Realtime and notifications: `src/components/notification-center.tsx`, `src/app/notifications/page.tsx`, `src/lib/messaging.ts`, and `src/components/messaging-notifications.tsx` depend on Appwrite Realtime and/or Push. The latter subscribes to Push and retains Realtime as a fallback.
+- Media: `src/lib/social.ts` still uses Appwrite Storage for legacy file deletion and view URLs; `src/lib/media-storage.ts` calls the Appwrite Function named `sanad-media-storage` to create signed B2 uploads, create public-view URLs and delete objects. The post composer accepts images only, with per-image and total-post size checks; preserve those existing limits and public display behavior unless separately approved.
+- Support: `src/lib/support.ts` invokes the Function ID `6b26a094002b222b2ef7`. The support page and admin page rely on its response contract. The same function ID is also used by messaging and notification creation.
+
+### Function action contracts and behavior
+
+The inspected `functions/message-push/index.js` is a multi-purpose server function, not just a push sender. Its actions and event handling include:
+
+- `create-notification`: authenticated actor, recipient/type/target validation, duplicate suppression for unread matching notices, private recipient row permissions.
+- User messaging actions: `start-direct-conversation`, `start-conversation`, `send-message`, `mark-delivered`, and `mark-read`. These enforce participant membership, prevent self-contact, prohibit private messaging from question posts, enforce mutual block checks, maintain delivery/read timestamps, update conversation activity, and create durable message notifications.
+- Support actions: `admin-login`, `admin-list`, `admin-users`, `admin-get`, `admin-reply`, `admin-status`, `support-create`, `support-my-list`, `support-my-get`, and `support-user-reply`. Admin access uses a separately signed expiring token, independent of ordinary member accounts. Support tickets, messages and audit events are private and must remain server-mediated.
+- Event-triggered notification handling: collaboration lifecycle changes; question edits and new answers to followed questions; and new direct messages. Durable notification rows are stored before/alongside Appwrite Messaging push delivery. Push delivery is supplemental and cannot replace durable in-app notifications.
+- Push notification paths use Appwrite Messaging `createPush`; the browser Push subscription has Realtime fallback. A replacement must preserve both the in-app durable record and best-effort device/browser push semantics, including a graceful fallback when push is unavailable.
+
+The inspected `functions/media-storage/index.js` action contract is `create-upload`, `create-view`, and `delete`. Upload signing is restricted to authenticated users and the `post` purpose; accepted image MIME types are JPEG, PNG, WebP, GIF and AVIF; the current function enforces a 35 MiB object ceiling. The browser composer additionally applies its own per-image and aggregate limits. It signs B2 S3 operations server-side and returns public-view URLs. The migration must not expose B2 secret credentials to the browser.
+
+### Important integration findings
+
+1. The same Appwrite Function ID currently routes messaging, support and notification actions. Replacing only the messaging module or only the support page would leave hidden dependencies broken. The migration needs a complete action-to-endpoint map and explicit compatibility tests.
+2. The current message function also has a database-event path that creates push notifications for messages, question answers/updates and collaboration state changes. This event-trigger behavior is separate from direct HTTP actions and must be recreated through a durable event/outbox mechanism.
+3. Push is not the source of truth. Notifications are persisted in the `notifications` table and surfaced in-app; preserve durable storage, unread deduplication, recipient authorization and realtime invalidation even if a device cannot receive push.
+4. The app currently has both B2-backed post images and Appwrite Storage-backed legacy/profile media. The media migration must cover avatar, cover, post media, URL resolution, delete cleanup and ownership checks as one cohesive contract.
+5. Presence is currently a persisted `user_presence` row with a unique user key and heartbeat timestamp; it is not merely an ephemeral socket indicator.
+6. Several domain modules currently perform authorization checks in browser code as well as relying on Appwrite row permissions. The replacement must move enforcement to trusted server handlers and database constraints, not assume the client checks are sufficient.
+7. The current app has a few direct data reads in components (notably suggested members, auth/profile header and notification views). The intended adapter boundary must include these paths too.
+
+### Audit status and remaining gates
+
+- [x] Route and shared-component inventory.
+- [x] 22 physical tables identified and cross-checked against four schema scripts.
+- [x] Direct Appwrite dependencies identified across core domain libraries and important UI consumers.
+- [x] Messaging/support/media function action contracts inspected.
+- [x] Push, Realtime fallback, durable notification and presence behavior identified.
+- [ ] Finish exact column metadata extraction for every table: type, length, array/enum shape, required/default, indexes and row/table permissions. The setup scripts contain inconsistent required-flag logic in some helper paths; resolve from all definitions plus runtime writes rather than mechanically copying one helper's defaults.
+- [ ] Complete a path-by-path sweep of every remaining TS/TSX source file and workflow to catch indirect SDK imports, event-trigger configuration and environment dependencies.
+- [ ] Add a behavior matrix and baseline fixtures for auth, feed ranking, matching, social, messaging, collaboration, support, notifications, media and moderation before implementing the replacement.
+- [ ] Validate a no-card database and API host, quota exhaustion behavior, B2 key permissions/public reads, independent backups and a tested restore.
+- [ ] Select the target provider only after those gates; no provider has been provisioned and no backend replacement has begun.
+
+**Preservation gate:** do not remove Appwrite dependencies, alter UI components, change routes, modify the main branch, deploy a replacement, or delete any source feature until the full inventory and behavior matrix are complete and the replacement passes parity tests on this migration branch. The five trial accounts and their trial data are not migration targets, as explicitly requested; all new member activity will begin on the replacement backend.
