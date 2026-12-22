@@ -3,10 +3,12 @@
 import { Functions, ID, Permission, Query, Role, TablesDB } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 import { supportAction } from "@/lib/support";
+import { buildCollaborationStatusPatch, assertReviewRating, assertReviewEligibility, normalizeReviewComment } from "@/lib/collaboration-rules";
+import type { CollaborationStatus } from "@/lib/collaboration-rules";
+export type { CollaborationStatus } from "@/lib/collaboration-rules";
 
 const db=new TablesDB(appwriteClient), functions=new Functions(appwriteClient), databaseId="sanad";
 export type ReportTarget="listing"|"reply"|"post"|"comment"|"user"|"message";
-export type CollaborationStatus="proposed"|"in_progress"|"completed"|"cancelled";
 export type Notice={id:string;type:string;title:string;body:string;targetType:string;targetId:string;read:boolean;createdAt:string};
 
 async function userId(){return (await appwriteAccount.get()).$id;}
@@ -73,15 +75,8 @@ export async function updateCollaborationStatus(collaborationId:string,status:Co
  if(row.requesterId!==uid&&row.ownerId!==uid)throw new Error("هذه الخطوة متاحة لطرفي التعاون فقط.");
  if(row.status==="completed"||row.status==="cancelled")throw new Error("تم إغلاق هذا التعاون ولا يمكن تغيير حالته.");
  if(status==="in_progress"&&row.status==="proposed"&&uid!==row.ownerId)throw new Error("قبول بدء التعاون متاح لصاحب العرض أو الطلب فقط.");
- const now=new Date().toISOString();
- if(status==="completed"){
-  if(row.status!=="in_progress")throw new Error("ابدأ التعاون أولاً قبل تأكيد إكماله.");
-  const requesterCompleted=Boolean(row.requesterCompleted)||uid===row.requesterId;
-  const ownerCompleted=Boolean(row.ownerCompleted)||uid===row.ownerId;
-  const bothConfirmed=requesterCompleted&&ownerCompleted;
-  return db.updateRow({databaseId,tableId:"collaborations",rowId:collaborationId,data:{requesterCompleted,ownerCompleted,status:bothConfirmed?"completed":"in_progress",updatedAt:now,updatedBy:uid,...(bothConfirmed?{completedAt:now}:{})}});
- }
- return db.updateRow({databaseId,tableId:"collaborations",rowId:collaborationId,data:{status,updatedAt:now,updatedBy:uid}});
+ const patch=buildCollaborationStatusPatch(row,uid,status,new Date().toISOString());
+ return db.updateRow({databaseId,tableId:"collaborations",rowId:collaborationId,data:patch});
 
 }
 export async function listMyCollaborations(){
@@ -103,15 +98,13 @@ export async function listMyCollaborations(){
 }
 export async function submitCollaborationReview(input:{collaborationId:string;reviewedUserId:string;rating:number;comment:string}){
  const uid=await userId();
- if(!Number.isInteger(input.rating)||input.rating<1||input.rating>5)throw new Error("التقييم يجب أن يكون من نجمة إلى خمس نجوم.");
+ assertReviewRating(input.rating);
  const collaboration=await db.getRow({databaseId,tableId:"collaborations",rowId:input.collaborationId}) as any;
- if(collaboration.status!=="completed")throw new Error("يمكن تقييم التعاون بعد إكماله فقط.");
  const listing=await db.getRow({databaseId,tableId:"listings",rowId:collaboration.listingId}) as any;
- if((listing.postType||listing.kind)!=="offer")throw new Error("التقييم متاح للخدمات والمهارات المعروضة فقط.");
- if(uid!==collaboration.requesterId||input.reviewedUserId!==collaboration.ownerId)throw new Error("التقييم مخصص لصاحب الخدمة من الشخص الذي استفاد منها.");
+ assertReviewEligibility(collaboration,listing,uid,input.reviewedUserId);
  const duplicate=await db.listRows({databaseId,tableId:"reviews",queries:[Query.equal("collaborationId",[input.collaborationId]),Query.equal("reviewerId",[uid]),Query.limit(1)]});
  if(duplicate.rows.length)throw new Error("لقد قيّمت هذا التعاون بالفعل.");
- return db.createRow({databaseId,tableId:"reviews",rowId:ID.unique(),data:{collaborationId:input.collaborationId,reviewerId:uid,reviewedUserId:input.reviewedUserId,rating:input.rating,comment:input.comment.trim().slice(0,1000),createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any()),Permission.delete(Role.user(uid))]});
+ return db.createRow({databaseId,tableId:"reviews",rowId:ID.unique(),data:{collaborationId:input.collaborationId,reviewerId:uid,reviewedUserId:input.reviewedUserId,rating:input.rating,comment:normalizeReviewComment(input.comment),createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any()),Permission.delete(Role.user(uid))]});
 }
 export async function getMemberRating(memberId:string){
  const result=await db.listRows({databaseId,tableId:"reviews",queries:[Query.equal("reviewedUserId",[memberId]),Query.limit(500)]});
