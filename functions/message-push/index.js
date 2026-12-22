@@ -1,5 +1,6 @@
 import { Client, ID, Messaging, Permission, Query, Role, TablesDB } from "node-appwrite";
 import { normalizeMessageBody, isValidMessageBody, getConversationParticipants, sortParticipantPair, validateDirectTarget, validateListingConversationTarget, canMarkDelivered } from "./rules.js";
+import { isSupportStatus, validateSupportTicketInput, isValidSupportMessageBody, hasActiveDuplicateReport } from "./support-rules.js";
 
 const DATABASE_ID = "sanad";
 const CONVERSATIONS_TABLE_ID = "conversations";
@@ -73,7 +74,6 @@ export default async ({ req, res, log, error }) => {
     }
 
     const supportAction = message?.action;
-    const supportStatuses = ["new", "in_progress", "waiting_user", "resolved", "closed"];
     const getSupportMessages = async (ticketId) => {
       const result = await tables.listRows({
         databaseId: DATABASE_ID, tableId: "support_messages",
@@ -133,7 +133,7 @@ export default async ({ req, res, log, error }) => {
       if (supportAction === "admin-get") return res.json({ ok: true, ticket, messages: await getSupportMessages(ticketId), events: await getSupportEvents(ticketId) });
       if (supportAction === "admin-status") {
         const status = String(message.status || "");
-        if (!supportStatuses.includes(status)) return res.json({ ok: false, error: "invalid-status" }, 400);
+        if (!isSupportStatus(status)) return res.json({ ok: false, error: "invalid-status" }, 400);
         const previousStatus = ticket.status;
         const changedAt = supportNow();
         const updated = await tables.updateRow({ databaseId: DATABASE_ID, tableId: "support_tickets", rowId: ticketId, data: { status, updatedAt: changedAt } });
@@ -141,7 +141,7 @@ export default async ({ req, res, log, error }) => {
         return res.json({ ok: true, ticket: updated });
       }
       const body = String(message.body || "").trim();
-      if (!body || body.length > 4000) return res.json({ ok: false, error: "invalid-message" }, 400);
+      if (!isValidSupportMessageBody(body)) return res.json({ ok: false, error: "invalid-message" }, 400);
       const createdAt = supportNow();
       const created = await tables.createRow({
         databaseId: DATABASE_ID, tableId: "support_messages", rowId: ID.unique(),
@@ -180,7 +180,7 @@ export default async ({ req, res, log, error }) => {
         const subject = String(message.subject || "").trim();
         const details = String(message.details || "").trim();
         const targetReference = String(message.targetReference || "").trim().slice(0, 500);
-        if (!["report", "complaint", "technical", "suggestion"].includes(category) || subject.length < 3 || subject.length > 180 || details.length < 10 || details.length > 4000) {
+        if (validateSupportTicketInput(category, subject, details)) {
           return res.json({ ok: false, error: "invalid-ticket" }, 400);
         }
         let requesterName = "";
@@ -193,7 +193,7 @@ export default async ({ req, res, log, error }) => {
             databaseId: DATABASE_ID, tableId: "support_tickets",
             queries: [Query.equal("requesterId", [actorId]), Query.equal("category", ["report"]), Query.equal("targetReference", [targetReference]), Query.limit(20)],
           });
-          if (prior.rows.some((row) => !["resolved", "closed"].includes(row.status))) {
+          if (hasActiveDuplicateReport(prior.rows)) {
             return res.json({ ok: false, error: "duplicate-report" }, 409);
           }
         }
