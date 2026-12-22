@@ -44,17 +44,6 @@ jobs:
             "https://firebase.googleapis.com/v1beta1/projects/sanad-cb730")"
           echo "$response" | python -c 'import json,sys; d=json.load(sys.stdin); print("Firebase project read succeeded."); print("Project ID:", d.get("projectId", "not returned")); print("Display name:", d.get("displayName", "not returned"))'
 
-      - name: Check Identity Toolkit API availability
-        shell: bash
-        run: |
-          set -euo pipefail
-          enabled="$(gcloud services list --enabled --project=sanad-cb730 --filter='config.name=identitytoolkit.googleapis.com' --format='value(config.name)')"
-          if [ -n "$enabled" ]; then
-            echo "Identity Toolkit API is enabled."
-          else
-            echo "::warning::Identity Toolkit API is not enabled for this project; Firebase Auth provider configuration cannot yet be read."
-          fi
-
       - name: Inspect Firebase email-password authentication configuration
         shell: bash
         run: |
