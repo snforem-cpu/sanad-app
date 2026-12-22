@@ -21,7 +21,7 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Run algorithm regression tests
         run: npm run test
-      - name: Lint migration-touched source and test files
+      - name: Run full repository lint
         run: npm run lint
       - name: Build GitHub Pages static export
         run: npm run build
