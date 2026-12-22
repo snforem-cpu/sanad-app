@@ -298,18 +298,23 @@ export default async ({ req, res, log, error }) => {
         if (listingError) return res.json({ ok: false, error: listingError }, 400);
         if (await blocked(actorId, ownerId)) return res.json({ ok: false, error: "blocked-between-members" }, 403);
 
+        const [firstId, secondId] = sortParticipantPair(actorId, ownerId);
         const existing = await tables.listRows({
           databaseId: DATABASE_ID, tableId: CONVERSATIONS_TABLE_ID,
-          queries: [Query.equal("listingId", [listingId]), Query.limit(100)],
+          queries: [
+            Query.equal("listingId", [listingId]),
+            Query.equal("participantOneId", [firstId]),
+            Query.equal("participantTwoId", [secondId]),
+            Query.limit(1),
+          ],
         });
-        const match = existing.rows.find((row) => Array.isArray(row.participantIds) && row.participantIds.includes(actorId) && row.participantIds.includes(ownerId));
-        if (match) return res.json({ ok: true, conversation: match, existing: true });
+        if (existing.rows[0]) return res.json({ ok: true, conversation: existing.rows[0], existing: true });
 
         const now = new Date().toISOString();
-        const participants = [actorId, ownerId];
+        const participants = [firstId, secondId];
         const conversation = await tables.createRow({
           databaseId: DATABASE_ID, tableId: CONVERSATIONS_TABLE_ID, rowId: ID.unique(),
-          data: { listingId, listingTitle: listing.title, participantIds: participants, participantOneId: actorId, participantTwoId: ownerId, createdAt: now, updatedAt: now },
+          data: { listingId, listingTitle: listing.title, participantIds: participants, participantOneId: firstId, participantTwoId: secondId, createdAt: now, updatedAt: now },
           permissions: [
             Permission.read(Role.user(actorId)), Permission.read(Role.user(ownerId)),
             Permission.update(Role.user(actorId)), Permission.update(Role.user(ownerId)),
