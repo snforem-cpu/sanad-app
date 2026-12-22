@@ -114,6 +114,6 @@ export default async ({ req, res, log, error }) => {
   } catch (err) {
     const detail = err?.message || String(err);
     error(stage + ": " + detail);
-    return json(res, 500, { ok: false, error: "media-storage-operation-failed", debugStage: stage });
+    return json(res, 500, { ok: false, error: "media-storage-operation-failed", debugStage: stage, ...(stage === "storage-client" ? { missing: { B2_KEY_ID: !process.env.B2_KEY_ID, B2_APPLICATION_KEY: !process.env.B2_APPLICATION_KEY, B2_BUCKET_NAME: !process.env.B2_BUCKET_NAME } } : {}) });
   }
 };
