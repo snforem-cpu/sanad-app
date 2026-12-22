@@ -27,14 +27,17 @@ function storageClient() {
 }
 
 export default async ({ req, res, log, error }) => {
+  let stage = "request";
   try {
     const userId = req.headers["x-appwrite-user-id"] || "";
     const body = req.bodyJson || {};
     const action = String(body.action || "");
     const bucket = process.env.B2_BUCKET_NAME || "";
+    stage = "storage-client";
     const s3 = storageClient();
 
     if (action === "create-upload") {
+      stage = "create-upload";
       if (!userId) return json(res, 401, { ok: false, error: "authentication-required" });
       const contentType = String(body.contentType || "").toLowerCase();
       const size = Number(body.size || 0);
@@ -68,6 +71,7 @@ export default async ({ req, res, log, error }) => {
     }
 
     if (action === "create-view") {
+      stage = "create-view-validate";
       const key = String(body.key || "");
       const postId = String(body.postId || "");
       if (!key || key.length > 700 || key.startsWith("/") || key.includes("..") || !postId || postId.length > 128) {
@@ -78,21 +82,25 @@ export default async ({ req, res, log, error }) => {
       const projectId = process.env.APPWRITE_PROJECT_ID || "";
       const endpoint = (process.env.APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1").replace(/\/$/, "");
       if (!apiKey || !projectId) return json(res, 503, { ok: false, error: "media-verification-unavailable" });
+      stage = "fetch-public-row";
       const rowResponse = await fetch(endpoint + "/tablesdb/sanad/tables/social_posts/rows/" + encodeURIComponent(postId), {
         headers: { "X-Appwrite-Project": projectId, "X-Appwrite-Key": apiKey },
       });
       if (!rowResponse.ok) return json(res, 404, { ok: false, error: "public-post-not-found" });
+      stage = "verify-public-row";
       const row = await rowResponse.json();
       const permissions = Array.isArray(row.$permissions) ? row.$permissions : [];
       const keys = typeof row.mediaKeys === "string" ? JSON.parse(row.mediaKeys || "[]") : [];
       if (!permissions.includes('read("any")') || !Array.isArray(keys) || !keys.includes(key)) {
         return json(res, 403, { ok: false, error: "media-not-attached-to-public-post" });
       }
+      stage = "sign-view-url";
       const viewUrl = await getSignedUrl(s3, new GetObjectCommand({ Bucket: bucket, Key: key }), { expiresIn: 3600 });
       return json(res, 200, { ok: true, viewUrl, expiresIn: 3600 });
     }
 
     if (action === "delete") {
+      stage = "delete";
       if (!userId) return json(res, 401, { ok: false, error: "authentication-required" });
       const key = String(body.key || "");
       if (!key || !key.startsWith(userId + "/post/") || key.includes("..")) {
@@ -105,7 +113,7 @@ export default async ({ req, res, log, error }) => {
     return json(res, 400, { ok: false, error: "unsupported-action" });
   } catch (err) {
     const detail = err?.message || String(err);
-    error(detail);
-    return json(res, 500, { ok: false, error: "media-storage-operation-failed" });
+    error(stage + ": " + detail);
+    return json(res, 500, { ok: false, error: "media-storage-operation-failed", ...(process.env.DEBUG_MEDIA === "true" ? { debugStage: stage } : {}) });
   }
 };
