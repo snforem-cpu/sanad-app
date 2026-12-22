@@ -15,6 +15,24 @@
 
 ## 2. Common HTTP contract
 
+### SQLite/Appwrite compatibility mapping
+
+The SQL schema uses portable snake_case columns. The API serializer must preserve the current Appwrite-shaped fields expected by the existing client adapters:
+
+- `id` → `$id`;
+- `created_at` → `$createdAt` (backend row creation time);
+- `updated_at` → `$updatedAt`;
+- `created_at_value` → `createdAt` (the application's own timestamp);
+- `updated_at_value` → `updatedAt`;
+- `skills_json` → parsed `skills: string[]`;
+- `participant_ids_json` → parsed `participantIds: string[]`;
+- `media_keys_json` → `mediaKeys` string containing JSON, matching the current social-post type.
+
+Do not collapse backend metadata time and domain time into one field. Current list ordering sometimes uses `$createdAt`, while domain logic uses `createdAt`. Keep both. Do not return client-editable Appwrite `$permissions`; the API enforces access control on every request and may return a read-only compatibility shape only if a verified callsite requires it.
+
+The special `feed_events.city` value is dual-use: it can hold a member city or a `source:<name>` content-view marker. Preserve it as-is until the event model is explicitly versioned.
+
+
 Base path: `/api/v1`.
 
 ### Request rules
