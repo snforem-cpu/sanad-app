@@ -30,7 +30,6 @@ jobs:
         run: npm run build
         env:
           GITHUB_PAGES: "true"
-          NEXT_PUBLIC_SANAD_MEDIA_WORKER_URL: ${{ vars.NEXT_PUBLIC_SANAD_MEDIA_WORKER_URL }}
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
