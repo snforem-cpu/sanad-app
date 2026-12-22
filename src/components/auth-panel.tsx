@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Models } from "appwrite";
 import { ID } from "appwrite";
-import { ArrowLeft, Eye, EyeOff, LockKeyhole, LogOut, Mail, ShieldCheck, UserRound, X } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, HeartHandshake, LockKeyhole, LogOut, Mail, ShieldCheck, UserRound, X } from "lucide-react";
 import { appwriteAccount } from "@/lib/appwrite";
 import { getMemberProfile, saveMemberProfile } from "@/lib/social";
 
@@ -134,7 +134,7 @@ export default function AuthPanel() {
             </button>
             <div className="relative flex items-center gap-3">
               <div className="grid h-[58px] w-[58px] shrink-0 place-items-center rounded-[19px] border border-white/25 bg-white p-2 shadow-lg shadow-emerald-950/15">
-                <img src="/sanad-mark.svg" alt="شعار سند" className="h-full w-full object-contain"/>
+                <HeartHandshake size={34} strokeWidth={2.1} className="text-[#16845d]"/>
               </div>
               <div className="min-w-0">
                 <p className="text-[11px] font-bold tracking-wide text-emerald-50/85">مساحة تجمعنا</p>
