@@ -64,7 +64,7 @@ test("rankMatches: missing comparison fields are omitted from the denominator", 
     city: "",
     availability: "",
     terms: "",
-    remote: true,
+    remote: false,
   });
 
   const matches = rankMatches(source, [candidate]);
@@ -92,7 +92,7 @@ test("rankMatches: results are sorted by descending score", () => {
   const partial = listing({
     id: "partial",
     kind: "offer",
-    category: "أخرى",
+    category: "تصميم",
     skills: [],
     city: "مدينة أخرى",
     availability: "",
