@@ -3,6 +3,8 @@ name: Deploy SANAD Backblaze media function
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * 0'
   push:
     branches: [feature/sanad-images-only-b2]
   pull_request:
@@ -21,6 +23,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -64,3 +67,29 @@ jobs:
           B2_S3_ENDPOINT: https://s3.eu-central-003.backblazeb2.com
           B2_REGION: eu-central-003
         run: node functions/media-storage/test-storage.mjs
+
+  cleanup-orphaned-media:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install media storage dependencies
+        run: npm install --prefix functions/media-storage --omit=dev
+      - name: Remove only unreferenced post images older than seven days
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
+          APPWRITE_PROJECT_ID: 6b263b09001dc986c50a
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          B2_BUCKET_NAME: sanad-community-media
+          B2_S3_ENDPOINT: https://s3.eu-central-003.backblazeb2.com
+          B2_REGION: eu-central-003
+          CLEANUP_RETENTION_DAYS: "7"
+          CLEANUP_DRY_RUN: "false"
+        run: node functions/media-storage/cleanup-orphaned-media.mjs
