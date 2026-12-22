@@ -396,7 +396,7 @@ The inspected `functions/media-storage/index.js` action contract is `create-uplo
 - [x] Finish source-derived column metadata extraction for all 22 tables, including types, lengths, array/enum shapes, indexes and declared permissions. Live Appwrite metadata remains unverified because its API is suspended.
 - [x] Complete a route/component/library/workflow source sweep for direct and indirect backend dependencies.
 - [x] Add a behavior matrix for auth, feed ranking, matching, social, messaging, collaboration, support, notifications, media and moderation.
-- [x] Add executable regression coverage for matching, feed ranking, SQLite schema, collaboration/reviews, messaging, support, usernames and media rules: 94 assertions pass in GitHub Actions; time-dependent feed tests use a fixed mock clock.
+- [x] Add executable regression coverage for matching, feed ranking, SQLite schema, collaboration/reviews, messaging, support, usernames and media rules: 103 test cases pass in GitHub Actions; time-dependent feed tests use a fixed mock clock.
 - [x] Isolate exact production feed-ranking, collaboration/review, username, social-post media, profile-image, B2 media and messaging/support rules into pure testable modules without changing the current UI.
 - [x] Research no-card API, database, identity, email and media options; see `docs/architecture/SANAD-NO-CARD-PROVIDER-ASSESSMENT.md`.
 - [x] GitHub Pages static build and targeted ESLint passed on multiple migration commits; rerun them after the latest support/profile-media test additions. Repository-wide lint reports four existing `require()` errors in legacy schema scripts, which remain unchanged.
