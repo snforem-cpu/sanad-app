@@ -116,3 +116,11 @@ The following items have since been completed in the user's actual accounts; thi
 - The service-account JSON is held only as a GitHub Actions secret. It must never be committed, printed in logs, or shared in chat. Rotate the key immediately if exposure is suspected.
 
 Still unverified: Firebase Spark email/password provider configuration and end-to-end browser authentication; B2 key permissions and complete media flows; encrypted D1 backups and a successful restore; quota alerts/behavior; full API parity; and end-to-end tests with two fresh accounts. No live frontend adapter has been switched, no trial accounts/data have been restored, and no production deployment has occurred.
+
+
+### Firebase Authentication provisioning follow-up — 23 December 2026
+
+- Added a root `firebase.json` on the migration branch with only `auth.providers.emailPassword: true`; no Google, anonymous, phone or other sign-in providers are enabled by this configuration.
+- Added a CI deployment step using Google Application Default Credentials to run `firebase deploy --only auth`, followed by a read-only configuration check.
+- The first automated deployment attempt did not complete: Firebase CLI reported that no Firebase Web App exists and attempted to create a default Web App. The service account's current Firebase Authentication Admin role does not include `firebase.clients.create`, which is required to add a Firebase app. Do not grant the broad Firebase Admin role as a shortcut; it includes billing-plan update permission. The narrow unblock is to create the SANAD Web App once in Firebase Console, then rerun the workflow. The service account already has Firebase Authentication Admin for the Auth configuration operation itself.
+- Until the Web App exists and the deployment/readback pass, email/password authentication is **not yet verified as enabled**. Do not connect the browser UI to Firebase yet.
