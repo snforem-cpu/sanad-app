@@ -93,11 +93,10 @@ export default {
       const contentType = request.headers.get("Content-Type") || "";
       const purpose = request.headers.get("X-Media-Purpose") || "post";
       const isImage = contentType.startsWith("image/");
-      const isVideo = ["video/mp4", "video/webm", "video/quicktime"].includes(contentType);
-      if (!isImage && !(purpose === "post" && isVideo)) {
-        return json({ error: "Only supported image and video formats are accepted." }, 415, origin);
+      if (!isImage) {
+        return json({ error: "Only image uploads are currently accepted." }, 415, origin);
       }
-      const maxBytes = purpose === "avatar" ? 8 * 1024 * 1024 : isVideo ? 25 * 1024 * 1024 : 35 * 1024 * 1024;
+      const maxBytes = purpose === "avatar" ? 8 * 1024 * 1024 : 35 * 1024 * 1024;
       const announcedSize = Number(request.headers.get("X-File-Size") || 0);
       if (announcedSize > maxBytes) return json({ error: "File exceeds the allowed size." }, 413, origin);
       if (!request.body) return json({ error: "Empty upload." }, 400, origin);
