@@ -1,4 +1,5 @@
 name: Deploy SANAD Backblaze media function
+# Runs only on this review branch until the PR is merged.
 
 on:
   workflow_dispatch:
