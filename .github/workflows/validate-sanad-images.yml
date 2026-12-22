@@ -31,4 +31,4 @@ jobs:
       - name: Lint only changed application files
         run: npx eslint src/app/community/page.tsx src/app/profile/page.tsx src/components/social-post-composer.tsx src/components/social-post-media.tsx src/lib/media-storage.ts src/lib/social.ts
       - name: Check media function JavaScript syntax
-        run: node --check functions/media-storage/index.js && node --check functions/media-storage/configure-cors.mjs && node --check functions/media-storage/test-storage.mjs && node --check functions/media-storage/cleanup-orphaned-media.mjs && node --check scripts/deploy-media-function.mjs
+        run: node --check functions/media-storage/index.js && node --check functions/media-storage/configure-cors.mjs && node --check functions/media-storage/test-storage.mjs && node --check functions/media-storage/test-public-view.mjs && node --check functions/media-storage/cleanup-orphaned-media.mjs && node --check scripts/deploy-media-function.mjs
