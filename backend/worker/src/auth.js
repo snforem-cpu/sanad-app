@@ -30,7 +30,7 @@ export function resetFirebaseJwksCacheForTests() {
 
 export async function verifyFirebaseIdToken(token, projectId, options = {}) {
   if (!projectId) return { ok: false, reason: "not_configured" };
-  if (typeof token !== "string") return { ok: false, reason: "invalid_token" };
+  if (typeof token !== "string" || token.length > 8192) return { ok: false, reason: "invalid_token" };
   const parts = token.split(".");
   if (parts.length !== 3 || parts.some(part => !part)) return { ok: false, reason: "invalid_token" };
 
@@ -86,8 +86,11 @@ export async function verifyFirebaseIdToken(token, projectId, options = {}) {
     typeof payload.sub !== "string" ||
     payload.sub.length < 1 ||
     payload.sub.length > 128 ||
+    !Number.isFinite(Number(payload.exp)) ||
     Number(payload.exp) <= nowSeconds ||
+    !Number.isFinite(Number(payload.iat)) ||
     Number(payload.iat) > nowSeconds + 300 ||
+    !Number.isFinite(Number(payload.auth_time)) ||
     Number(payload.auth_time) > nowSeconds + 300 ||
     (payload.user_id && payload.user_id !== payload.sub)
   ) {
