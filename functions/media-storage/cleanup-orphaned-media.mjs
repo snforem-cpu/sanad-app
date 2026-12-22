@@ -17,15 +17,19 @@ const s3 = new S3Client({
 });
 const headers = { "X-Appwrite-Project": projectId, "X-Appwrite-Key": apiKey };
 const referenced = new Set();
-let offset = 0;
+let cursorAfter;
 const pageSize = 100;
+const scanWatermark = new Date(Date.now() - 1000).toISOString();
 
 try {
   // Build a complete reference set before considering any deletion.
   while (true) {
     const url = new URL(endpoint + "/tablesdb/sanad/tables/social_posts/rows");
     url.searchParams.append("queries[]", JSON.stringify({ method: "limit", values: [pageSize] }));
-    url.searchParams.append("queries[]", JSON.stringify({ method: "offset", values: [offset] }));
+    url.searchParams.append("queries[]", JSON.stringify({ method: "lessThan", attribute: "$createdAt", values: [scanWatermark] }));
+    url.searchParams.append("queries[]", JSON.stringify({ method: "orderAsc", attribute: "$createdAt", values: [] }));
+    url.searchParams.append("queries[]", JSON.stringify({ method: "orderAsc", attribute: "$id", values: [] }));
+    if (cursorAfter) url.searchParams.append("queries[]", JSON.stringify({ method: "cursorAfter", values: [cursorAfter] }));
     const response = await fetch(url, { headers });
     if (!response.ok) throw new Error("Could not read social_posts page at offset " + offset + " (HTTP " + response.status + "). Cleanup aborted.");
     const page = await response.json();
@@ -39,7 +43,8 @@ try {
       for (const key of keys) if (typeof key === "string" && key) referenced.add(key);
     }
     if (rows.length < pageSize) break;
-    offset += rows.length;
+    cursorAfter = rows[rows.length - 1].$id;
+    if (!cursorAfter) throw new Error("A post row had no ID; cleanup aborted.");
   }
 
   const cutoff = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
