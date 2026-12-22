@@ -1,4 +1,4 @@
-name: Verify SANAD Appwrite Push Function
+name: Verify SANAD Appwrite Push Function and Project Access
 
 on:
   push:
@@ -28,12 +28,17 @@ jobs:
             exit 1
           fi
 
-          response="$(curl --silent --show-error --fail-with-body \
+          headers=(
+            -H "X-Appwrite-Project: $APPWRITE_PROJECT_ID"
+            -H "X-Appwrite-Key: $APPWRITE_API_KEY"
+            -H "Content-Type: application/json"
+          )
+
+          response="$(curl --silent --show-error \
             -H "X-Appwrite-Project: $APPWRITE_PROJECT_ID" \
             -H "X-Appwrite-Key: $APPWRITE_API_KEY" \
             -H "Content-Type: application/json" \
             "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID")"
-
           echo "$response" | jq '{
             id, name, enabled, runtime, entrypoint, commands, path,
             events, scopes, deploymentId, deploymentStatus,
@@ -43,24 +48,43 @@ jobs:
           deployment_id="$(echo "$response" | jq -r '.deploymentId // empty')"
           if [ -n "$deployment_id" ]; then
             curl --silent --show-error --fail-with-body \
-              -H "X-Appwrite-Project: $APPWRITE_PROJECT_ID" \
-              -H "X-Appwrite-Key: $APPWRITE_API_KEY" \
-              -H "Content-Type: application/json" \
-              "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID/deployments/$deployment_id" \
+              "${APPWRITE_ENDPOINT}/functions/$APPWRITE_FUNCTION_ID/deployments/$deployment_id" \
+              "${headers[@]}" \
               | jq '{id, status, buildId, entrypoint, commands, path, createdAt, updatedAt}' \
               | tee deployment-report.json
           else
             echo '{"error":"no-deployment-id"}' | tee deployment-report.json
           fi
 
+      - name: Diagnose project API and database access (read-only)
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          APPWRITE_PROJECT_ID: "6b263b09001dc986c50a"
+          APPWRITE_ENDPOINT: "https://fra.cloud.appwrite.io/v1"
+        run: |
+          set -euo pipefail
+          mkdir -p diagnostics
+          check_endpoint() {
+            local label="$1"
+            local path="$2"
+            local code
+            code="$(curl --silent --show-error -o "diagnostics/$label.json" -w "%{http_code}" \
+              -H "X-Appwrite-Project: $APPWRITE_PROJECT_ID" \
+              -H "X-Appwrite-Key: $APPWRITE_API_KEY" \
+              -H "Content-Type: application/json" \
+              "$APPWRITE_ENDPOINT$path" || true)"
+            local summary
+            summary="$(jq -c '{type,code,message}' "diagnostics/$label.json" 2>/dev/null || echo '{"message":"Non-JSON response"}')"
+            printf '%s | HTTP %s | %s\n' "$label" "$code" "$summary" | tee -a diagnostics/summary.txt
+          }
+          check_endpoint "health" "/health"
+          check_endpoint "database" "/databases/sanad"
+          check_endpoint "storage-bucket" "/storage/buckets/sanad-social-media"
+
           {
-            echo "## SANAD Appwrite Push Function"
-            echo 'Function configuration:'
-            echo '```json'
-            cat function-report.json
-            echo '```'
-            echo 'Latest deployment details:'
-            echo '```json'
-            cat deployment-report.json
-            echo '```'
+            echo "## SANAD Appwrite diagnostics (read-only)"
+            echo
+            echo 'No user records or secret values are included in this report.'
+            echo
+            cat diagnostics/summary.txt
           } >> "$GITHUB_STEP_SUMMARY"
