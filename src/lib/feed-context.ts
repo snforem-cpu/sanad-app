@@ -1,4 +1,4 @@
-import { normalize, splitTopics, type FeedContext } from "./feed-ranking";
+import { normalize, splitTopics, type FeedContext } from "./feed-ranking.ts";
 
 type FollowRow = { ownerId: string };
 type QuestionFollowRow = { listingId: string };
