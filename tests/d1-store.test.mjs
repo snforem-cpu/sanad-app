@@ -13,8 +13,8 @@ class FakeD1Binding {
     return {
       bind(...params) {
         return {
-          first: async () => db.prepare(sql).get(...params) ?? null,
-          all: async () => ({ results: db.prepare(sql).all(...params) }),
+          first: async () => { const row = db.prepare(sql).get(...params); return row ? { ...row } : null; },
+          all: async () => ({ results: db.prepare(sql).all(...params).map(row => ({ ...row })) }),
           run: async () => {
             const result = db.prepare(sql).run(...params);
             return { success: true, meta: { changes: result.changes } };
