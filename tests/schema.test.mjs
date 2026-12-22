@@ -84,3 +84,19 @@ test("JSON media and array fields default to valid empty arrays", () => {
   assert.throws(() => db.prepare("INSERT INTO social_posts(id,owner_id,owner_name,media_keys_json,created_at_value) VALUES(?,?,?,?,?)").run("p2","u1","Member","not-json","2026-12-22T00:00:00.000Z"), /CHECK constraint failed/);
   db.close();
 });
+
+test("indexes cover hot follower and mutual-block lookup paths", () => {
+  const db = database();
+  const indexes = db.prepare("SELECT name FROM sqlite_master WHERE type='index'").all().map(row => row.name);
+  for (const name of [
+    "question_followers_listing_idx",
+    "question_followers_user_idx",
+    "user_blocks_blocked_idx",
+    "user_blocks_blocker_idx",
+    "social_follows_follower_idx",
+    "social_posts_owner_created_idx",
+    "messages_conversation_created_idx",
+    "notifications_recipient_created_idx",
+  ]) assert.ok(indexes.includes(name), `missing index: ${name}`);
+  db.close();
+});
