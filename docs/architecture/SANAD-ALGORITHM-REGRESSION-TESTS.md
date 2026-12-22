@@ -17,7 +17,7 @@ The Node.js built-in test runner now exercises the production matching module, t
 - profile matching from interests, city, and remote availability;
 - the existing six-result cap.\n\nFeed ranking coverage also checks Arabic normalization and topic splitting, recency buckets, following preference without gating, topic affinity, unseen-post exploration, creator-exposure balancing, followed-original shares, recent engagement momentum, best-effort creator diversification when alternative creators remain (including the fallback behavior when only two creators exist), active/completed ordering, followed listings, city/remote preference without filtering, and mixed community feeds with and without personalization.
 
-The current suite contains 103 test cases across matching, feed ranking, schema, collaboration/reviews, messaging, support, usernames, social-post uploads, profile images and B2 media rules. Run locally with Node.js 22:
+The current suite contains 109 test cases across matching, feed ranking, schema and internal reliability tables, collaboration/reviews, messaging, support, usernames, social-post uploads, profile images and B2 media rules. Run locally with Node.js 22:
 
 ```bash
 npm run test
@@ -48,3 +48,6 @@ The migration workflow installs dependencies, runs the regression suite, lints e
 - Media: post composer count/size/image-only limits, profile avatar/cover 8 MiB limit, B2 image MIME/35 MiB signed upload limit, public key validation and owner-only delete prefix.
 
 These tests validate the pure production rules, not live provider integration or two-account browser flows.
+
+
+The schema suite applies both SQL migrations and covers the seven backend-only reliability tables: atomic username reservations, durable notification outbox, rate limits, idempotency records, B2 upload intents, push subscriptions and background jobs. The latest verified run passed 109 of 109 test cases.
