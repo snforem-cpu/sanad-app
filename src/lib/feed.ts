@@ -2,8 +2,9 @@
 import { ID, Permission, Query, Role, TablesDB } from "appwrite";
 import type { Models } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
-import { getMemberProfile, type SocialPost } from "@/lib/social";
-import type { Listing } from "@/lib/matching";
+import { getMemberProfile } from "@/lib/social";
+import { normalize, splitTopics, rankSocialFeed, rankListingFeed, rankCommunityFeed } from "@/lib/feed-ranking";
+import type { FeedContext } from "@/lib/feed-ranking";
 
 const db = new TablesDB(appwriteClient);
 const DATABASE_ID = "sanad";
@@ -14,12 +15,6 @@ type FeedEvent = Models.Row & {
   userId: string; eventType: string; targetType: string; targetId: string;
   ownerId: string; city: string; topics: string; createdAt: string;
 };
-export type FeedContext = {
-  userId: string; city: string; interests: string[];
-  following: Set<string>; followedListings: Set<string>; topicWeights: Map<string, number>;
-  seenPostIds: Set<string>; ownerImpressions: Map<string, number>;
-};
-
 export async function loadFeedContext(): Promise<FeedContext | null> {
   try {
     const user = await appwriteAccount.get();
@@ -90,5 +85,5 @@ export async function recordFeedEvent(input: {
   }
 }
 
-export { rankSocialFeed, rankListingFeed, rankCommunityFeed } from "@/lib/feed-ranking";
+export { rankSocialFeed, rankListingFeed, rankCommunityFeed };
 export type { FeedContext, CommunityFeedEntry, SocialEngagement } from "@/lib/feed-ranking";
