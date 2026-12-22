@@ -34,9 +34,9 @@ if (check.ok) {
 }
 
 const secretVars = [
-  { key: "APPWRITE_API_KEY", value: apiKey, secret: true },
-  { key: "APPWRITE_PROJECT_ID", value: projectId, secret: false },
-  { key: "APPWRITE_ENDPOINT", value: endpoint, secret: false },
+  { key: "SANAD_API_KEY", value: apiKey, secret: true },
+  { key: "SANAD_PROJECT_ID", value: projectId, secret: false },
+  { key: "SANAD_ENDPOINT", value: endpoint, secret: false },
   { key: "B2_KEY_ID", value: process.env.B2_KEY_ID, secret: true },
   { key: "B2_APPLICATION_KEY", value: process.env.B2_APPLICATION_KEY, secret: true },
 ];
@@ -120,11 +120,37 @@ function run(command, args, extraEnv = {}) {
   if (result.status !== 0) throw new Error(`${command} exited with status ${result.status}`);
 }
 
+async function syncFunctionVariables() {
+  const variablesUrl = endpoint + "/functions/" + encodeURIComponent(functionId) + "/variables";
+  const listResponse = await fetch(variablesUrl, { headers });
+  if (!listResponse.ok) throw new Error("Could not list Appwrite function variables (HTTP " + listResponse.status + ").");
+  const payload = await listResponse.json();
+  const existing = Array.isArray(payload.variables) ? payload.variables : [];
+  const desired = [...secretVars, ...plainVars];
+  for (const variable of desired) {
+    const current = existing.find(item => item.key === variable.key);
+    const url = current ? variablesUrl + "/" + encodeURIComponent(current.$id) : variablesUrl;
+    const response = await fetch(url, {
+      method: current ? "PUT" : "POST",
+      headers,
+      body: JSON.stringify(variable),
+    });
+    if (!response.ok) throw new Error("Could not sync Appwrite variable " + variable.key + " (HTTP " + response.status + ").");
+  }
+  for (const obsolete of existing.filter(item => ["APPWRITE_API_KEY", "APPWRITE_PROJECT_ID", "APPWRITE_ENDPOINT"].includes(item.key))) {
+    const response = await fetch(variablesUrl + "/" + encodeURIComponent(obsolete.$id), { method: "DELETE", headers });
+    if (!response.ok && response.status !== 404) throw new Error("Could not remove obsolete Appwrite variable " + obsolete.key + " (HTTP " + response.status + ").");
+  }
+  console.log("Verified Appwrite function variables: " + desired.map(item => item.key).join(", "));
+}
+
 try {
   run("appwrite", ["client", "--endpoint", endpoint, "--project-id", projectId, "--key", apiKey]);
-  run("appwrite", ["push", "functions", "--function-id", functionId, "--force"], {
-    APPWRITE_REASON: `Deploy SANAD Backblaze media function from ${process.env.GITHUB_SHA || "manual workflow"}`,
-  });
+  const pushArgs = ["push", "functions", "--function-id", functionId, "--force"];
+  const pushEnv = { APPWRITE_REASON: "Deploy SANAD Backblaze media function from " + (process.env.GITHUB_SHA || "manual workflow") };
+  run("appwrite", pushArgs, pushEnv);
+  await syncFunctionVariables();
+  run("appwrite", pushArgs, pushEnv);
   console.log("Appwrite function deployment completed. Secret values were not printed.");
 } finally {
   await rm(configPath, { force: true });
