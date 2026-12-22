@@ -268,7 +268,7 @@ See `docs/architecture/SANAD-ALGORITHM-REGRESSION-TESTS.md` for the exact covera
 
 ## 11. Current migration gates
 
-- [x] Matching, feed, schema, collaboration/reviews, messaging, support, username and media regression suites added (103 test cases; latest head rerun pending).
+- [x] Matching, feed, schema, collaboration/reviews, messaging, support, username and media regression suites added (103 test cases; latest workflow passed).
 - [x] Targeted lint of migration-touched files passing.
 - [ ] GitHub Pages static build must pass on the current migration head after the feed type-preservation correction.
 - [ ] Add domain-level test suites for all remaining features and authorization boundaries.
