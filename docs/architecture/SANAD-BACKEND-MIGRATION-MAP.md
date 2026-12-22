@@ -400,3 +400,44 @@ The inspected `functions/media-storage/index.js` action contract is `create-uplo
 - [ ] Select the target provider only after those gates; no provider has been provisioned and no backend replacement has begun.
 
 **Preservation gate:** do not remove Appwrite dependencies, alter UI components, change routes, modify the main branch, deploy a replacement, or delete any source feature until the full inventory and behavior matrix are complete and the replacement passes parity tests on this migration branch. The five trial accounts and their trial data are not migration targets, as explicitly requested; all new member activity will begin on the replacement backend.
+
+
+## 11. Detailed schema and parity specification completed
+
+A dedicated source-derived contract is now available at:
+
+`docs/architecture/SANAD-SCHEMA-AND-PARITY-SPEC.md`
+
+It records:
+- all 22 tables and declared column types, lengths, arrays/enums and required/optional flags as inferred from the exact setup-script calls;
+- all declared indexes and unique constraints;
+- table-level permission defaults and runtime row-level authorization rules;
+- runtime-only fields and special values, including `social_posts.mediaKeys`, the `direct` conversation sentinel, pseudonymous content-view identifiers and all notification types;
+- browser SDK callsites, routes/components that consume them, operational workflows, function action names, push event triggers, B2 media signing/cleanup, and secrets that must remain private;
+- a domain-by-domain behavior parity matrix covering all current application capabilities and critical negative/security cases.
+
+### Additional source-audit conclusions
+
+- Every route, component, library and workflow visible in the repository tree has now been reviewed for direct Appwrite SDK/API coupling or indirect use of the backend-facing domain modules. The remaining non-Appwrite modules (`matching.ts`, `feedback.ts`, `sample-data.ts`, layout and presentational components) do not instantiate a backend client.
+- `src/components/suggested-members.tsx` was a direct TablesDB consumer hidden in the UI layer; it is explicitly included in the replacement boundary.
+- The `admin` page keeps its signed admin session in browser `sessionStorage`; the replacement must preserve the current session behavior while protecting the server-side secret and token signing key.
+- The Appwrite push function is triggered by six database events: message row create, reply row create, listing row update, notification row create, collaboration row create and collaboration row update. The replacement event system must cover each event, and retain durable in-app notification rows independently of push delivery.
+- The current weekly orphan cleanup runs on Sunday at 03:17 UTC and deletes only unreferenced post images older than seven days after the workflow's configured checks. A replacement cleanup job must retain conservative dry-run/retention safeguards.
+- The existing social bucket allowlist includes video extensions, but the actual current composer rejects non-image files. Preserve the current product behavior (images only); do not re-enable video merely because the bucket accepts those extensions.
+- The repository's `package.json` currently has build/lint scripts but no test runner or test script. The parity matrix is therefore a specification; executable regression tests still need to be added before any backend implementation.
+
+### Checklist update
+
+- [x] Exact declared columns/types/lengths/arrays/enums/requiredness extracted from all four schema scripts.
+- [x] Declared indexes and unique constraints extracted.
+- [x] Table permission defaults and runtime row-level permission patterns documented.
+- [x] Runtime-only columns, values and cross-table assumptions documented.
+- [x] Direct SDK/API callsites reviewed across routes, components, libraries and workflows.
+- [x] Messaging, support, media, push triggers, scheduled cleanup and admin-secret handling traced.
+- [x] Behavior-parity test matrix drafted for all existing domains.
+- [ ] Add executable fixtures and regression tests (not yet present in package scripts).
+- [ ] Capture visual screenshots of current reference routes/states (source audit only; no visual baseline captured).
+- [ ] Validate replacement provider, no-card signup, quota exhaustion behavior, B2 permissions, backups and restore.
+- [ ] Select/provision a backend and implement adapter only after the remaining validation gates.
+
+**Important limitation:** because the Appwrite project API is suspended, the schema above is extracted from repository setup scripts and runtime source, not queried from the live Appwrite database. Existing deployed columns/indexes may differ from the scripts. The live schema remains unverified and must not be represented as verified.
