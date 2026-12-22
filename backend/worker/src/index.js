@@ -1,0 +1,281 @@
+import { verifyFirebaseIdToken } from "./auth.js";
+import { createD1Store } from "./d1.js";
+import { bearerToken, buildCorsHeaders, errorResponse, jsonResponse, parseAllowedOrigins } from "./http.js";
+import { normalizeUsername, validateUsername } from "./username.js";
+
+const DEFAULT_ALLOWED_ORIGINS = ["https://snforem-cpu.github.io"];
+const MAX_PROFILE_BODY_BYTES = 16 * 1024;
+
+function serializePublicProfile(row) {
+  if (!row) return null;
+  return {
+    $id: row.id,
+    $createdAt: row.created_at,
+    $updatedAt: row.updated_at || null,
+    userId: row.user_id,
+    username: row.username || "",
+    displayName: row.display_name || "عضو سند",
+    bio: row.bio || "",
+    city: row.city || "",
+    interests: row.interests || "",
+    website: row.website || "",
+    avatarId: row.avatar_id || "",
+    coverId: row.cover_id || "",
+    pinnedPostId: row.pinned_post_id || "",
+  };
+}
+
+async function authenticate(request, env) {
+  const token = bearerToken(request);
+  if (!token) return { ok: false, unavailable: false };
+  if (!env.FIREBASE_PROJECT_ID) return { ok: false, unavailable: true };
+  const result = await verifyFirebaseIdToken(token, env.FIREBASE_PROJECT_ID);
+  if (!result.ok) return { ok: false, unavailable: result.reason === "provider_unavailable" };
+  return { ok: true, identity: result.identity };
+}
+
+async function readJson(request) {
+  const text = await request.text();
+  if (new TextEncoder().encode(text).length > MAX_PROFILE_BODY_BYTES) return { ok: false, tooLarge: true };
+  try {
+    const value = text ? JSON.parse(text) : {};
+    if (!value || typeof value !== "object" || Array.isArray(value)) return { ok: false };
+    return { ok: true, value };
+  } catch {
+    return { ok: false };
+  }
+}
+
+function boundedText(value, maxLength, fallback = "") {
+  const text = value === undefined || value === null ? fallback : String(value);
+  return text.trim().slice(0, maxLength);
+}
+
+async function getProfileByUsername(store, username) {
+  const current = await store.first(
+    "SELECT * FROM user_profiles WHERE username = ? COLLATE NOCASE LIMIT 1",
+    [username],
+  );
+  if (current) return { row: current, matchedAlias: false };
+  const alias = await store.first(
+    "SELECT user_id FROM username_aliases WHERE username = ? COLLATE NOCASE LIMIT 1",
+    [username],
+  );
+  if (!alias) return { row: null, matchedAlias: false };
+  const row = await store.first("SELECT * FROM user_profiles WHERE user_id = ? LIMIT 1", [alias.user_id]);
+  return { row, matchedAlias: Boolean(row) };
+}
+
+async function updateOwnProfile(store, identity, body) {
+  const existing = await store.first("SELECT * FROM user_profiles WHERE user_id = ? LIMIT 1", [identity.uid]);
+  const username = normalizeUsername(body.username ?? existing?.username ?? "");
+  if (!validateUsername(username)) {
+    return { status: 400, body: { ok: false, error: { code: "invalid_username", message: "اسم المستخدم يجب أن يبدأ بحرف إنجليزي ويتكون من 3 إلى 24 حرفاً أو رقماً أو _." } } };
+  }
+
+  const reservation = await store.first("SELECT user_id FROM username_reservations WHERE username = ? LIMIT 1", [username]);
+  const currentOwner = await store.first("SELECT user_id FROM user_profiles WHERE username = ? COLLATE NOCASE LIMIT 1", [username]);
+  const aliasOwner = await store.first("SELECT user_id FROM username_aliases WHERE username = ? COLLATE NOCASE LIMIT 1", [username]);
+  for (const owner of [reservation?.user_id, currentOwner?.user_id, aliasOwner?.user_id]) {
+    if (owner && owner !== identity.uid) {
+      return { status: 409, body: { ok: false, error: { code: "username_taken", message: "اسم المستخدم مستخدم أو محجوز بالفعل." } } };
+    }
+  }
+
+  const displayName = boundedText(body.displayName, 80, existing?.display_name || identity.name || "عضو سند");
+  const bio = boundedText(body.bio, 500, existing?.bio || "");
+  const city = boundedText(body.city, 100, existing?.city || "");
+  const interests = boundedText(body.interests, 500, existing?.interests || "");
+  const website = boundedText(body.website, 200, existing?.website || "");
+  if (!displayName) {
+    return { status: 400, body: { ok: false, error: { code: "invalid_display_name", message: "يرجى إدخال الاسم المعروض." } } };
+  }
+  if (String(body.displayName ?? existing?.display_name ?? identity.name ?? "").length > 80 ||
+      String(body.bio ?? existing?.bio ?? "").length > 500 ||
+      String(body.city ?? existing?.city ?? "").length > 100 ||
+      String(body.interests ?? existing?.interests ?? "").length > 500 ||
+      String(body.website ?? existing?.website ?? "").length > 200) {
+    return { status: 400, body: { ok: false, error: { code: "profile_field_too_long", message: "أحد حقول الملف الشخصي تجاوز الحد المسموح." } } };
+  }
+
+  const now = new Date().toISOString();
+  const operations = [];
+  const oldUsername = existing?.username ? normalizeUsername(existing.username) : "";
+  if (oldUsername && oldUsername !== username) {
+    const oldReservation = await store.first("SELECT user_id FROM username_reservations WHERE username = ? LIMIT 1", [oldUsername]);
+    const oldAlias = await store.first("SELECT user_id FROM username_aliases WHERE username = ? COLLATE NOCASE LIMIT 1", [oldUsername]);
+    if ((oldReservation && oldReservation.user_id !== identity.uid) || (oldAlias && oldAlias.user_id !== identity.uid)) {
+      return { status: 409, body: { ok: false, error: { code: "username_reservation_conflict", message: "تعذر الاحتفاظ باسم المستخدم السابق." } } };
+    }
+    if (oldReservation) {
+      operations.push({
+        sql: "UPDATE username_reservations SET reservation_type = 'alias' WHERE username = ? AND user_id = ?",
+        params: [oldUsername, identity.uid],
+      });
+    } else {
+      operations.push({
+        sql: "INSERT INTO username_reservations(username,user_id,reservation_type) VALUES(?,?,'alias')",
+        params: [oldUsername, identity.uid],
+      });
+    }
+    operations.push({
+      sql: "INSERT INTO username_aliases(id,username,user_id,created_at_value) VALUES(?,?,?,?) ON CONFLICT(username) DO NOTHING",
+      params: [crypto.randomUUID(), oldUsername, identity.uid, now],
+    });
+  }
+
+  if (reservation?.user_id === identity.uid) {
+    operations.push({
+      sql: "UPDATE username_reservations SET reservation_type = 'current' WHERE username = ? AND user_id = ?",
+      params: [username, identity.uid],
+    });
+  } else {
+    operations.push({
+      sql: "INSERT INTO username_reservations(username,user_id,reservation_type) VALUES(?,?,'current')",
+      params: [username, identity.uid],
+    });
+  }
+
+  const upsertProfileSql =
+    "INSERT INTO user_profiles(" +
+    "id,user_id,username,display_name,bio,city,interests,website,avatar_id,cover_id,email,phone,pinned_post_id,updated_at" +
+    ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) " +
+    "ON CONFLICT(user_id) DO UPDATE SET " +
+    "username=excluded.username,display_name=excluded.display_name,bio=excluded.bio," +
+    "city=excluded.city,interests=excluded.interests,website=excluded.website," +
+    "email=excluded.email,updated_at=excluded.updated_at";
+  operations.push({
+    sql: upsertProfileSql,
+    params: [
+      identity.uid,
+      identity.uid,
+      username,
+      displayName,
+      bio,
+      city,
+      interests,
+      website,
+      existing?.avatar_id || "",
+      existing?.cover_id || "",
+      identity.email || existing?.email || "",
+      existing?.phone || null,
+      existing?.pinned_post_id || null,
+      now,
+    ],
+  });
+
+  try {
+    await store.batch(operations);
+  } catch (error) {
+    if (String(error?.message || "").includes("UNIQUE constraint failed")) {
+      return { status: 409, body: { ok: false, error: { code: "username_taken", message: "اسم المستخدم مستخدم أو محجوز بالفعل." } } };
+    }
+    throw error;
+  }
+  const saved = await store.first("SELECT * FROM user_profiles WHERE user_id = ? LIMIT 1", [identity.uid]);
+  return { status: 200, body: { ok: true, profile: serializePublicProfile(saved) } };
+}
+
+export async function handleRequest(request, env = {}) {
+  const origin = request.headers.get("Origin") || "";
+  const configuredOrigins = parseAllowedOrigins(env.ALLOWED_ORIGINS);
+  const allowedOrigins = configuredOrigins.length ? configuredOrigins : DEFAULT_ALLOWED_ORIGINS;
+  const cors = buildCorsHeaders(origin, allowedOrigins);
+
+  if (request.method === "OPTIONS") {
+    if (origin && !allowedOrigins.includes(origin)) {
+      return errorResponse("origin_not_allowed", "مصدر الطلب غير مسموح.", 403, cors);
+    }
+    return new Response(null, { status: 204, headers: cors });
+  }
+  if (origin && !allowedOrigins.includes(origin)) {
+    return errorResponse("origin_not_allowed", "مصدر الطلب غير مسموح.", 403, cors);
+  }
+  if (!env.DB) return errorResponse("database_unavailable", "الخدمة غير متاحة مؤقتاً.", 503, cors);
+
+  const store = createD1Store(env.DB);
+  const url = new URL(request.url);
+  const path = url.pathname.replace(new RegExp("/+$"), "") || "/";
+
+  try {
+    if (request.method === "GET" && path === "/health") {
+      await store.first("SELECT 1 AS ok");
+      return jsonResponse({ ok: true, service: "sanad-api", version: "v1" }, 200, cors);
+    }
+
+    if (request.method === "GET" && path === "/api/v1/session") {
+      const auth = await authenticate(request, env);
+      if (!auth.ok) {
+        return errorResponse(auth.unavailable ? "auth_provider_unavailable" : "unauthenticated",
+          auth.unavailable ? "خدمة تسجيل الدخول غير متاحة مؤقتاً." : "يرجى تسجيل الدخول أولاً.",
+          auth.unavailable ? 503 : 401, cors);
+      }
+      const profile = await store.first("SELECT * FROM user_profiles WHERE user_id = ? LIMIT 1", [auth.identity.uid]);
+      return jsonResponse({
+        ok: true,
+        identity: { $id: auth.identity.uid, email: auth.identity.email, name: auth.identity.name },
+        profile: serializePublicProfile(profile),
+      }, 200, cors);
+    }
+
+    if (request.method === "GET" && path === "/api/v1/profiles/username-availability") {
+      const auth = await authenticate(request, env);
+      if (!auth.ok) {
+        return errorResponse(auth.unavailable ? "auth_provider_unavailable" : "unauthenticated",
+          auth.unavailable ? "خدمة تسجيل الدخول غير متاحة مؤقتاً." : "يرجى تسجيل الدخول أولاً.",
+          auth.unavailable ? 503 : 401, cors);
+      }
+      const username = normalizeUsername(url.searchParams.get("username") || "");
+      if (!validateUsername(username)) return jsonResponse({ ok: true, valid: false, available: false }, 200, cors);
+      const reservation = await store.first("SELECT user_id FROM username_reservations WHERE username = ? LIMIT 1", [username]);
+      const current = await store.first("SELECT user_id FROM user_profiles WHERE username = ? COLLATE NOCASE LIMIT 1", [username]);
+      const alias = await store.first("SELECT user_id FROM username_aliases WHERE username = ? COLLATE NOCASE LIMIT 1", [username]);
+      const owners = [reservation?.user_id, current?.user_id, alias?.user_id].filter(Boolean);
+      const available = owners.every(owner => owner === auth.identity.uid);
+      return jsonResponse({ ok: true, valid: true, available }, 200, cors);
+    }
+
+    if (request.method === "GET" && path.startsWith("/api/v1/profiles/by-username/")) {
+      const username = normalizeUsername(decodeURIComponent(path.slice("/api/v1/profiles/by-username/".length)));
+      if (!validateUsername(username)) return errorResponse("invalid_username", "اسم المستخدم غير صالح.", 400, cors);
+      const result = await getProfileByUsername(store, username);
+      if (!result.row) return errorResponse("not_found", "الملف الشخصي غير موجود.", 404, cors);
+      return jsonResponse({ ok: true, profile: serializePublicProfile(result.row), matchedAlias: result.matchedAlias }, 200, cors);
+    }
+
+    if (request.method === "GET" && path.startsWith("/api/v1/profiles/")) {
+      const userId = decodeURIComponent(path.slice("/api/v1/profiles/".length));
+      if (!userId || userId.includes("/")) return errorResponse("not_found", "الملف الشخصي غير موجود.", 404, cors);
+      const profile = await store.first("SELECT * FROM user_profiles WHERE user_id = ? LIMIT 1", [userId]);
+      if (!profile) return errorResponse("not_found", "الملف الشخصي غير موجود.", 404, cors);
+      return jsonResponse({ ok: true, profile: serializePublicProfile(profile) }, 200, cors);
+    }
+
+    if (request.method === "PUT" && path === "/api/v1/me/profile") {
+      const auth = await authenticate(request, env);
+      if (!auth.ok) {
+        return errorResponse(auth.unavailable ? "auth_provider_unavailable" : "unauthenticated",
+          auth.unavailable ? "خدمة تسجيل الدخول غير متاحة مؤقتاً." : "يرجى تسجيل الدخول أولاً.",
+          auth.unavailable ? 503 : 401, cors);
+      }
+      const parsed = await readJson(request);
+      if (!parsed.ok) {
+        return errorResponse(parsed.tooLarge ? "request_too_large" : "invalid_json",
+          parsed.tooLarge ? "حجم الطلب أكبر من المسموح." : "صيغة البيانات غير صالحة.",
+          parsed.tooLarge ? 413 : 400, cors);
+      }
+      const result = await updateOwnProfile(store, auth.identity, parsed.value);
+      return jsonResponse(result.body, result.status, cors);
+    }
+
+    return errorResponse("not_found", "المسار غير موجود.", 404, cors);
+  } catch {
+    return errorResponse("internal_error", "حدث خطأ مؤقت. حاول مرة أخرى.", 500, cors);
+  }
+}
+
+export default {
+  fetch(request, env) {
+    return handleRequest(request, env);
+  },
+};
