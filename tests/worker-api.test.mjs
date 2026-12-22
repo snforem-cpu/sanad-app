@@ -8,7 +8,7 @@ import { resetFirebaseJwksCacheForTests } from "../backend/worker/src/auth.js";
 
 const PROJECT = "sanad-test-project";
 const ORIGIN = "https://snforem-cpu.github.io";
-const NOW = 1_800_000_000_000;
+const NOW = Date.now();
 const keyPair = await crypto.subtle.generateKey(
   { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1,0,1]), hash: "SHA-256" },
   true,
