@@ -126,7 +126,7 @@ export function rankListingFeed<TListing extends FeedListing>(items: TListing[],
 }
 
 export function rankCommunityFeed<TPost extends FeedSocialPost, TListing extends FeedListing>(posts: TPost[], questions: TListing[], context: FeedContext | null, engagement: Record<string, SocialEngagement> = {}): CommunityFeedEntry<TPost, TListing>[] {
-  const entries: CommunityFeedEntry[] = [
+  const entries: CommunityFeedEntry<TPost, TListing>[] = [
     ...posts.map(post => ({ type: "post" as const, id: post.$id, ownerId: post.ownerId, createdAt: post.createdAt, post })),
     ...questions.map(question => ({ type: "question" as const, id: question.id, ownerId: question.ownerId || question.id, createdAt: question.createdAt, question })),
   ];
