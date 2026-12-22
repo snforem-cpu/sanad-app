@@ -2,6 +2,10 @@ name: Deploy SANAD Backblaze media function
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/deploy-backblaze-function.yml'
 
 permissions:
   contents: read
