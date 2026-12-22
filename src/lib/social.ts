@@ -5,30 +5,12 @@ import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 import { createMemberNotification } from "@/lib/community";
 const db=new TablesDB(appwriteClient); const storage=new Storage(appwriteClient);
 const DATABASE_ID="sanad"; const POSTS="social_posts"; const FOLLOWS="social_follows"; const REACTIONS="social_reactions"; const COMMENTS="social_comments"; const BUCKET="sanad-social-media";
-const mediaWorkerUrl=()=>process.env.NEXT_PUBLIC_SANAD_MEDIA_WORKER_URL?.trim().replace(/\/+$/,"")||"";
-async function uploadMediaFile(file:File,purpose:"post"|"avatar"="post"):Promise<string>{
- const worker=mediaWorkerUrl();
- if(worker){
-  const session=await appwriteAccount.createJWT();
-  const response=await fetch(worker+"/upload",{method:"POST",headers:{Authorization:"Bearer "+session.jwt,"Content-Type":file.type,"X-File-Size":String(file.size),"X-Media-Purpose":purpose},body:file});
-  const result=await response.json().catch(()=>({error:"تعذر قراءة استجابة خدمة التخزين."})) as {id?:string;error?:string};
-  if(!response.ok||!result.id?.startsWith("r2:"))throw new Error(result.error||"تعذر رفع الملف إلى التخزين الجديد.");
-  return result.id;
- }
+async function uploadMediaFile(file:File):Promise<string>{
  const user=await appwriteAccount.get();
  const uploaded=await storage.createFile({bucketId:BUCKET,fileId:ID.unique(),file,permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
  return uploaded.$id;
 }
 async function deleteMediaFile(fileId:string){
- if(fileId.startsWith("r2:")){
-  const worker=mediaWorkerUrl();
-  if(!worker)throw new Error("رابط خدمة تخزين الوسائط غير مضبوط.");
-  const session=await appwriteAccount.createJWT();
-  const key=fileId.slice(3);
-  const response=await fetch(worker+"/delete/"+encodeURIComponent(key),{method:"DELETE",headers:{Authorization:"Bearer "+session.jwt}});
-  if(!response.ok)throw new Error("تعذر حذف الملف من التخزين الجديد.");
-  return;
- }
  await storage.deleteFile({bucketId:BUCKET,fileId});
 }
 
@@ -54,7 +36,7 @@ export async function listSocialPosts():Promise<SocialPost[]>{
  const hydrated=await hydrateSharedPosts(r.rows.filter(post=>!blockedIds.includes(post.ownerId)));
  return hydrated;
 }
-export async function createSocialPost(body:string,file?:File){const user=await appwriteAccount.get();let mediaId="",mediaType="";if(file){if(!file.type.startsWith("image/"))throw new Error("يمكن رفع الصور فقط في الوقت الحالي.");if(file.size>35*1024*1024)throw new Error("حجم الصورة يتجاوز 35 ميغابايت.");mediaId=await uploadMediaFile(file,"post");mediaType="image";}
+export async function createSocialPost(body:string,file?:File){const user=await appwriteAccount.get();let mediaId="",mediaType="";if(file){if(!file.type.startsWith("image/"))throw new Error("يمكن رفع الصور فقط في الوقت الحالي.");if(file.size>35*1024*1024)throw new Error("حجم الصورة يتجاوز 35 ميغابايت.");mediaId=await uploadMediaFile(file);mediaType="image";}
 try{const row=await db.createRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:ID.unique(),data:{ownerId:user.$id,ownerName:user.name||"عضو سند",ownerType:"member",body:body.trim(),mediaId,mediaType,sharedPostId:"",createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});return row;}catch(error){if(mediaId)try{await deleteMediaFile(mediaId);}catch{}throw error;}}
 export async function shareSocialPost(postId:string,caption=""){const user=await appwriteAccount.get();const selected=await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:postId});const sourceId=selected.sharedPostId||selected.$id;let original=selected;if(selected.sharedPostId){try{original=await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:sourceId});}catch{throw new Error("المنشور الأصلي لم يعد متاحاً للمشاركة.");}}if(original.ownerId!==user.$id&&await blockedBetween(user.$id,original.ownerId))throw new Error("لا يمكنك مشاركة هذا المنشور بسبب الحظر بين الحسابين.");const existing=await db.listRows<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,queries:[Query.equal("ownerId",[user.$id]),Query.equal("sharedPostId",[sourceId]),Query.limit(1)]});if(existing.rows[0])return existing.rows[0];const shared=await db.createRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:ID.unique(),data:{ownerId:user.$id,ownerName:user.name||"عضو سند",ownerType:"member",body:caption.trim(),mediaId:"",mediaType:"",sharedPostId:sourceId,createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
  await createMemberNotification({recipientId:original.ownerId,type:"social_share",title:"تمت مشاركة منشورك",body:(user.name||"أحد أعضاء سند")+" شارك منشورك على مساحته الشخصية.",targetType:"social_post",targetId:sourceId});return shared;}
@@ -73,7 +55,7 @@ export async function deleteSocialPost(postId:string){
  await db.deleteRow({databaseId:DATABASE_ID,tableId:POSTS,rowId:postId});
  if(post.mediaId)try{await deleteMediaFile(post.mediaId);}catch{/* post deletion remains successful if media cleanup fails */}
 }
-export function socialMediaUrl(fileId:string){if(fileId.startsWith("r2:")){const worker=mediaWorkerUrl();return worker?worker+"/media/"+encodeURIComponent(fileId.slice(3)):"";}return storage.getFileView({bucketId:BUCKET,fileId}).toString();}
+export function socialMediaUrl(fileId:string){return storage.getFileView({bucketId:BUCKET,fileId}).toString();}
 export async function getSocialCounts(postIds:string[]){
  const batches:string[][]=[];for(let i=0;i<postIds.length;i+=80)batches.push(postIds.slice(i,i+80));
  if(!batches.length)return {};
@@ -149,7 +131,7 @@ export async function saveMemberProfile(input:{username?:string;displayName:stri
 export async function uploadProfileImage(kind:"avatar"|"cover",file:File){
  const user=await appwriteAccount.get();if(!file.type.startsWith("image/"))throw new Error("يرجى اختيار صورة صالحة.");if(file.size>8*1024*1024)throw new Error("حجم الصورة يجب ألا يتجاوز 8 ميغابايت.");
  const existing=await getMemberProfile(user.$id);const oldId=kind==="avatar"?existing?.avatarId:existing?.coverId;
- const uploadedId=await uploadMediaFile(file,"avatar");
+ const uploadedId=await uploadMediaFile(file);
  const data={userId:user.$id,username:existing?.username||("member_"+user.$id.slice(0,8)),displayName:existing?.displayName||user.name||"عضو سند",bio:existing?.bio||"",city:existing?.city||"",interests:existing?.interests||"",website:existing?.website||"",avatarId:kind==="avatar"?uploadedId:(existing?.avatarId||""),coverId:kind==="cover"?uploadedId:(existing?.coverId||"")};
  if(existing)await db.updateRow({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data});else await db.createRow({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data,permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
  if(oldId)try{await deleteMediaFile(oldId);}catch{}return uploadedId;
