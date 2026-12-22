@@ -75,3 +75,11 @@ test("message-push dispatcher routes mark-read and mark-delivered into the authe
   const source = readFileSync(fileURLToPath(new URL("../functions/message-push/index.js", import.meta.url)), "utf8");
   assert.match(source, /\["start-conversation", "start-direct-conversation", "send-message", "mark-delivered", "mark-read"\]\.includes\(message\?\.action\)/);
 });
+
+test("both direct and listing conversations use canonical participant order and indexed lookup", () => {
+  const source = readFileSync(fileURLToPath(new URL("../functions/message-push/index.js", import.meta.url)), "utf8");
+  assert.match(source, /sortParticipantPair\(actorId, targetId\)/);
+  assert.match(source, /sortParticipantPair\(actorId, ownerId\)/);
+  assert.match(source, /Query\.equal\("participantOneId", \[firstId\]\)/);
+  assert.match(source, /Query\.equal\("participantTwoId", \[secondId\]\)/);
+});
