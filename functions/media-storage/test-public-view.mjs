@@ -55,7 +55,7 @@ try {
   rowCreated = true;
 
   const execution = await executePublicView(key);
-  if (execution.responseStatusCode !== 200) throw new Error("Public view function returned HTTP " + execution.responseStatusCode + ": " + (execution.responseBody || ""));
+  if (execution.responseStatusCode !== 200) throw new Error("Public view function returned HTTP " + execution.responseStatusCode + ": " + (execution.responseBody || "") + " stderr=" + (execution.stderr || "") + " stdout=" + (execution.stdout || "") + " executionId=" + (execution.$id || ""));
   const view = JSON.parse(execution.responseBody || "{}");
   if (!view.ok || !view.viewUrl) throw new Error("Public view function did not return a signed image URL.");
   const imageResponse = await fetch(view.viewUrl);
