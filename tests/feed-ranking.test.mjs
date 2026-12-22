@@ -138,7 +138,7 @@ test("creator diversification limits repeated authors when alternatives remain",
   const ranked = rankSocialFeed(items, null);
   const firstFive = ranked.slice(0, 5);
   for (const owner of ["A", "B"]) {
-    assert.ok(firstFive.filter(item => item.ownerId === owner).length <= 3);
+    assert.ok(firstFive.filter(item => item.ownerId === owner).length <= 2);
   }
   assert.equal(ranked.length, items.length);
 });
