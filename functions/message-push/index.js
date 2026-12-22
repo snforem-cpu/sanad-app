@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { Client, ID, Messaging, Permission, Query, Role, TablesDB } from "node-appwrite";
 import { normalizeMessageBody, isValidMessageBody, getConversationParticipants, sortParticipantPair, validateDirectTarget, validateListingConversationTarget, canMarkDelivered } from "./rules.js";
 import { isSupportStatus, validateSupportTicketInput, isValidSupportMessageBody, hasActiveDuplicateReport } from "./support-rules.js";
@@ -171,7 +172,7 @@ export default async ({ req, res, log, error }) => {
           }
         }
         const createdAt = supportNow();
-        const ticketNumber = "SAN-" + Date.now().toString(36).toUpperCase() + "-" + crypto.randomBytes(2).toString("hex").toUpperCase();
+        const ticketNumber = "SAN-" + Date.now().toString(36).toUpperCase() + "-" + randomBytes(2).toString("hex").toUpperCase();
         const ticket = await tables.createRow({
           databaseId: DATABASE_ID, tableId: "support_tickets", rowId: ID.unique(),
           data: { ticketNumber, requesterId: actorId, requesterName, category, subject, details, targetReference, status: "new", createdAt, updatedAt: createdAt },
