@@ -56,10 +56,10 @@ export function createSanadApiClient(options: {
       throw new SanadApiError(0, "network_error", "تعذر الاتصال بخدمة سند. تحقق من اتصال الإنترنت.");
     }
 
-    let data: any = null;
+    let data: unknown = null;
     try { data = await response.json(); } catch { /* handled as an empty response */ }
     if (!response.ok) {
-      const error = data?.error || {};
+      const error = (data as { error?: { code?: unknown; message?: unknown } } | null)?.error || {};
       throw new SanadApiError(
         response.status,
         String(error.code || "request_failed"),
