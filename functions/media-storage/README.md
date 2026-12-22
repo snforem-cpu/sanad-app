@@ -14,7 +14,7 @@ Configure these function variables in Appwrite Console (never commit their value
 
 - `B2_KEY_ID`: the Backblaze Master Application Key ID (temporary choice because no restricted key is available)
 - `B2_APPLICATION_KEY`: the corresponding secret Application Key value
-- `B2_BUCKET_NAME`: exact bucket name shown in Backblaze
+- `B2_BUCKET_NAME`: `sanad-community-media`
 - `B2_S3_ENDPOINT`: `https://s3.eu-central-003.backblazeb2.com`
 - `B2_REGION`: `eu-central-003`
 
