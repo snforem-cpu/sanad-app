@@ -236,13 +236,13 @@ Every test must be run against the preserved reference implementation where poss
 6. **Realtime is not a single feature.** Messages use Appwrite Realtime plus Push; notification pages use Realtime and polling; durable notification rows are the source of truth. Recreate each path and fallback independently.
 7. **Support tickets are deliberately private** and admin authentication is separate from member authentication. Never expose admin secrets or ticket tables to browser-side direct database access.
 8. **Schema setup scripts may not reflect the current live schema**, and Appwrite is suspended. This specification is the best available source-derived contract, not a verified live-schema export. Never claim exact live column metadata until an authorized export or independent evidence exists.
-9. **Domain parity coverage is partial.** The executable suite covers algorithms, schema invariants, collaboration/reviews, messaging rules, support rules, username rules and media limits (103 test cases). Full end-to-end suites remain outstanding for auth sessions, full profile/post/reply/notification/privacy/moderation/insights workflows and provider authorization. The migration branch also runs targeted lint and a static build check; repository-wide lint has four pre-existing errors in legacy Appwrite schema scripts. No replacement backend has been deployed.
+9. **Domain parity coverage is partial.** The executable suite covers algorithms, schema invariants, collaboration/reviews, messaging rules, support rules, username rules and media limits (109 test cases). Full end-to-end suites remain outstanding for auth sessions, full profile/post/reply/notification/privacy/moderation/insights workflows and provider authorization. The migration branch also runs targeted lint and a static build check; repository-wide lint has four pre-existing errors in legacy Appwrite schema scripts. No replacement backend has been deployed.
 
 ## 9. Exit criteria before implementation/cutover
 
 - [ ] Reconcile all 22 tables and every runtime field with the original source and any accessible schema evidence.
 - [ ] Review every workflow, function event trigger, secret, CORS rule, scheduled cleanup and external integration.
-- [x] Add fixtures and executable regression tests for algorithms, SQL schema, collaboration, messaging, support, usernames and media limits (103 test cases; fixed mock clock for time-dependent feed behavior).
+- [x] Add fixtures and executable regression tests for algorithms, SQL schema, collaboration, messaging, support, usernames and media limits (109 test cases; fixed mock clock for time-dependent feed behavior).
 - [ ] Define the complete provider-neutral API contract and authorization matrix.
 - [ ] Validate no-card provider signup, quotas, limits, outage behavior, backup and restore.
 - [ ] Confirm B2 read/write/delete/list permissions, bucket CORS and public-image delivery without leaking keys.
@@ -268,7 +268,7 @@ See `docs/architecture/SANAD-ALGORITHM-REGRESSION-TESTS.md` for the exact covera
 
 ## 11. Current migration gates
 
-- [x] Matching, feed, schema, collaboration/reviews, messaging, support, username and media regression suites added (103 test cases; latest workflow passed).
+- [x] Matching, feed, schema, collaboration/reviews, messaging, support, username and media regression suites added (109 test cases; latest workflow passed).
 - [x] Targeted lint of migration-touched files passing.
 - [ ] GitHub Pages static build must pass on the current migration head after the feed type-preservation correction.
 - [ ] Add domain-level test suites for all remaining features and authorization boundaries.
@@ -282,3 +282,8 @@ See `docs/architecture/SANAD-ALGORITHM-REGRESSION-TESTS.md` for the exact covera
 The provider-neutral initial schema is `backend/migrations/0001_initial.sql`. It defines the 22 application tables using SQLite-compatible types, keeps backend metadata timestamps separate from existing domain `createdAt` values, stores `skills`, `participantIds` and `mediaKeys` as validated JSON text, and includes unique constraints and indexes for current runtime query patterns. It intentionally does not add foreign-key cascade behavior that the current app did not have.
 
 The migration is executed in an in-memory SQLite regression test. It creates all 22 domain tables, is safe to execute twice, validates JSON defaults and checks unique username/alias, reaction, follow, block, presence, review and active-collaboration constraints. The selected hosted database is still pending no-card account validation.
+
+
+## 13. Internal reliability tables
+
+`backend/migrations/0002_internal_reliability.sql` supplements the 22 domain tables with seven server-only tables for atomic username reservations, notification outbox, rate limits, idempotency, media upload intents, push subscriptions and background jobs. The in-memory SQLite tests apply both migrations and verify uniqueness, JSON validation, declared state values and upload bounds. The latest completed workflow passed 109 test cases.
