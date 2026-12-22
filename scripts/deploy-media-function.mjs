@@ -44,6 +44,7 @@ const plainVars = [
   { key: "B2_BUCKET_NAME", value: "sanad-community-media", secret: false },
   { key: "B2_S3_ENDPOINT", value: "https://s3.eu-central-003.backblazeb2.com", secret: false },
   { key: "B2_REGION", value: "eu-central-003", secret: false },
+  { key: "DEBUG_MEDIA", value: "true", secret: false },
 ];
 
 const config = {
@@ -62,7 +63,7 @@ const config = {
     interval: 0,
     timeout: 30,
     enabled: true,
-    logging: false,
+    logging: true,
     ignore: ["node_modules", ".git"],
     scopes: [],
     vars: [...secretVars, ...plainVars],
