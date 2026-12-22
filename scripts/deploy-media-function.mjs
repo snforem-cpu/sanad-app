@@ -138,7 +138,7 @@ async function syncFunctionVariables() {
     const response = await fetch(url, {
       method: current && !(current.secret === true && variable.secret === true) ? "PUT" : "POST",
       headers,
-      body: JSON.stringify(variable),
+      body: JSON.stringify(current && !(current.secret === true && variable.secret === true) ? variable : { variableId: variable.key.toLowerCase().replace(/_/g, "-"), ...variable }),
     });
     if (!response.ok) throw new Error("Could not sync Appwrite variable " + variable.key + " (HTTP " + response.status + "): " + (await response.text()).slice(0, 500));
   }
