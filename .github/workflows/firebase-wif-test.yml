@@ -1,0 +1,48 @@
+name: SANAD Firebase WIF connection test
+
+on:
+  push:
+    branches:
+      - migration/architecture-map-2026-12-22
+    paths:
+      - .github/workflows/firebase-wif-test.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  verify-firebase-access:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Authenticate to Google Cloud with GitHub OIDC
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/898582245996/locations/global/workloadIdentityPools/sanad-github-pool/providers/sanad-github
+          service_account: sanad-github-deployer@sanad-cb730.iam.gserviceaccount.com
+          project_id: sanad-cb730
+
+      - name: Install Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: sanad-cb730
+
+      - name: Verify temporary identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          gcloud auth print-access-token >/dev/null
+          echo "OIDC token exchange succeeded."
+
+      - name: Read Firebase project metadata
+        shell: bash
+        env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          set -euo pipefail
+          response="$(curl --fail-with-body --silent --show-error \
+            -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+            "https://firebase.googleapis.com/v1beta1/projects/sanad-cb730")"
+          printf '%s\n' "$response" | python -c 'import json,sys; d=json.load(sys.stdin); print("Firebase project read succeeded."); print("Project ID:", d.get("projectId", "not returned")); print("Display name:", d.get("displayName", "not returned"))'
