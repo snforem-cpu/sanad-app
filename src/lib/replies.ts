@@ -2,6 +2,7 @@ import type { Models } from "appwrite";
 import { ID, Permission, Query, Role, TablesDB } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 import { createMemberNotification } from "@/lib/community";
+import { normalizeReplyBody, assertQuestionReplyTarget, sortRepliesChronologically } from "@/lib/reply-rules";
 
 const tablesDB = new TablesDB(appwriteClient);
 const DATABASE_ID = "sanad";
@@ -46,9 +47,7 @@ export async function listReplies(listingId: string): Promise<Reply[]> {
       Query.limit(100),
     ],
   });
-  return result.rows
-    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
-    .map(toReply);
+  return sortRepliesChronologically(result.rows).map(toReply);
 }
 
 export async function listRepliesForListings(listingIds: string[]): Promise<Record<string, Reply[]>> {
@@ -67,14 +66,9 @@ export async function listRepliesForListings(listingIds: string[]): Promise<Reco
 }
 
 export async function createReply(listingId: string, body: string): Promise<Reply> {
-  const cleanBody = body.trim();
-  if (cleanBody.length < 2 || cleanBody.length > 2000) {
-    throw new Error("Reply must be between 2 and 2000 characters.");
-  }
+  const cleanBody = normalizeReplyBody(body);
   const parent = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: LISTINGS_TABLE_ID, rowId: listingId });
-  if (parent.postType !== "question") {
-    throw new Error("Replies can only be added to community questions.");
-  }
+  assertQuestionReplyTarget(parent.postType);
   const user = await appwriteAccount.get();
   if(parent.ownerId&&parent.ownerId!==user.$id){
     const [outgoing,incoming]=await Promise.all([
