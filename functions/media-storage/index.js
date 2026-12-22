@@ -3,7 +3,6 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { randomUUID } from "node:crypto";
 
 const MAX_POST_IMAGE = 35 * 1024 * 1024;
-const MAX_AVATAR_IMAGE = 8 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"]);
 const SIGNED_METADATA_HEADERS = new Set(["x-amz-meta-owner", "x-amz-meta-purpose"]);
 
@@ -39,8 +38,9 @@ export default async ({ req, res, log, error }) => {
       if (!userId) return json(res, 401, { ok: false, error: "authentication-required" });
       const contentType = String(body.contentType || "").toLowerCase();
       const size = Number(body.size || 0);
-      const purpose = body.purpose === "avatar" ? "avatar" : "post";
-      const limit = purpose === "avatar" ? MAX_AVATAR_IMAGE : MAX_POST_IMAGE;
+      if (body.purpose !== "post") return json(res, 400, { ok: false, error: "unsupported-media-purpose" });
+      const purpose = "post";
+      const limit = MAX_POST_IMAGE;
       if (!ALLOWED_IMAGE_TYPES.has(contentType)) {
         return json(res, 400, { ok: false, error: "unsupported-image-type" });
       }
