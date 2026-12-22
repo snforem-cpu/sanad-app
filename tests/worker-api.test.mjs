@@ -1,0 +1,329 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { DatabaseSync } from "node:sqlite";
+import { handleRequest } from "../backend/worker/src/index.js";
+import { resetFirebaseJwksCacheForTests } from "../backend/worker/src/auth.js";
+
+const PROJECT = "sanad-test-project";
+const ORIGIN = "https://snforem-cpu.github.io";
+const NOW = 1_800_000_000_000;
+const keyPair = await crypto.subtle.generateKey(
+  { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1,0,1]), hash: "SHA-256" },
+  true,
+  ["sign","verify"],
+);
+const publicJwk = await crypto.subtle.exportKey("jwk", keyPair.publicKey);
+publicJwk.kid = "worker-test-key";
+publicJwk.alg = "RS256";
+publicJwk.use = "sig";
+
+const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+async function makeToken(uid = "member-1", overrides = {}) {
+  const header = encode({ alg: "RS256", typ: "JWT", kid: "worker-test-key" });
+  const payload = encode({
+    aud: PROJECT,
+    iss: "https://securetoken.google.com/" + PROJECT,
+    sub: uid,
+    user_id: uid,
+    email: uid + "@example.test",
+    name: "عضو سند",
+    email_verified: true,
+    exp: Math.floor(NOW / 1000) + 3600,
+    iat: Math.floor(NOW / 1000) - 60,
+    auth_time: Math.floor(NOW / 1000) - 120,
+    ...overrides,
+  });
+  const content = header + "." + payload;
+  const signature = await crypto.subtle.sign(
+    { name: "RSASSA-PKCS1-v1_5" }, keyPair.privateKey, new TextEncoder().encode(content),
+  );
+  return content + "." + Buffer.from(signature).toString("base64url");
+}
+
+class FakeD1Binding {
+  constructor() {
+    this.db = new DatabaseSync(":memory:");
+    for (const path of [
+      "../backend/migrations/0001_initial.sql",
+      "../backend/migrations/0002_internal_reliability.sql",
+    ]) {
+      this.db.exec(readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8"));
+    }
+  }
+  prepare(sql) {
+    const db = this.db;
+    return {
+      bind(...params) {
+        return {
+          first: async () => db.prepare(sql).get(...params) ?? null,
+          all: async () => ({ results: db.prepare(sql).all(...params) }),
+          run: async () => {
+            const result = db.prepare(sql).run(...params);
+            return { success: true, meta: { changes: result.changes } };
+          },
+        };
+      },
+    };
+  }
+  async batch(statements) {
+    this.db.exec("BEGIN");
+    try {
+      const results = [];
+      for (const statement of statements) results.push(await statement.run());
+      this.db.exec("COMMIT");
+      return results;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+  close() { this.db.close(); }
+}
+
+const originalFetch = globalThis.fetch;
+async function withFirebaseKeys(callback) {
+  resetFirebaseJwksCacheForTests();
+  globalThis.fetch = async () => new Response(JSON.stringify({ keys: [publicJwk] }), {
+    status: 200,
+    headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" },
+  });
+  try { return await callback(); }
+  finally { globalThis.fetch = originalFetch; resetFirebaseJwksCacheForTests(); }
+}
+function env(db, extra = {}) {
+  return { DB: db, FIREBASE_PROJECT_ID: PROJECT, ALLOWED_ORIGINS: ORIGIN, ...extra };
+}
+function request(path, options = {}) {
+  return new Request("https://sanad-api.example" + path, {
+    ...options,
+    headers: { Origin: ORIGIN, ...(options.headers || {}) },
+  });
+}
+
+test("Worker health route verifies database connectivity", async () => {
+  const db = new FakeD1Binding();
+  const response = await handleRequest(request("/health"), env(db));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true, service: "sanad-api", version: "v1" });
+  db.close();
+});
+
+test("Worker rejects requests when the database binding is absent", async () => {
+  const response = await handleRequest(request("/health"), {});
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error.code, "database_unavailable");
+});
+
+test("Worker preflight permits only the configured Pages origin", async () => {
+  const db = new FakeD1Binding();
+  const allowed = await handleRequest(request("/api/v1/session", { method: "OPTIONS" }), env(db));
+  assert.equal(allowed.status, 204);
+  assert.equal(allowed.headers.get("Access-Control-Allow-Origin"), ORIGIN);
+  const denied = await handleRequest(new Request("https://sanad-api.example/api/v1/session", {
+    method: "OPTIONS", headers: { Origin: "https://evil.example" },
+  }), env(db));
+  assert.equal(denied.status, 403);
+  db.close();
+});
+
+test("Worker rejects unlisted browser origins on ordinary requests", async () => {
+  const db = new FakeD1Binding();
+  const response = await handleRequest(new Request("https://sanad-api.example/health", {
+    headers: { Origin: "https://evil.example" },
+  }), env(db));
+  assert.equal(response.status, 403);
+  db.close();
+});
+
+test("session endpoint requires a bearer token", async () => {
+  const db = new FakeD1Binding();
+  const response = await handleRequest(request("/api/v1/session"), env(db));
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).error.code, "unauthenticated");
+  db.close();
+});
+
+test("session endpoint distinguishes missing Firebase configuration", async () => {
+  const db = new FakeD1Binding();
+  const response = await handleRequest(request("/api/v1/session", {
+    headers: { Authorization: "Bearer a.b.c" },
+  }), env(db, { FIREBASE_PROJECT_ID: "" }));
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error.code, "auth_provider_unavailable");
+  db.close();
+});
+
+test("session endpoint returns the verified identity and own profile", async () => {
+  await withFirebaseKeys(async () => {
+    const db = new FakeD1Binding();
+    db.db.prepare("INSERT INTO user_profiles(id,user_id,username,display_name,email,phone) VALUES(?,?,?,?,?,?)")
+      .run("member-1","member-1","member_one","Member One","private@example.test","12345");
+    const jwt = await makeToken();
+    const response = await handleRequest(request("/api/v1/session", {
+      headers: { Authorization: "Bearer " + jwt },
+    }), env(db));
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.identity.$id, "member-1");
+    assert.equal(body.identity.email, "member-1@example.test");
+    assert.equal(body.profile.username, "member_one");
+    assert.equal(body.profile.email, undefined);
+    assert.equal(body.profile.phone, undefined);
+    db.close();
+  });
+});
+
+test("public profile endpoint never exposes private email or phone", async () => {
+  const db = new FakeD1Binding();
+  db.db.prepare("INSERT INTO user_profiles(id,user_id,username,display_name,email,phone) VALUES(?,?,?,?,?,?)")
+    .run("member-2","member-2","member_two","Member Two","private@example.test","555");
+  const response = await handleRequest(request("/api/v1/profiles/member-2"), env(db));
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.profile.displayName, "Member Two");
+  assert.equal(body.profile.email, undefined);
+  assert.equal(body.profile.phone, undefined);
+  db.close();
+});
+
+test("username availability allows the current member's own current name", async () => {
+  await withFirebaseKeys(async () => {
+    const db = new FakeD1Binding();
+    db.db.prepare("INSERT INTO user_profiles(id,user_id,username,display_name) VALUES(?,?,?,?)")
+      .run("member-1","member-1","member_one","Member One");
+    db.db.prepare("INSERT INTO username_reservations(username,user_id,reservation_type) VALUES(?,?,?)")
+      .run("member_one","member-1","current");
+    const jwt = await makeToken();
+    const response = await handleRequest(request("/api/v1/profiles/username-availability?username=%40Member_One", {
+      headers: { Authorization: "Bearer " + jwt },
+    }), env(db));
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).available, true);
+    db.close();
+  });
+});
+
+test("username availability rejects another member's current name or alias", async () => {
+  await withFirebaseKeys(async () => {
+    const db = new FakeD1Binding();
+    db.db.prepare("INSERT INTO user_profiles(id,user_id,username,display_name) VALUES(?,?,?,?)")
+      .run("member-2","member-2","taken_name","Member Two");
+    db.db.prepare("INSERT INTO username_reservations(username,user_id,reservation_type) VALUES(?,?,?)")
+      .run("taken_name","member-2","current");
+    const jwt = await makeToken("member-1");
+    const response = await handleRequest(request("/api/v1/profiles/username-availability?username=taken_name", {
+      headers: { Authorization: "Bearer " + jwt },
+    }), env(db));
+    assert.equal((await response.json()).available, false);
+    db.close();
+  });
+});
+
+test("profile update creates a new profile and atomically reserves the username", async () => {
+  await withFirebaseKeys(async () => {
+    const db = new FakeD1Binding();
+    const jwt = await makeToken();
+    const response = await handleRequest(request("/api/v1/me/profile", {
+      method: "PUT",
+      headers: { Authorization: "Bearer " + jwt, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username: "@Member_One",
+        displayName: "Member One",
+        city: "سنار",
+        bio: "نبذة",
+        userId: "attacker-id",
+      }),
+    }), env(db));
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.profile.userId, "member-1");
+    assert.equal(body.profile.username, "member_one");
+    assert.equal(body.profile.city, "سنار");
+    assert.equal(db.db.prepare("SELECT user_id FROM username_reservations WHERE username='member_one'").get().user_id, "member-1");
+    assert.equal(db.db.prepare("SELECT user_id FROM user_profiles WHERE username='member_one'").get().user_id, "member-1");
+    db.close();
+  });
+});
+
+test("profile rename preserves the old username as an alias and reserves the new one", async () => {
+  await withFirebaseKeys(async () => {
+    const db = new FakeD1Binding();
+    db.db.prepare("INSERT INTO user_profiles(id,user_id,username,display_name) VALUES(?,?,?,?)")
+      .run("member-1","member-1","old_name","Member");
+    db.db.prepare("INSERT INTO username_reservations(username,user_id,reservation_type) VALUES(?,?,?)")
+      .run("old_name","member-1","current");
+    const jwt = await makeToken();
+    const response = await handleRequest(request("/api/v1/me/profile", {
+      method: "PUT",
+      headers: { Authorization: "Bearer " + jwt, "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "new_name" }),
+    }), env(db));
+    assert.equal(response.status, 200);
+    assert.equal(db.db.prepare("SELECT reservation_type FROM username_reservations WHERE username='old_name'").get().reservation_type, "alias");
+    assert.equal(db.db.prepare("SELECT reservation_type FROM username_reservations WHERE username='new_name'").get().reservation_type, "current");
+    const aliasResponse = await handleRequest(request("/api/v1/profiles/by-username/old_name"), env(db));
+    assert.equal(aliasResponse.status, 200);
+    assert.equal((await aliasResponse.json()).matchedAlias, true);
+    db.close();
+  });
+});
+
+test("profile update rejects a username owned by another member without partial writes", async () => {
+  await withFirebaseKeys(async () => {
+    const db = new FakeD1Binding();
+    db.db.prepare("INSERT INTO user_profiles(id,user_id,username,display_name) VALUES(?,?,?,?)")
+      .run("member-2","member-2","taken_name","Member Two");
+    db.db.prepare("INSERT INTO username_reservations(username,user_id,reservation_type) VALUES(?,?,?)")
+      .run("taken_name","member-2","current");
+    const jwt = await makeToken("member-1");
+    const response = await handleRequest(request("/api/v1/me/profile", {
+      method: "PUT",
+      headers: { Authorization: "Bearer " + jwt, "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "taken_name", displayName: "Member One" }),
+    }), env(db));
+    assert.equal(response.status, 409);
+    assert.equal(db.db.prepare("SELECT COUNT(*) AS n FROM user_profiles WHERE user_id='member-1'").get().n, 0);
+    db.close();
+  });
+});
+
+test("profile update rejects overlong fields and malformed JSON", async () => {
+  await withFirebaseKeys(async () => {
+    const db = new FakeD1Binding();
+    const jwt = await makeToken();
+    const longField = await handleRequest(request("/api/v1/me/profile", {
+      method: "PUT",
+      headers: { Authorization: "Bearer " + jwt, "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "member_one", displayName: "x".repeat(81) }),
+    }), env(db));
+    assert.equal(longField.status, 400);
+    const malformed = await handleRequest(request("/api/v1/me/profile", {
+      method: "PUT",
+      headers: { Authorization: "Bearer " + jwt, "Content-Type": "application/json" },
+      body: "{bad json",
+    }), env(db));
+    assert.equal(malformed.status, 400);
+    db.close();
+  });
+});
+
+test("profile update preserves existing avatar, cover and pinned post fields", async () => {
+  await withFirebaseKeys(async () => {
+    const db = new FakeD1Binding();
+    db.db.prepare("INSERT INTO user_profiles(id,user_id,username,display_name,avatar_id,cover_id,pinned_post_id) VALUES(?,?,?,?,?,?,?)")
+      .run("member-1","member-1","member_one","Member","avatar-key","cover-key","post-1");
+    db.db.prepare("INSERT INTO username_reservations(username,user_id,reservation_type) VALUES(?,?,?)")
+      .run("member_one","member-1","current");
+    const jwt = await makeToken();
+    await handleRequest(request("/api/v1/me/profile", {
+      method: "PUT",
+      headers: { Authorization: "Bearer " + jwt, "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "member_one", displayName: "Updated" }),
+    }), env(db));
+    const row = db.db.prepare("SELECT avatar_id,cover_id,pinned_post_id FROM user_profiles WHERE user_id='member-1'").get();
+    assert.deepEqual(row, { avatar_id: "avatar-key", cover_id: "cover-key", pinned_post_id: "post-1" });
+    db.close();
+  });
+});
