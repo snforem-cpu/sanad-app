@@ -222,7 +222,7 @@ Every test must be run against the preserved reference implementation where poss
 ### Algorithm parity rules
 
 - Treat `src/lib/feed.ts` and `src/lib/matching.ts` as authoritative reference implementations.
-- Before refactoring, capture deterministic fixtures and outputs. Feed functions currently use `Date.now()` and a daily date tie-break; tests should inject a clock/seed through a test seam without changing production scoring.
+- Before refactoring, capture deterministic fixtures and outputs. Feed functions use `Date.now()` and a daily date tie-break. The pure ranking functions now live in `src/lib/feed-ranking.ts`, which is the exact module called by the app; Node.js mock timers freeze `Date` in regression tests without altering production scoring or adding a runtime clock parameter.
 - Matching weights remain: skills 35%, category/domain 25%, location/remote 15%, availability 15%, terms 10%; retain current normalization, missing-field weighting, reason labels and 20-point minimum.
 - Feed scoring, creator diversification and ordering must match exactly for the same fixture and time.
 
@@ -236,13 +236,13 @@ Every test must be run against the preserved reference implementation where poss
 6. **Realtime is not a single feature.** Messages use Appwrite Realtime plus Push; notification pages use Realtime and polling; durable notification rows are the source of truth. Recreate each path and fallback independently.
 7. **Support tickets are deliberately private** and admin authentication is separate from member authentication. Never expose admin secrets or ticket tables to browser-side direct database access.
 8. **Schema setup scripts may not reflect the current live schema**, and Appwrite is suspended. This specification is the best available source-derived contract, not a verified live-schema export. Never claim exact live column metadata until an authorized export or independent evidence exists.
-9. **No automated parity suite exists yet.** The matrix above is a test plan, not evidence that tests passed. No replacement backend has been deployed.
+9. **Domain parity coverage is partial.** The executable suite currently covers matching and feed ranking only (25 assertions); auth, profiles, posts, media, replies, messaging, notifications, privacy, moderation, support, collaboration and insights still need dedicated suites. The migration branch also runs targeted lint and a static build check; repository-wide lint has four pre-existing errors in legacy Appwrite schema scripts. No replacement backend has been deployed.
 
 ## 9. Exit criteria before implementation/cutover
 
 - [ ] Reconcile all 22 tables and every runtime field with the original source and any accessible schema evidence.
 - [ ] Review every workflow, function event trigger, secret, CORS rule, scheduled cleanup and external integration.
-- [ ] Add test seams/fixtures for feed and matching and capture expected outputs.
+- [x] Add fixtures and executable feed/matching regression tests (25 tests pass on the migration branch; fixed mock clock for time-dependent behavior).
 - [ ] Define the complete provider-neutral API contract and authorization matrix.
 - [ ] Validate no-card provider signup, quotas, limits, outage behavior, backup and restore.
 - [ ] Confirm B2 read/write/delete/list permissions, bucket CORS and public-image delivery without leaking keys.
@@ -251,3 +251,27 @@ Every test must be run against the preserved reference implementation where poss
 - [ ] Only after all checks pass, ask for explicit cutover approval. Keep the original baseline branch immutable and retain rollback.
 
 **Current status:** source/schema/behavior specification drafted from repository files. This is not a deployed schema, not a tested replacement, and not a declaration that the blocked Appwrite service is operational.
+
+
+## 10. Executable regression baseline
+
+The following algorithm behaviors are now covered by the Node.js test runner:
+
+- `rankMatches` and `rankProfileMatches`: complementary request/offer filtering, question/self/same-kind exclusion, missing comparison dimensions, remote fit, threshold, score ordering, interest/city fit and six-result cap.
+- `rankSocialFeed`: null-context fallback, recency buckets, follow preference without gating, topic affinity, unseen-post exploration, creator exposure balancing, followed-original share preference, recent engagement momentum and best-effort creator diversification.
+- `rankListingFeed`: active/completed ordering, followed member/listing preference, city and remote preference without filtering, and visitor fallback ordering.
+- `rankCommunityFeed`: mixed post/question ranking, followed-question preference, and visitor fallback.
+
+The feed tests freeze the system clock through Node's test mock timers. They do not modify the algorithm's production clock, weights, daily tie-break, or diversification implementation. The production app imports the same pure functions tested here.
+
+See `docs/architecture/SANAD-ALGORITHM-REGRESSION-TESTS.md` for the exact coverage and workflow. The current provider assessment is in `docs/architecture/SANAD-NO-CARD-PROVIDER-ASSESSMENT.md`.
+
+## 11. Current migration gates
+
+- [x] Matching and feed ranking regression suites added and passing (25 tests).
+- [x] Targeted lint of migration-touched files passing.
+- [ ] GitHub Pages static build must pass on the current migration head after the feed type-preservation correction.
+- [ ] Add domain-level test suites for all remaining features and authorization boundaries.
+- [ ] Validate actual no-card provider accounts and quota behavior; no provider has been provisioned.
+- [ ] Verify B2 public image delivery, private write/delete permissions, backups and restore.
+- [ ] Complete browser E2E, security and two-fresh-account tests before any production cutover.
