@@ -2,8 +2,6 @@
 -- No foreign keys are declared intentionally: the current application has no FK cascade
 -- behavior. The API must validate references and perform explicit safe cleanup.
 -- "created_at" is backend metadata; "created_at_value" preserves the app's custom createdAt.
-PRAGMA foreign_keys = ON;
-
 CREATE TABLE IF NOT EXISTS schema_migrations (
   version TEXT PRIMARY KEY,
   applied_at TEXT NOT NULL
@@ -310,8 +308,6 @@ CREATE INDEX IF NOT EXISTS notifications_recipient_created_idx ON notifications(
 CREATE INDEX IF NOT EXISTS notifications_recipient_read_idx ON notifications(recipient_id,is_read);
 CREATE INDEX IF NOT EXISTS social_posts_owner_created_idx ON social_posts(owner_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS social_posts_shared_post_idx ON social_posts(shared_post_id);
-CREATE UNIQUE INDEX IF NOT EXISTS social_follows_pair_unique ON social_follows(owner_id,follower_id);
-CREATE UNIQUE INDEX IF NOT EXISTS social_reactions_post_user_unique ON social_reactions(post_id,user_id);
 CREATE INDEX IF NOT EXISTS social_comments_post_created_idx ON social_comments(post_id,created_at_value);
 CREATE INDEX IF NOT EXISTS username_aliases_user_idx ON username_aliases(user_id);
 CREATE INDEX IF NOT EXISTS feed_events_user_created_idx ON feed_events(user_id,created_at_value DESC);
