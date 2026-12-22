@@ -393,11 +393,16 @@ The inspected `functions/media-storage/index.js` action contract is `create-uplo
 - [x] Direct Appwrite dependencies identified across core domain libraries and important UI consumers.
 - [x] Messaging/support/media function action contracts inspected.
 - [x] Push, Realtime fallback, durable notification and presence behavior identified.
-- [ ] Finish exact column metadata extraction for every table: type, length, array/enum shape, required/default, indexes and row/table permissions. The setup scripts contain inconsistent required-flag logic in some helper paths; resolve from all definitions plus runtime writes rather than mechanically copying one helper's defaults.
-- [ ] Complete a path-by-path sweep of every remaining TS/TSX source file and workflow to catch indirect SDK imports, event-trigger configuration and environment dependencies.
-- [ ] Add a behavior matrix and baseline fixtures for auth, feed ranking, matching, social, messaging, collaboration, support, notifications, media and moderation before implementing the replacement.
-- [ ] Validate a no-card database and API host, quota exhaustion behavior, B2 key permissions/public reads, independent backups and a tested restore.
-- [ ] Select the target provider only after those gates; no provider has been provisioned and no backend replacement has begun.
+- [x] Finish source-derived column metadata extraction for all 22 tables, including types, lengths, array/enum shapes, indexes and declared permissions. Live Appwrite metadata remains unverified because its API is suspended.
+- [x] Complete a route/component/library/workflow source sweep for direct and indirect backend dependencies.
+- [x] Add a behavior matrix for auth, feed ranking, matching, social, messaging, collaboration, support, notifications, media and moderation.
+- [x] Add executable regression coverage for matching and feed ranking: 25 assertions pass in GitHub Actions; test outputs use a fixed mock clock.
+- [x] Isolate the exact feed-ranking functions used by the app in a pure module, preserving the production scoring rules and retaining full caller item types.
+- [x] Research no-card API, database, identity, email and media options; see `docs/architecture/SANAD-NO-CARD-PROVIDER-ASSESSMENT.md`.
+- [ ] Complete the GitHub Pages static build check on the current migration head; targeted ESLint for migration-touched files passes. Repository-wide lint reports four existing `require()` errors in legacy schema scripts, which remain unchanged.
+- [ ] Verify no-card signup and actual quotas in the user's Cloudflare/Firebase/Turso accounts; no external account can be provisioned or authenticated from this repository connection.
+- [ ] Verify B2 key permissions/public reads, independent backups and a tested restore.
+- [ ] Implement and test the replacement API/database adapter only after the account and provider gates. No provider has been provisioned and production still uses the original baseline.
 
 **Preservation gate:** do not remove Appwrite dependencies, alter UI components, change routes, modify the main branch, deploy a replacement, or delete any source feature until the full inventory and behavior matrix are complete and the replacement passes parity tests on this migration branch. The five trial accounts and their trial data are not migration targets, as explicitly requested; all new member activity will begin on the replacement backend.
 
@@ -435,9 +440,26 @@ It records:
 - [x] Direct SDK/API callsites reviewed across routes, components, libraries and workflows.
 - [x] Messaging, support, media, push triggers, scheduled cleanup and admin-secret handling traced.
 - [x] Behavior-parity test matrix drafted for all existing domains.
-- [ ] Add executable fixtures and regression tests (not yet present in package scripts).
+- [x] Add executable matching/feed regression fixtures (25 assertions pass; other domain suites remain outstanding).
 - [ ] Capture visual screenshots of current reference routes/states (source audit only; no visual baseline captured).
-- [ ] Validate replacement provider, no-card signup, quota exhaustion behavior, B2 permissions, backups and restore.
-- [ ] Select/provision a backend and implement adapter only after the remaining validation gates.
+- [x] Research no-card providers and quota behavior (decision record added).\n- [ ] Validate actual no-card signup, quota exhaustion behavior, B2 permissions, backups and restore.
+- [ ] Select/provision the final database after no-card account verification; implement the provider-neutral adapter only after remaining validation gates.
 
 **Important limitation:** because the Appwrite project API is suspended, the schema above is extracted from repository setup scripts and runtime source, not queried from the live Appwrite database. Existing deployed columns/indexes may differ from the scripts. The live schema remains unverified and must not be represented as verified.
+
+
+## 12. Executable algorithm regression suite and current validation
+
+The matching and feed ranking suites now run through `npm run test` on the migration branch. The latest completed algorithm run before the full quality workflow passed all 25 tests. The suite uses Node.js mock timers to make recency and daily exploration behavior repeatable without changing the production scoring algorithm.
+
+The feed-ranking implementation used by the app now lives in `src/lib/feed-ranking.ts`; `src/lib/feed.ts` retains the Appwrite-backed context/event functions and delegates ranking to the pure module. Generic signatures preserve the full original post/listing types for all UI callers. No route or visual component was redesigned.
+
+The migration quality workflow now runs:
+1. dependency installation;
+2. algorithm regression tests;
+3. ESLint on migration-touched source and test files;
+4. GitHub Pages static export build.
+
+Targeted ESLint passed. A full repository lint attempt identified four pre-existing `require()`-style lint errors in the four legacy Appwrite schema scripts; those files were not changed. The static build is being rechecked after the first type-preservation correction.
+
+No-card provider research is documented separately. The current shortlist is Cloudflare Workers + D1, Firebase Authentication Spark for identity only, the existing Backblaze B2 bucket for media, and Turso as an alternative database to evaluate. The decision record explicitly documents daily/monthly quotas and service interruption behavior. No provider account, database, secret, or deployment has been created.
