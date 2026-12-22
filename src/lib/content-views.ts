@@ -3,11 +3,11 @@
 import { ID, Permission, Query, Role, TablesDB } from "appwrite";
 import type { Models } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
+import { isValidContentViewInput, isOwnerContentView, buildContentViewIds, normalizeContentViewSource } from "@/lib/content-view-rules";
 
 const db = new TablesDB(appwriteClient);
 const DATABASE_ID = "sanad";
 const EVENTS = "feed_events";
-const VIEW_WINDOW_MS = 30 * 60 * 1000;
 
 type ViewEvent = Models.Row & { [key: string]: unknown;
   userId: string;
@@ -20,12 +20,6 @@ type ViewEvent = Models.Row & { [key: string]: unknown;
   createdAt: string;
 };
 
-async function digestId(value: string): Promise<string> {
-  const bytes = new TextEncoder().encode(value);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("").slice(0, 32);
-}
-
 /**
  * Records one authenticated member view per content item per 30-minute window.
  * The viewer identifier stored in feed_events is a content-scoped pseudonym,
@@ -37,16 +31,14 @@ export async function recordContentView(input: {
   ownerId: string;
   source?: "home_feed" | "community_feed" | "profile" | "listing_detail" | "search" | "other";
 }): Promise<void> {
-  if (!input.targetId || !input.ownerId) return;
+  if (!isValidContentViewInput(input.targetId,input.ownerId)) return;
   try {
     const user = await appwriteAccount.get();
-    if (user.$id === input.ownerId) return;
+    if (isOwnerContentView(user.$id,input.ownerId)) return;
     if (typeof crypto === "undefined" || !crypto.subtle) return;
 
     const now = Date.now();
-    const viewerKey = await digestId(input.targetType + ":" + input.targetId + ":" + user.$id);
-    const bucket = Math.floor(now / VIEW_WINDOW_MS);
-    const rowId = await digestId(input.targetType + ":" + input.targetId + ":" + user.$id + ":" + bucket);
+    const { viewerKey, rowId } = await buildContentViewIds(input.targetType,input.targetId,user.$id,now);
 
     await db.createRow<ViewEvent>({
       databaseId: DATABASE_ID,
@@ -58,7 +50,7 @@ export async function recordContentView(input: {
         targetType: input.targetType,
         targetId: input.targetId,
         ownerId: input.ownerId,
-        city: "source:" + (input.source || "other"),
+        city: "source:" + normalizeContentViewSource(input.source),
         topics: "",
         createdAt: new Date(now).toISOString(),
       },
