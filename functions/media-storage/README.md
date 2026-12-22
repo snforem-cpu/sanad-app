@@ -31,7 +31,7 @@ Invoke the function synchronously with a JSON body:
 - `{"action":"delete","key":"<object-key>"}`
   Deletes only objects under the authenticated user's key prefix.
 
-The client must upload bytes directly to the returned PUT URL with the exact `Content-Type` used when signing. Configure B2 bucket CORS to allow the SANAD Pages origin and the PUT method before browser upload testing.
+The client must upload bytes directly to the returned PUT URL and send every header returned in `uploadHeaders` exactly as provided; the signature includes the content type and owner/purpose metadata. The client must check the actual file size before requesting the URL: the function validates the declared size, while a presigned S3 PUT does not itself enforce a maximum object size. Configure B2 bucket CORS to allow the SANAD Pages origin, the `PUT` method, and the `Content-Type` plus `x-amz-meta-owner` and `x-amz-meta-purpose` request headers before browser upload testing.
 
 ## Safety and rollout
 
