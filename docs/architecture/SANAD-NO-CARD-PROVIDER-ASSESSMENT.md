@@ -103,3 +103,16 @@ No database sharding across providers is proposed merely to bypass free quotas. 
 ## Scale honesty
 
 No combination of free tiers guarantees millions of simultaneous active users. Millions of registered accounts (many inactive) is a different workload from millions online at once. The design goal is to preserve all SANAD capabilities and make the backend replaceable as usage grows—not to promise unlimited free capacity. A paid upgrade may eventually be necessary, and the no-card constraint means that a future provider must also be chosen for an accessible no-card path or self-hosted migration.
+
+
+## Operational validation update — 23 December 2026
+
+The following items have since been completed in the user's actual accounts; this update supersedes the earlier statement that no resources had been provisioned. The historical provider research and quota caveats above remain unchanged.
+
+- Cloudflare account access was verified. A D1 database named `sanad-app-staging` was created in the account, and the two SQL migrations were applied. A direct query confirmed both migration records and the expected 22 domain tables plus the internal reliability tables.
+- A Worker named `sanad-api-staging` was deployed to staging and its D1 binding was verified. Its configuration now includes the public Firebase project ID `sanad-cb730` as a plain-text environment binding; this value is not a secret.
+- The Worker hostname `sanad-api-staging.snforem.workers.dev` is configured but remains disabled. No custom domain or production route is attached. The Worker remains inaccessible publicly pending full API implementation and security review.
+- A GitHub Actions test successfully authenticated to Google Cloud using the repository secret `FIREBASE_SERVICE_ACCOUNT_JSON` and successfully read Firebase project metadata for `sanad-cb730`. This verifies the GitHub-to-Google service-account access path only; it does **not** verify that Firebase email/password sign-in is enabled or that browser signup/login works.
+- The service-account JSON is held only as a GitHub Actions secret. It must never be committed, printed in logs, or shared in chat. Rotate the key immediately if exposure is suspected.
+
+Still unverified: Firebase Spark email/password provider configuration and end-to-end browser authentication; B2 key permissions and complete media flows; encrypted D1 backups and a successful restore; quota alerts/behavior; full API parity; and end-to-end tests with two fresh accounts. No live frontend adapter has been switched, no trial accounts/data have been restored, and no production deployment has occurred.
