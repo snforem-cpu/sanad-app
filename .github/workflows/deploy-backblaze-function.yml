@@ -1,11 +1,18 @@
 name: Deploy SANAD Backblaze media function
+# Runs only on this review branch until the PR is merged.
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * 0'
   push:
+    branches: [main, feature/sanad-images-only-b2]
+  pull_request:
     branches: [main]
     paths:
       - '.github/workflows/deploy-backblaze-function.yml'
+      - 'functions/media-storage/**'
+      - 'scripts/deploy-media-function.mjs'
 
 permissions:
   contents: read
@@ -16,17 +23,28 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: feature/r2-media-storage
+          ref: feature/sanad-images-only-b2
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Install media function dependencies
+        run: npm install --prefix functions/media-storage --omit=dev
+
+      - name: Configure restricted browser CORS
+        env:
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          B2_BUCKET_NAME: sanad-community-media
+        run: node functions/media-storage/configure-cors.mjs
 
       - name: Install Appwrite CLI
         run: npm install --global appwrite-cli
@@ -41,10 +59,7 @@ jobs:
           APPWRITE_FUNCTION_ID: sanad-media-storage
         run: node scripts/deploy-media-function.mjs
 
-      - name: Install media function dependencies
-        run: npm install --prefix functions/media-storage --omit=dev
-
-      - name: Verify Backblaze signed upload, public-read URL signing, and cleanup
+      - name: Verify CORS and Backblaze signed upload, view, and cleanup
         env:
           B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
           B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
@@ -52,3 +67,56 @@ jobs:
           B2_S3_ENDPOINT: https://s3.eu-central-003.backblazeb2.com
           B2_REGION: eu-central-003
         run: node functions/media-storage/test-storage.mjs
+
+      - name: Verify anonymous public-post viewing and reject unattached keys
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
+          APPWRITE_PROJECT_ID: 6b263b09001dc986c50a
+          APPWRITE_FUNCTION_ID: sanad-media-storage
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          B2_BUCKET_NAME: sanad-community-media
+          B2_S3_ENDPOINT: https://s3.eu-central-003.backblazeb2.com
+          B2_REGION: eu-central-003
+        run: node functions/media-storage/test-public-view.mjs
+
+      - name: Dry-run the orphan scanner without deleting any files
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
+          APPWRITE_PROJECT_ID: 6b263b09001dc986c50a
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          B2_BUCKET_NAME: sanad-community-media
+          B2_S3_ENDPOINT: https://s3.eu-central-003.backblazeb2.com
+          B2_REGION: eu-central-003
+          CLEANUP_RETENTION_DAYS: "7"
+          CLEANUP_DRY_RUN: "true"
+        run: node functions/media-storage/cleanup-orphaned-media.mjs
+
+  cleanup-orphaned-media:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install media storage dependencies
+        run: npm install --prefix functions/media-storage --omit=dev
+      - name: Remove only unreferenced post images older than seven days
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
+          APPWRITE_PROJECT_ID: 6b263b09001dc986c50a
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          B2_BUCKET_NAME: sanad-community-media
+          B2_S3_ENDPOINT: https://s3.eu-central-003.backblazeb2.com
+          B2_REGION: eu-central-003
+          CLEANUP_RETENTION_DAYS: "7"
+          CLEANUP_DRY_RUN: "false"
+        run: node functions/media-storage/cleanup-orphaned-media.mjs

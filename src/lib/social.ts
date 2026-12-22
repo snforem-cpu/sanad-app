@@ -3,6 +3,7 @@ import { Account, ID, Permission, Query, Role, Storage, TablesDB } from "appwrit
 import type { Models } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 import { createMemberNotification } from "@/lib/community";
+import { uploadPostImage, deletePostImage } from "@/lib/media-storage";
 const db=new TablesDB(appwriteClient); const storage=new Storage(appwriteClient);
 const DATABASE_ID="sanad"; const POSTS="social_posts"; const FOLLOWS="social_follows"; const REACTIONS="social_reactions"; const COMMENTS="social_comments"; const BUCKET="sanad-social-media";
 async function blockedBetween(firstId:string,secondId:string){
@@ -12,7 +13,7 @@ async function blockedBetween(firstId:string,secondId:string){
  ]);
  return a.rows.length>0||b.rows.length>0;
 }
-export type SocialPost=Models.Row & {$id:string;ownerId:string;ownerName:string;ownerType:string;body:string;mediaId:string;mediaType:string;createdAt:string;ownerCity?:string;sharedPostId?:string;sharedOriginal?:SocialPost|null;likes?:number};
+export type SocialPost=Models.Row & {$id:string;ownerId:string;ownerName:string;ownerType:string;body:string;mediaId:string;mediaType:string;mediaKeys?:string;createdAt:string;ownerCity?:string;sharedPostId?:string;sharedOriginal?:SocialPost|null;likes?:number};
 async function hydrateSharedPosts(rows:SocialPost[]):Promise<SocialPost[]>{return Promise.all(rows.map(async post=>{if(!post.sharedPostId)return post;try{return {...post,sharedOriginal:await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:post.sharedPostId})};}catch{return {...post,sharedOriginal:null};}}));}
 export async function currentSocialUser(){return appwriteAccount.get();}
 export async function listSocialPosts():Promise<SocialPost[]>{
@@ -27,16 +28,30 @@ export async function listSocialPosts():Promise<SocialPost[]>{
  const hydrated=await hydrateSharedPosts(r.rows.filter(post=>!blockedIds.includes(post.ownerId)));
  return hydrated;
 }
-export async function createSocialPost(body:string,file?:File){const user=await appwriteAccount.get();let mediaId="",mediaType="";if(file){if(file.size>35*1024*1024)throw new Error("حجم الملف يتجاوز 35 ميغابايت.");if(!file.type.startsWith("image/")&&!file.type.startsWith("video/"))throw new Error("يمكن رفع الصور أو مقاطع الفيديو فقط.");if(file.type.startsWith("video/")&&file.size>25*1024*1024)throw new Error("حجم الفيديو يجب ألا يتجاوز 25 ميغابايت.");const uploaded=await storage.createFile({bucketId:BUCKET,fileId:ID.unique(),file,permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});mediaId=uploaded.$id;mediaType=file.type.startsWith("video/")?"video":"image";}
-try{const row=await db.createRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:ID.unique(),data:{ownerId:user.$id,ownerName:user.name||"عضو سند",ownerType:"member",body:body.trim(),mediaId,mediaType,sharedPostId:"",createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});return row;}catch(error){if(mediaId)try{await storage.deleteFile({bucketId:BUCKET,fileId:mediaId});}catch{}throw error;}}
-export async function shareSocialPost(postId:string,caption=""){const user=await appwriteAccount.get();const selected=await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:postId});const sourceId=selected.sharedPostId||selected.$id;let original=selected;if(selected.sharedPostId){try{original=await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:sourceId});}catch{throw new Error("المنشور الأصلي لم يعد متاحاً للمشاركة.");}}if(original.ownerId!==user.$id&&await blockedBetween(user.$id,original.ownerId))throw new Error("لا يمكنك مشاركة هذا المنشور بسبب الحظر بين الحسابين.");const existing=await db.listRows<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,queries:[Query.equal("ownerId",[user.$id]),Query.equal("sharedPostId",[sourceId]),Query.limit(1)]});if(existing.rows[0])return existing.rows[0];const shared=await db.createRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:ID.unique(),data:{ownerId:user.$id,ownerName:user.name||"عضو سند",ownerType:"member",body:caption.trim(),mediaId:"",mediaType:"",sharedPostId:sourceId,createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
+export async function createSocialPost(body:string,files:File[]=[]){
+ const user=await appwriteAccount.get();
+ if(files.length>5)throw new Error("يمكنك إضافة 5 صور كحد أقصى في المنشور الواحد.");
+ const totalSize=files.reduce((sum,file)=>sum+file.size,0);
+ if(totalSize>35*1024*1024)throw new Error("إجمالي حجم الصور في المنشور يجب ألا يتجاوز 35 ميغابايت.");
+ for(const file of files){if(!file.type.startsWith("image/"))throw new Error("يمكن رفع الصور فقط دون مقاطع فيديو.");if(file.size>15*1024*1024)throw new Error("يجب ألا يتجاوز حجم الصورة الواحدة 15 ميغابايت.");}
+ const uploadedKeys:string[]=[];
+ try{
+  for(const file of files)uploadedKeys.push(await uploadPostImage(file));
+  const row=await db.createRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:ID.unique(),data:{ownerId:user.$id,ownerName:user.name||"عضو سند",ownerType:"member",body:body.trim(),mediaId:"",mediaType:files.length?"image":"",mediaKeys:JSON.stringify(uploadedKeys),sharedPostId:"",createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
+  return row;
+ }catch(error){
+  await Promise.all(uploadedKeys.map(key=>deletePostImage(key).catch(()=>undefined)));
+  throw error;
+ }
+}
+export async function shareSocialPost(postId:string,caption=""){const user=await appwriteAccount.get();const selected=await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:postId});const sourceId=selected.sharedPostId||selected.$id;let original=selected;if(selected.sharedPostId){try{original=await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:sourceId});}catch{throw new Error("المنشور الأصلي لم يعد متاحاً للمشاركة.");}}if(original.ownerId!==user.$id&&await blockedBetween(user.$id,original.ownerId))throw new Error("لا يمكنك مشاركة هذا المنشور بسبب الحظر بين الحسابين.");const existing=await db.listRows<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,queries:[Query.equal("ownerId",[user.$id]),Query.equal("sharedPostId",[sourceId]),Query.limit(1)]});if(existing.rows[0])return existing.rows[0];const shared=await db.createRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:ID.unique(),data:{ownerId:user.$id,ownerName:user.name||"عضو سند",ownerType:"member",body:caption.trim(),mediaId:"",mediaType:"",mediaKeys:"[]",sharedPostId:sourceId,createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
  await createMemberNotification({recipientId:original.ownerId,type:"social_share",title:"تمت مشاركة منشورك",body:(user.name||"أحد أعضاء سند")+" شارك منشورك على مساحته الشخصية.",targetType:"social_post",targetId:sourceId});return shared;}
 export async function updateSocialPost(postId:string,body:string){
  const user=await appwriteAccount.get();
  const post=await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:postId});
  if(post.ownerId!==user.$id)throw new Error("لا يمكنك تعديل منشور لا تملكه.");
  const cleanBody=body.trim();
- if(!cleanBody&&!post.mediaId)throw new Error("أضف نصاً أو وسائط قبل حفظ المنشور.");
+ if(!cleanBody&&!post.mediaId&&!(post.mediaKeys&&post.mediaKeys!=="[]"))throw new Error("أضف نصاً أو وسائط قبل حفظ المنشور.");
  return db.updateRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:postId,data:{body:cleanBody}});
 }
 export async function deleteSocialPost(postId:string){
@@ -44,7 +59,9 @@ export async function deleteSocialPost(postId:string){
  const post=await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:postId});
  if(post.ownerId!==user.$id)throw new Error("لا يمكنك حذف منشور لا تملكه.");
  await db.deleteRow({databaseId:DATABASE_ID,tableId:POSTS,rowId:postId});
- if(post.mediaId)try{await storage.deleteFile({bucketId:BUCKET,fileId:post.mediaId});}catch{/* post deletion remains successful if old media is already unavailable */}
+ let keys:string[]=[];try{const parsed=post.mediaKeys?JSON.parse(post.mediaKeys):[];if(Array.isArray(parsed))keys=parsed.filter((key):key is string=>typeof key==="string");}catch{}
+ await Promise.all(keys.map(key=>deletePostImage(key).catch(()=>undefined)));
+ if(post.mediaId)try{await storage.deleteFile({bucketId:BUCKET,fileId:post.mediaId});}catch{}
 }
 export function socialMediaUrl(fileId:string){return storage.getFileView({bucketId:BUCKET,fileId}).toString();}
 export async function getSocialCounts(postIds:string[]){
