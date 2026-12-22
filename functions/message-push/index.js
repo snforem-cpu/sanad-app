@@ -2,6 +2,7 @@ import { Client, ID, Messaging, Permission, Query, Role, TablesDB } from "node-a
 import { normalizeMessageBody, isValidMessageBody, getConversationParticipants, sortParticipantPair, validateDirectTarget, validateListingConversationTarget, canMarkDelivered } from "./rules.js";
 import { isSupportStatus, validateSupportTicketInput, isValidSupportMessageBody, hasActiveDuplicateReport } from "./support-rules.js";
 import { normalizeMemberNotification } from "./notification-rules.js";
+import { safeEqual, signAdminToken, verifyAdminToken } from "./admin-session-rules.js";
 
 const DATABASE_ID = "sanad";
 const CONVERSATIONS_TABLE_ID = "conversations";
@@ -19,32 +20,11 @@ export default async ({ req, res, log, error }) => {
     const message = req.bodyJson;
 
     // Private support desk: admin access is independent from ordinary SANAD accounts.
-    const crypto = await import("node:crypto");
     const adminPassword = process.env.SANAD_ADMIN_PASSWORD || "";
     const sessionSecret = process.env.SANAD_ADMIN_SESSION_SECRET || "";
     const adminAttempts = globalThis.__sanadAdminAttempts || (globalThis.__sanadAdminAttempts = new Map());
     const supportNow = () => new Date().toISOString();
-    const safeEqual = (left, right) => {
-      const a = Buffer.from(String(left || ""));
-      const b = Buffer.from(String(right || ""));
-      return a.length === b.length && crypto.timingSafeEqual(a, b);
-    };
-    const signAdminToken = (payload) => {
-      const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
-      const signature = crypto.createHmac("sha256", sessionSecret).update(encoded).digest("base64url");
-      return encoded + "." + signature;
-    };
-    const verifyAdminToken = (token) => {
-      if (!sessionSecret || typeof token !== "string") return false;
-      const [encoded, signature] = token.split(".");
-      if (!encoded || !signature) return false;
-      const expected = crypto.createHmac("sha256", sessionSecret).update(encoded).digest("base64url");
-      if (!safeEqual(signature, expected)) return false;
-      try {
-        const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
-        return payload.role === "admin" && Number(payload.exp) > Date.now();
-      } catch { return false; }
-    };
+    const supportNow = () => new Date().toISOString();
     if (message?.action === "create-notification") {
       const actorId = req.headers["x-appwrite-user-id"];
       if (!actorId) return res.json({ ok: false, error: "authentication-required" }, 401);
@@ -97,11 +77,11 @@ export default async ({ req, res, log, error }) => {
         return res.json({ ok: false, error: "invalid-admin-credentials" }, 401);
       }
       adminAttempts.delete(ip);
-      const token = signAdminToken({ role: "admin", exp: Date.now() + 8 * 60 * 60 * 1000 });
+      const token = signAdminToken({ role: "admin", exp: Date.now() + 8 * 60 * 60 * 1000 }, sessionSecret);
       return res.json({ ok: true, token, expiresIn: 28800 });
     }
     if (["admin-list", "admin-users", "admin-get", "admin-reply", "admin-status"].includes(supportAction)) {
-      if (!verifyAdminToken(message?.adminToken)) return res.json({ ok: false, error: "admin-session-invalid" }, 401);
+      if (!verifyAdminToken(message?.adminToken, sessionSecret)) return res.json({ ok: false, error: "admin-session-invalid" }, 401);
       if (supportAction === "admin-users") {
         const result = await tables.listRows({
           databaseId: DATABASE_ID, tableId: "user_profiles",
