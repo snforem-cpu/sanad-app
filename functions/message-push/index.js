@@ -1,6 +1,7 @@
 import { Client, ID, Messaging, Permission, Query, Role, TablesDB } from "node-appwrite";
 import { normalizeMessageBody, isValidMessageBody, getConversationParticipants, sortParticipantPair, validateDirectTarget, validateListingConversationTarget, canMarkDelivered } from "./rules.js";
 import { isSupportStatus, validateSupportTicketInput, isValidSupportMessageBody, hasActiveDuplicateReport } from "./support-rules.js";
+import { normalizeMemberNotification } from "./notification-rules.js";
 
 const DATABASE_ID = "sanad";
 const CONVERSATIONS_TABLE_ID = "conversations";
@@ -47,17 +48,9 @@ export default async ({ req, res, log, error }) => {
     if (message?.action === "create-notification") {
       const actorId = req.headers["x-appwrite-user-id"];
       if (!actorId) return res.json({ ok: false, error: "authentication-required" }, 401);
-      const recipientId = String(message.recipientId || "");
-      const type = String(message.type || "");
-      const targetType = String(message.targetType || "");
-      const targetId = String(message.targetId || "");
-      const title = String(message.title || "").trim().slice(0, 160);
-      const body = String(message.body || "").trim().slice(0, 500);
-      if (!recipientId || recipientId === actorId || !targetId || !title || !body ||
-          !["profile_follow", "social_like", "social_comment", "social_share", "listing_like", "reply_like", "question_follow", "question_answer", "message"].includes(type) ||
-          !["profile", "social_post", "listing", "reply", "conversation"].includes(targetType)) {
-        return res.json({ ok: false, error: "invalid-notification" }, 400);
-      }
+      const validation = normalizeMemberNotification(actorId, message);
+      if (!validation.ok) return res.json({ ok: false, error: "invalid-notification" }, 400);
+      const { recipientId, type, targetType, targetId, title, body } = validation.notification;
       const existing = await tables.listRows({
         databaseId: DATABASE_ID, tableId: "notifications",
         queries: [Query.equal("recipientId", [recipientId]), Query.equal("actorId", [actorId]),
