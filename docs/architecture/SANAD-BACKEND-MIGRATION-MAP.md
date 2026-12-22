@@ -396,7 +396,7 @@ The inspected `functions/media-storage/index.js` action contract is `create-uplo
 - [x] Finish source-derived column metadata extraction for all 22 tables, including types, lengths, array/enum shapes, indexes and declared permissions. Live Appwrite metadata remains unverified because its API is suspended.
 - [x] Complete a route/component/library/workflow source sweep for direct and indirect backend dependencies.
 - [x] Add a behavior matrix for auth, feed ranking, matching, social, messaging, collaboration, support, notifications, media and moderation.
-- [x] Add executable regression coverage for matching, feed ranking, SQLite schema, collaboration/reviews, messaging, support, usernames and media rules: 103 test cases pass in GitHub Actions; time-dependent feed tests use a fixed mock clock.
+- [x] Add executable regression coverage for matching, feed ranking, SQLite schema, collaboration/reviews, messaging, support, usernames and media rules: 109 test cases pass in GitHub Actions; time-dependent feed tests use a fixed mock clock.
 - [x] Isolate exact production feed-ranking, collaboration/review, username, social-post media, profile-image, B2 media and messaging/support rules into pure testable modules without changing the current UI.
 - [x] Research no-card API, database, identity, email and media options; see `docs/architecture/SANAD-NO-CARD-PROVIDER-ASSESSMENT.md`.
 - [x] GitHub Pages static build and targeted ESLint passed on multiple migration commits; rerun them after the latest support/profile-media test additions. Repository-wide lint reports four existing `require()` errors in legacy schema scripts, which remain unchanged.
@@ -440,7 +440,7 @@ It records:
 - [x] Direct SDK/API callsites reviewed across routes, components, libraries and workflows.
 - [x] Messaging, support, media, push triggers, scheduled cleanup and admin-secret handling traced.
 - [x] Behavior-parity test matrix drafted for all existing domains.
-- [x] Add executable regression fixtures across algorithms, schema, collaboration, messaging, support, usernames and media (103 test cases pass; remaining end-to-end suites are listed below).
+- [x] Add executable regression fixtures across algorithms, schema, collaboration, messaging, support, usernames and media (109 test cases pass; remaining end-to-end suites are listed below).
 - [ ] Capture visual screenshots of current reference routes/states (source audit only; no visual baseline captured).
 - [x] Research no-card providers and quota behavior (decision record added).\n- [ ] Validate actual no-card signup, quota exhaustion behavior, B2 permissions, backups and restore.
 - [ ] Select/provision the final database after no-card account verification; implement the provider-neutral adapter only after remaining validation gates.
@@ -450,7 +450,7 @@ It records:
 
 ## 12. Executable algorithm regression suite and current validation
 
-The matching, feed, SQL schema, collaboration/review, messaging, support, username and media rule suites now run through `npm run test` on the migration branch. The latest completed quality workflow passed all 103 test cases, targeted ESLint on migration-touched files and the GitHub Pages static export build. The suite uses Node.js mock timers to make recency and daily exploration behavior repeatable without changing the production scoring algorithm.
+The matching, feed, SQL schema, collaboration/review, messaging, support, username and media rule suites now run through `npm run test` on the migration branch. The latest completed quality workflow passed all 109 test cases, targeted ESLint on migration-touched files and the GitHub Pages static export build. The suite uses Node.js mock timers to make recency and daily exploration behavior repeatable without changing the production scoring algorithm.
 
 The feed-ranking implementation used by the app now lives in `src/lib/feed-ranking.ts`; `src/lib/feed.ts` retains the Appwrite-backed context/event functions and delegates ranking to the pure module. Generic signatures preserve the full original post/listing types for all UI callers. No route or visual component was redesigned.
 
@@ -472,3 +472,8 @@ No-card provider research is documented separately. The current shortlist is Clo
 - Added pure rule modules and tests for collaboration state transitions, review eligibility, messaging validation and dispatch, support validation, username uniqueness, post image limits, profile image limits and B2 upload/view/delete authorization.
 - The messaging action dispatcher now includes `mark-read` and `mark-delivered`. Source inspection found that their branches existed inside a condition that previously admitted only start/send actions; the dispatcher now routes them correctly. This fix is on the migration branch only.
 - The API contract and no-card provider assessment are documented at `SANAD-PROVIDER-NEUTRAL-API-CONTRACT.md` and `SANAD-NO-CARD-PROVIDER-ASSESSMENT.md`.
+
+
+### Internal reliability schema
+
+A second portable migration, `backend/migrations/0002_internal_reliability.sql`, adds seven server-only tables: `username_reservations`, `notification_outbox`, `api_rate_limits`, `idempotency_keys`, `media_upload_intents`, `push_subscriptions` and `background_jobs`. The in-memory SQL tests apply both migrations and validate the critical uniqueness, JSON, status and size constraints. The latest completed quality workflow passed 109 tests, targeted lint and static build.
