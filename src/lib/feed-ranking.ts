@@ -18,7 +18,7 @@ export type CommunityFeedEntry =
   | { type: "question"; id: string; ownerId: string; createdAt: string; question: FeedListing };
 
 export const normalize = (value: string) => value.trim().toLocaleLowerCase("ar").replace(/[ًٌٍَُِّْـ]/g, "");
-export const splitTopics = (value: string) => value.split(/[،,;|\\n\\s]+/).map(x => normalize(x)).filter(x => x.length > 1);
+export const splitTopics = (value: string) => value.split(/[،,;|\n\s]+/).map(x => normalize(x)).filter(x => x.length > 1);
 function textTopics(value: string) {
   return splitTopics(value).filter(topic => topic.length >= 2);
 }
