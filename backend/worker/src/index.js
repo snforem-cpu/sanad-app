@@ -236,7 +236,13 @@ export async function handleRequest(request, env = {}) {
     }
 
     if (request.method === "GET" && path.startsWith("/api/v1/profiles/by-username/")) {
-      const username = normalizeUsername(decodeURIComponent(path.slice("/api/v1/profiles/by-username/".length)));
+      let decodedUsername;
+      try {
+        decodedUsername = decodeURIComponent(path.slice("/api/v1/profiles/by-username/".length));
+      } catch {
+        return errorResponse("invalid_username", "اسم المستخدم غير صالح.", 400, cors);
+      }
+      const username = normalizeUsername(decodedUsername);
       if (!validateUsername(username)) return errorResponse("invalid_username", "اسم المستخدم غير صالح.", 400, cors);
       const result = await getProfileByUsername(store, username);
       if (!result.row) return errorResponse("not_found", "الملف الشخصي غير موجود.", 404, cors);
@@ -244,7 +250,12 @@ export async function handleRequest(request, env = {}) {
     }
 
     if (request.method === "GET" && path.startsWith("/api/v1/profiles/")) {
-      const userId = decodeURIComponent(path.slice("/api/v1/profiles/".length));
+      let userId;
+      try {
+        userId = decodeURIComponent(path.slice("/api/v1/profiles/".length));
+      } catch {
+        return errorResponse("not_found", "الملف الشخصي غير موجود.", 404, cors);
+      }
       if (!userId || userId.includes("/")) return errorResponse("not_found", "الملف الشخصي غير موجود.", 404, cors);
       const profile = await store.first("SELECT * FROM user_profiles WHERE user_id = ? LIMIT 1", [userId]);
       if (!profile) return errorResponse("not_found", "الملف الشخصي غير موجود.", 404, cors);
