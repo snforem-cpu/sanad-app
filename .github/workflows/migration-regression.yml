@@ -22,7 +22,7 @@ jobs:
       - name: Run algorithm regression tests
         run: npm run test
       - name: Lint migration-touched source and test files
-        run: npx eslint src/lib/feed.ts src/lib/feed-ranking.ts src/lib/community.ts src/lib/collaboration-rules.ts src/lib/username-rules.ts src/lib/social-post-rules.ts src/lib/profile-media-rules.ts functions/media-storage/index.js functions/media-storage/rules.js functions/message-push/index.js functions/message-push/rules.js functions/message-push/support-rules.js tests/*.test.mjs
+        run: npx eslint src/lib/feed.ts src/lib/feed-ranking.ts src/lib/community.ts src/lib/collaboration-rules.ts src/lib/social.ts src/lib/username-rules.ts src/lib/social-post-rules.ts src/lib/profile-media-rules.ts functions/media-storage/index.js functions/media-storage/rules.js functions/message-push/index.js functions/message-push/rules.js functions/message-push/support-rules.js tests/*.test.mjs
       - name: Build GitHub Pages static export
         run: npm run build
         env:
