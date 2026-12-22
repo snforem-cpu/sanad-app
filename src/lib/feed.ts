@@ -3,7 +3,8 @@ import { ID, Permission, Query, Role, TablesDB } from "appwrite";
 import type { Models } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 import { getMemberProfile } from "@/lib/social";
-import { normalize, splitTopics, rankSocialFeed, rankListingFeed, rankCommunityFeed } from "@/lib/feed-ranking";
+import { rankSocialFeed, rankListingFeed, rankCommunityFeed } from "@/lib/feed-ranking";
+import { buildFeedContext } from "@/lib/feed-context";
 import type { FeedContext } from "@/lib/feed-ranking";
 
 const db = new TablesDB(appwriteClient);
@@ -33,23 +34,14 @@ export async function loadFeedContext(): Promise<FeedContext | null> {
         queries: [Query.equal("userId", [user.$id]), Query.limit(500)],
       }),
     ]);
-    const topicWeights = new Map<string, number>();
-    for (const topic of splitTopics(profile?.interests || "")) topicWeights.set(topic, 4);
-    for (const event of events.rows) {
-      const base = event.eventType === "comment" ? 4 : event.eventType === "like" || event.eventType === "follow" ? 3 : event.eventType === "share" ? 2 : 1;
-      for (const topic of splitTopics(event.topics || "")) {
-        topicWeights.set(topic, Math.min(12, (topicWeights.get(topic) || 0) + base));
-      }
-    }
-    return {
-      userId: user.$id, city: normalize(profile?.city || ""),
-      interests: splitTopics(profile?.interests || ""),
-      following: new Set(follows.rows.map(row => row.ownerId)),
-      followedListings: new Set(questionFollows.rows.map(row => row.listingId)),
-      topicWeights,
-      seenPostIds: new Set(events.rows.filter(event => event.targetType === "social_post" && event.eventType === "impression").map(event => event.targetId)),
-      ownerImpressions: events.rows.filter(event => event.targetType === "social_post" && event.eventType === "impression").reduce((map, event) => { if (event.ownerId) map.set(event.ownerId, (map.get(event.ownerId) || 0) + 1); return map; }, new Map<string, number>()),
-    };
+    return buildFeedContext({
+      userId: user.$id,
+      city: profile?.city || "",
+      interests: profile?.interests || "",
+      followingRows: follows.rows,
+      eventRows: events.rows,
+      questionFollowRows: questionFollows.rows,
+    });
   } catch {
     return null;
   }
