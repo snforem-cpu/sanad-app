@@ -2,6 +2,7 @@ import type { Models } from "appwrite";
 import { ID, Permission, Query, Role, TablesDB } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 import { createMemberNotification } from "@/lib/community";
+import { assertCanInteractWithMember } from "@/lib/social-interaction-rules";
 
 const db = new TablesDB(appwriteClient);
 const DATABASE_ID = "sanad";
@@ -68,7 +69,7 @@ export async function toggleReaction(
   const user = await appwriteAccount.get();
   const parent = targetType==="listing" ? await db.getRow({databaseId:DATABASE_ID,tableId:"listings",rowId:targetId}) : await db.getRow({databaseId:DATABASE_ID,tableId:"replies",rowId:targetId});
   const ownerId=String(parent.ownerId||"");
-  if(ownerId&&ownerId!==user.$id&&await blockedBetween(user.$id,ownerId))throw new Error("لا يمكنك التفاعل بسبب الحظر بين الحسابين.");
+  assertCanInteractWithMember(user.$id,ownerId,await blockedBetween(user.$id,ownerId),"لا يمكنك التفاعل بسبب الحظر بين الحسابين.");
   const existing = await db.listRows<InteractionRow>({
     databaseId: DATABASE_ID, tableId: INTERACTIONS,
     queries: [
@@ -115,7 +116,7 @@ export async function toggleQuestionFollow(listingId: string): Promise<void> {
   const user = await appwriteAccount.get();
   const listing=await db.getRow({databaseId:DATABASE_ID,tableId:"listings",rowId:listingId});
   const ownerId=String(listing.ownerId||"");
-  if(ownerId&&ownerId!==user.$id&&await blockedBetween(user.$id,ownerId))throw new Error("لا يمكنك متابعة هذا السؤال بسبب الحظر.");
+  assertCanInteractWithMember(user.$id,ownerId,await blockedBetween(user.$id,ownerId),"لا يمكنك متابعة هذا السؤال بسبب الحظر.");
   const existing = await db.listRows<FollowerRow>({
     databaseId: DATABASE_ID, tableId: FOLLOWERS,
     queries: [Query.equal("listingId", [listingId]), Query.equal("userId", [user.$id]), Query.limit(1)],
