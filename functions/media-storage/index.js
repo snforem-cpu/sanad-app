@@ -78,9 +78,9 @@ export default async ({ req, res, log, error }) => {
         return json(res, 400, { ok: false, error: "invalid-media-reference" });
       }
       if (!key.includes("/post/")) return json(res, 403, { ok: false, error: "invalid-post-media-key" });
-      const apiKey = process.env.APPWRITE_API_KEY || "";
-      const projectId = process.env.APPWRITE_PROJECT_ID || "";
-      const endpoint = (process.env.APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1").replace(/\/$/, "");
+      const apiKey = process.env.SANAD_API_KEY || "";
+      const projectId = process.env.SANAD_PROJECT_ID || "";
+      const endpoint = (process.env.SANAD_ENDPOINT || "https://fra.cloud.appwrite.io/v1").replace(/\/$/, "");
       if (!apiKey || !projectId) return json(res, 503, { ok: false, error: "media-verification-unavailable" });
       stage = "fetch-public-row";
       const rowResponse = await fetch(endpoint + "/tablesdb/sanad/tables/social_posts/rows/" + encodeURIComponent(postId), {
