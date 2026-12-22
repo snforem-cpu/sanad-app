@@ -5,6 +5,15 @@ import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 import { createMemberNotification } from "@/lib/community";
 const db=new TablesDB(appwriteClient); const storage=new Storage(appwriteClient);
 const DATABASE_ID="sanad"; const POSTS="social_posts"; const FOLLOWS="social_follows"; const REACTIONS="social_reactions"; const COMMENTS="social_comments"; const BUCKET="sanad-social-media";
+async function uploadMediaFile(file:File):Promise<string>{
+ const user=await appwriteAccount.get();
+ const uploaded=await storage.createFile({bucketId:BUCKET,fileId:ID.unique(),file,permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
+ return uploaded.$id;
+}
+async function deleteMediaFile(fileId:string){
+ await storage.deleteFile({bucketId:BUCKET,fileId});
+}
+
 async function blockedBetween(firstId:string,secondId:string){
  const [a,b]=await Promise.all([
   db.listRows({databaseId:DATABASE_ID,tableId:"user_blocks",queries:[Query.equal("blockerId",[firstId]),Query.equal("blockedId",[secondId]),Query.limit(1)]}),
@@ -27,8 +36,8 @@ export async function listSocialPosts():Promise<SocialPost[]>{
  const hydrated=await hydrateSharedPosts(r.rows.filter(post=>!blockedIds.includes(post.ownerId)));
  return hydrated;
 }
-export async function createSocialPost(body:string,file?:File){const user=await appwriteAccount.get();let mediaId="",mediaType="";if(file){if(file.size>35*1024*1024)throw new Error("حجم الملف يتجاوز 35 ميغابايت.");if(!file.type.startsWith("image/")&&!file.type.startsWith("video/"))throw new Error("يمكن رفع الصور أو مقاطع الفيديو فقط.");if(file.type.startsWith("video/")&&file.size>25*1024*1024)throw new Error("حجم الفيديو يجب ألا يتجاوز 25 ميغابايت.");const uploaded=await storage.createFile({bucketId:BUCKET,fileId:ID.unique(),file,permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});mediaId=uploaded.$id;mediaType=file.type.startsWith("video/")?"video":"image";}
-try{const row=await db.createRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:ID.unique(),data:{ownerId:user.$id,ownerName:user.name||"عضو سند",ownerType:"member",body:body.trim(),mediaId,mediaType,sharedPostId:"",createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});return row;}catch(error){if(mediaId)try{await storage.deleteFile({bucketId:BUCKET,fileId:mediaId});}catch{}throw error;}}
+export async function createSocialPost(body:string,file?:File){const user=await appwriteAccount.get();let mediaId="",mediaType="";if(file){if(!file.type.startsWith("image/"))throw new Error("يمكن رفع الصور فقط في الوقت الحالي.");if(file.size>35*1024*1024)throw new Error("حجم الصورة يتجاوز 35 ميغابايت.");mediaId=await uploadMediaFile(file);mediaType="image";}
+try{const row=await db.createRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:ID.unique(),data:{ownerId:user.$id,ownerName:user.name||"عضو سند",ownerType:"member",body:body.trim(),mediaId,mediaType,sharedPostId:"",createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});return row;}catch(error){if(mediaId)try{await deleteMediaFile(mediaId);}catch{}throw error;}}
 export async function shareSocialPost(postId:string,caption=""){const user=await appwriteAccount.get();const selected=await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:postId});const sourceId=selected.sharedPostId||selected.$id;let original=selected;if(selected.sharedPostId){try{original=await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:sourceId});}catch{throw new Error("المنشور الأصلي لم يعد متاحاً للمشاركة.");}}if(original.ownerId!==user.$id&&await blockedBetween(user.$id,original.ownerId))throw new Error("لا يمكنك مشاركة هذا المنشور بسبب الحظر بين الحسابين.");const existing=await db.listRows<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,queries:[Query.equal("ownerId",[user.$id]),Query.equal("sharedPostId",[sourceId]),Query.limit(1)]});if(existing.rows[0])return existing.rows[0];const shared=await db.createRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:ID.unique(),data:{ownerId:user.$id,ownerName:user.name||"عضو سند",ownerType:"member",body:caption.trim(),mediaId:"",mediaType:"",sharedPostId:sourceId,createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
  await createMemberNotification({recipientId:original.ownerId,type:"social_share",title:"تمت مشاركة منشورك",body:(user.name||"أحد أعضاء سند")+" شارك منشورك على مساحته الشخصية.",targetType:"social_post",targetId:sourceId});return shared;}
 export async function updateSocialPost(postId:string,body:string){
@@ -44,7 +53,7 @@ export async function deleteSocialPost(postId:string){
  const post=await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:postId});
  if(post.ownerId!==user.$id)throw new Error("لا يمكنك حذف منشور لا تملكه.");
  await db.deleteRow({databaseId:DATABASE_ID,tableId:POSTS,rowId:postId});
- if(post.mediaId)try{await storage.deleteFile({bucketId:BUCKET,fileId:post.mediaId});}catch{/* post deletion remains successful if old media is already unavailable */}
+ if(post.mediaId)try{await deleteMediaFile(post.mediaId);}catch{/* post deletion remains successful if media cleanup fails */}
 }
 export function socialMediaUrl(fileId:string){return storage.getFileView({bucketId:BUCKET,fileId}).toString();}
 export async function getSocialCounts(postIds:string[]){
@@ -122,10 +131,10 @@ export async function saveMemberProfile(input:{username?:string;displayName:stri
 export async function uploadProfileImage(kind:"avatar"|"cover",file:File){
  const user=await appwriteAccount.get();if(!file.type.startsWith("image/"))throw new Error("يرجى اختيار صورة صالحة.");if(file.size>8*1024*1024)throw new Error("حجم الصورة يجب ألا يتجاوز 8 ميغابايت.");
  const existing=await getMemberProfile(user.$id);const oldId=kind==="avatar"?existing?.avatarId:existing?.coverId;
- const uploaded=await storage.createFile({bucketId:BUCKET,fileId:ID.unique(),file,permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
- const data={userId:user.$id,username:existing?.username||("member_"+user.$id.slice(0,8)),displayName:existing?.displayName||user.name||"عضو سند",bio:existing?.bio||"",city:existing?.city||"",interests:existing?.interests||"",website:existing?.website||"",avatarId:kind==="avatar"?uploaded.$id:(existing?.avatarId||""),coverId:kind==="cover"?uploaded.$id:(existing?.coverId||"")};
+ const uploadedId=await uploadMediaFile(file);
+ const data={userId:user.$id,username:existing?.username||("member_"+user.$id.slice(0,8)),displayName:existing?.displayName||user.name||"عضو سند",bio:existing?.bio||"",city:existing?.city||"",interests:existing?.interests||"",website:existing?.website||"",avatarId:kind==="avatar"?uploadedId:(existing?.avatarId||""),coverId:kind==="cover"?uploadedId:(existing?.coverId||"")};
  if(existing)await db.updateRow({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data});else await db.createRow({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data,permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
- if(oldId)try{await storage.deleteFile({bucketId:BUCKET,fileId:oldId});}catch{}return uploaded.$id;
+ if(oldId)try{await deleteMediaFile(oldId);}catch{}return uploadedId;
 }
 export async function listMemberPosts(userId:string){const r=await db.listRows<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,queries:[Query.equal("ownerId",[userId]),Query.orderDesc("$createdAt"),Query.limit(100)]});return await hydrateSharedPosts(r.rows);}
 export async function listMemberListings(userId:string){const r=await db.listRows<Models.Row & {ownerId:string;title:string;description:string;postType:string;city:string;createdAt:string}>({databaseId:DATABASE_ID,tableId:"listings",queries:[Query.equal("ownerId",[userId]),Query.orderDesc("$createdAt"),Query.limit(100)]});return r.rows;}
