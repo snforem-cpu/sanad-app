@@ -44,7 +44,6 @@ const plainVars = [
   { key: "B2_BUCKET_NAME", value: "sanad-community-media", secret: false },
   { key: "B2_S3_ENDPOINT", value: "https://s3.eu-central-003.backblazeb2.com", secret: false },
   { key: "B2_REGION", value: "eu-central-003", secret: false },
-  { key: "DEBUG_MEDIA", value: "true", secret: false },
 ];
 
 const config = {
@@ -142,7 +141,7 @@ async function syncFunctionVariables() {
     });
     if (!response.ok) throw new Error("Could not sync Appwrite variable " + variable.key + " (HTTP " + response.status + "): " + (await response.text()).slice(0, 500));
   }
-  for (const obsolete of existing.filter(item => ["APPWRITE_API_KEY", "APPWRITE_PROJECT_ID", "APPWRITE_ENDPOINT"].includes(item.key))) {
+  for (const obsolete of existing.filter(item => ["APPWRITE_API_KEY", "APPWRITE_PROJECT_ID", "APPWRITE_ENDPOINT", "DEBUG_MEDIA"].includes(item.key))) {
     const response = await fetch(variablesUrl + "/" + encodeURIComponent(obsolete.$id), { method: "DELETE", headers });
     if (!response.ok && response.status !== 404) throw new Error("Could not remove obsolete Appwrite variable " + obsolete.key + " (HTTP " + response.status + ").");
   }
