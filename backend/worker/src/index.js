@@ -2,6 +2,7 @@ import { verifyFirebaseIdToken } from "./auth.js";
 import { createD1Store } from "./d1.js";
 import { bearerToken, buildCorsHeaders, errorResponse, jsonResponse, parseAllowedOrigins } from "./http.js";
 import { normalizeUsername, validateUsername } from "./username.js";
+import { enforceIpRateLimit, enforceUserRateLimit } from "./rate-limit.js";
 
 const DEFAULT_ALLOWED_ORIGINS = ["https://snforem-cpu.github.io"];
 const MAX_PROFILE_BODY_BYTES = 16 * 1024;
@@ -23,6 +24,13 @@ function serializePublicProfile(row) {
     coverId: row.cover_id || "",
     pinnedPostId: row.pinned_post_id || "",
   };
+}
+
+function rateLimitResponse(result, cors) {
+  if (result.allowed) return null;
+  const response = errorResponse("rate_limited", "تم تجاوز عدد الطلبات المسموح مؤقتاً. حاول بعد قليل.", 429, cors);
+  response.headers.set("Retry-After", String(result.retryAfterSeconds));
+  return response;
 }
 
 async function authenticate(request, env) {
@@ -204,12 +212,18 @@ export async function handleRequest(request, env = {}) {
     }
 
     if (request.method === "GET" && path === "/api/v1/session") {
+      const ipLimit = await enforceIpRateLimit(store, request, "session", 60, 60_000);
+      const ipLimited = rateLimitResponse(ipLimit, cors);
+      if (ipLimited) return ipLimited;
       const auth = await authenticate(request, env);
       if (!auth.ok) {
         return errorResponse(auth.unavailable ? "auth_provider_unavailable" : "unauthenticated",
           auth.unavailable ? "خدمة تسجيل الدخول غير متاحة مؤقتاً." : "يرجى تسجيل الدخول أولاً.",
           auth.unavailable ? 503 : 401, cors);
       }
+      const userLimit = await enforceUserRateLimit(store, auth.identity.uid, "session", 120, 60_000);
+      const userLimited = rateLimitResponse(userLimit, cors);
+      if (userLimited) return userLimited;
       const profile = await store.first("SELECT * FROM user_profiles WHERE user_id = ? LIMIT 1", [auth.identity.uid]);
       return jsonResponse({
         ok: true,
@@ -219,12 +233,18 @@ export async function handleRequest(request, env = {}) {
     }
 
     if (request.method === "GET" && path === "/api/v1/profiles/username-availability") {
+      const ipLimit = await enforceIpRateLimit(store, request, "username-availability", 60, 60_000);
+      const ipLimited = rateLimitResponse(ipLimit, cors);
+      if (ipLimited) return ipLimited;
       const auth = await authenticate(request, env);
       if (!auth.ok) {
         return errorResponse(auth.unavailable ? "auth_provider_unavailable" : "unauthenticated",
           auth.unavailable ? "خدمة تسجيل الدخول غير متاحة مؤقتاً." : "يرجى تسجيل الدخول أولاً.",
           auth.unavailable ? 503 : 401, cors);
       }
+      const userLimit = await enforceUserRateLimit(store, auth.identity.uid, "username-availability", 30, 60_000);
+      const userLimited = rateLimitResponse(userLimit, cors);
+      if (userLimited) return userLimited;
       const username = normalizeUsername(url.searchParams.get("username") || "");
       if (!validateUsername(username)) return jsonResponse({ ok: true, valid: false, available: false }, 200, cors);
       const reservation = await store.first("SELECT user_id FROM username_reservations WHERE username = ? LIMIT 1", [username]);
@@ -236,6 +256,9 @@ export async function handleRequest(request, env = {}) {
     }
 
     if (request.method === "GET" && path.startsWith("/api/v1/profiles/by-username/")) {
+      const ipLimit = await enforceIpRateLimit(store, request, "public-profile", 120, 60_000);
+      const ipLimited = rateLimitResponse(ipLimit, cors);
+      if (ipLimited) return ipLimited;
       let decodedUsername;
       try {
         decodedUsername = decodeURIComponent(path.slice("/api/v1/profiles/by-username/".length));
@@ -250,6 +273,9 @@ export async function handleRequest(request, env = {}) {
     }
 
     if (request.method === "GET" && path.startsWith("/api/v1/profiles/")) {
+      const ipLimit = await enforceIpRateLimit(store, request, "public-profile", 120, 60_000);
+      const ipLimited = rateLimitResponse(ipLimit, cors);
+      if (ipLimited) return ipLimited;
       let userId;
       try {
         userId = decodeURIComponent(path.slice("/api/v1/profiles/".length));
@@ -263,12 +289,18 @@ export async function handleRequest(request, env = {}) {
     }
 
     if (request.method === "PUT" && path === "/api/v1/me/profile") {
+      const ipLimit = await enforceIpRateLimit(store, request, "profile-update", 30, 60_000);
+      const ipLimited = rateLimitResponse(ipLimit, cors);
+      if (ipLimited) return ipLimited;
       const auth = await authenticate(request, env);
       if (!auth.ok) {
         return errorResponse(auth.unavailable ? "auth_provider_unavailable" : "unauthenticated",
           auth.unavailable ? "خدمة تسجيل الدخول غير متاحة مؤقتاً." : "يرجى تسجيل الدخول أولاً.",
           auth.unavailable ? 503 : 401, cors);
       }
+      const userLimit = await enforceUserRateLimit(store, auth.identity.uid, "profile-update", 10, 60_000);
+      const userLimited = rateLimitResponse(userLimit, cors);
+      if (userLimited) return userLimited;
       const parsed = await readJson(request);
       if (!parsed.ok) {
         return errorResponse(parsed.tooLarge ? "request_too_large" : "invalid_json",
