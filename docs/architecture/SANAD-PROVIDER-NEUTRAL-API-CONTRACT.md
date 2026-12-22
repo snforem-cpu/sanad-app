@@ -178,7 +178,7 @@ Messaging must retain participant checks, self-contact prevention, mutual-block 
 
 Keep collaboration statuses `proposed`, `in_progress`, `completed`, `cancelled`. Only the offer owner may accept a proposal. Both participants must confirm completion; one confirmation is not enough. Completed/cancelled states are immutable. Reviews are only allowed after completion and only the eligible requester can review the offer owner once. Ratings remain on eligible service offers/collaborations and are not public profile ratings.
 
-Reports create private support tickets; support tables are never publicly readable. Admin session signing secret and admin password stay in server-side secrets; signed admin session lifetime and current browser session behavior must be preserved. Every admin mutation emits a support audit event.
+Reports create private support tickets; support tables are never publicly readable. Admin session signing secret and admin password stay in server-side secrets; signed HMAC-SHA256 admin tokens retain the current eight-hour expiry and browser session behavior. The token signing/verification helpers now have isolated regression tests. The legacy admin login limiter is held in an in-memory isolate map and can reset across instances; the replacement must use the durable `api_rate_limits` table with hashed IP/action buckets, not process memory. Every admin mutation emits a support audit event.
 
 ## 9. Media contract (existing B2 bucket)
 
