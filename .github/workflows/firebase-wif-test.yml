@@ -44,14 +44,32 @@ jobs:
             "https://firebase.googleapis.com/v1beta1/projects/sanad-cb730")"
           echo "$response" | python -c 'import json,sys; d=json.load(sys.stdin); print("Firebase project read succeeded."); print("Project ID:", d.get("projectId", "not returned")); print("Display name:", d.get("displayName", "not returned"))'
 
+      - name: Check Identity Toolkit API availability
+        shell: bash
+        run: |
+          set -euo pipefail
+          enabled="$(gcloud services list --enabled --project=sanad-cb730 --filter='config.name=identitytoolkit.googleapis.com' --format='value(config.name)')"
+          if [ -n "$enabled" ]; then
+            echo "Identity Toolkit API is enabled."
+          else
+            echo "::warning::Identity Toolkit API is not enabled for this project; Firebase Auth provider configuration cannot yet be read."
+          fi
+
       - name: Inspect Firebase email-password authentication configuration
         shell: bash
         run: |
           set -euo pipefail
           ACCESS_TOKEN="$(gcloud auth print-access-token)"
-          config="$(curl --fail-with-body --silent --show-error \
+          response="$(curl --silent --show-error -w '\nHTTP_STATUS:%{http_code}' \
             -H "Authorization: Bearer ${ACCESS_TOKEN}" \
             "https://identitytoolkit.googleapis.com/admin/v2/projects/sanad-cb730/config")"
+          status="$(printf '%s' "$response" | sed -n 's/^HTTP_STATUS://p')"
+          config="$(printf '%s' "$response" | sed '/^HTTP_STATUS:/d')"
+          if [ "$status" != "200" ]; then
+            echo "Firebase Auth configuration endpoint returned HTTP $status."
+            printf '%s' "$config" | python -c 'import json,sys; d=json.load(sys.stdin); print("API error:", d.get("error", {}).get("message", "No error details returned."))' || true
+            exit 1
+          fi
           echo "$config" | python -c 'import json,sys; d=json.load(sys.stdin); email=(d.get("signIn") or {}).get("email") or {}; domains=d.get("authorizedDomains") or []; print("Firebase Auth config read succeeded."); print("Project auth subtype:", d.get("subtype", "not returned")); print("Email sign-in enabled:", bool(email.get("enabled", False))); print("Password required:", bool(email.get("passwordRequired", False))); print("GitHub Pages domain authorized:", "snforem-cpu.github.io" in domains)'
 
 # Trigger a fresh verification after the repository secret was corrected.
