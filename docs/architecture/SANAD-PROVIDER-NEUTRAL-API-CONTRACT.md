@@ -196,7 +196,21 @@ Reports create private support tickets; support tables are never publicly readab
 - A post image may be deleted only after proving no other post/share/profile references it. Keep orphan cleanup conservative and retain the current seven-day safety age.
 - Profile avatar/cover maximum remains 8 MiB each; images only.
 
-## 10. Transactional invariants and security checklist
+## 10. Internal reliability tables
+
+The user-facing 22-table model is supplemented by `backend/migrations/0002_internal_reliability.sql`:
+
+- `username_reservations`: one atomic case-insensitive namespace across current usernames and historical aliases, preventing cross-table races.
+- `notification_outbox`: durable notification/push jobs written with domain changes; push retries never lose the in-app notification.
+- `api_rate_limits`: per-user/IP/action counters using hashed bucket keys and bounded windows.
+- `idempotency_keys`: replay-safe results for retryable mutations.
+- `media_upload_intents`: binds a B2 object key, user, purpose, MIME, size and expiry before media can be attached to a post/avatar/cover.
+- `push_subscriptions`: private FCM/browser push tokens, never exposed in public profile responses.
+- `background_jobs`: durable orphan cleanup and other scheduled maintenance with retry state.
+
+These are backend-only tables. They do not add or remove user-visible features. Outbox and upload-intent transitions must be conditional and idempotent; expired or failed jobs must remain inspectable and must not delete referenced media.
+
+## 11. Transactional invariants and security checklist
 
 1. Unique username and alias reservation is atomic.
 2. Every protected operation derives actor UID from verified auth token.
@@ -213,7 +227,7 @@ Reports create private support tickets; support tables are never publicly readab
 13. Encrypt backups outside the primary database provider and run restore drills.
 14. No API secret, B2 application key, admin signing key or service-account private key appears in the frontend bundle or logs.
 
-## 11. Adapter implementation boundary
+## 12. Adapter implementation boundary
 
 The existing modules below become API adapters while retaining their exported function signatures wherever practical:
 
