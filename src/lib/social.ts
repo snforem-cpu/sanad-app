@@ -51,7 +51,7 @@ export async function updateSocialPost(postId:string,body:string){
  const post=await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:postId});
  if(post.ownerId!==user.$id)throw new Error("لا يمكنك تعديل منشور لا تملكه.");
  const cleanBody=body.trim();
- if(!cleanBody&&!post.mediaId)throw new Error("أضف نصاً أو وسائط قبل حفظ المنشور.");
+ if(!cleanBody&&!post.mediaId&&!(post.mediaKeys&&post.mediaKeys!=="[]"))throw new Error("أضف نصاً أو وسائط قبل حفظ المنشور.");
  return db.updateRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:postId,data:{body:cleanBody}});
 }
 export async function deleteSocialPost(postId:string){
