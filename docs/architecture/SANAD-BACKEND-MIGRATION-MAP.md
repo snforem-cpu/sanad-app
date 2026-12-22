@@ -396,10 +396,10 @@ The inspected `functions/media-storage/index.js` action contract is `create-uplo
 - [x] Finish source-derived column metadata extraction for all 22 tables, including types, lengths, array/enum shapes, indexes and declared permissions. Live Appwrite metadata remains unverified because its API is suspended.
 - [x] Complete a route/component/library/workflow source sweep for direct and indirect backend dependencies.
 - [x] Add a behavior matrix for auth, feed ranking, matching, social, messaging, collaboration, support, notifications, media and moderation.
-- [x] Add executable regression coverage for matching and feed ranking: 25 assertions pass in GitHub Actions; test outputs use a fixed mock clock.
-- [x] Isolate the exact feed-ranking functions used by the app in a pure module, preserving the production scoring rules and retaining full caller item types.
+- [x] Add executable regression coverage for matching, feed ranking, SQLite schema, collaboration/reviews, messaging, support, usernames and media rules: 94 assertions pass in GitHub Actions; time-dependent feed tests use a fixed mock clock.
+- [x] Isolate exact production feed-ranking, collaboration/review, username, social-post media, profile-image, B2 media and messaging/support rules into pure testable modules without changing the current UI.
 - [x] Research no-card API, database, identity, email and media options; see `docs/architecture/SANAD-NO-CARD-PROVIDER-ASSESSMENT.md`.
-- [ ] Complete the GitHub Pages static build check on the current migration head; targeted ESLint for migration-touched files passes. Repository-wide lint reports four existing `require()` errors in legacy schema scripts, which remain unchanged.
+- [x] GitHub Pages static build and targeted ESLint passed on multiple migration commits; rerun them after the latest support/profile-media test additions. Repository-wide lint reports four existing `require()` errors in legacy schema scripts, which remain unchanged.
 - [ ] Verify no-card signup and actual quotas in the user's Cloudflare/Firebase/Turso accounts; no external account can be provisioned or authenticated from this repository connection.
 - [ ] Verify B2 key permissions/public reads, independent backups and a tested restore.
 - [ ] Implement and test the replacement API/database adapter only after the account and provider gates. No provider has been provisioned and production still uses the original baseline.
@@ -450,7 +450,7 @@ It records:
 
 ## 12. Executable algorithm regression suite and current validation
 
-The matching and feed ranking suites now run through `npm run test` on the migration branch. The latest completed algorithm run before the full quality workflow passed all 25 tests. The suite uses Node.js mock timers to make recency and daily exploration behavior repeatable without changing the production scoring algorithm.
+The matching, feed, SQL schema, collaboration/review, messaging, support, username and media rule suites now run through `npm run test` on the migration branch. The last completed suite before the latest support/profile-media additions passed 83 tests; the current head adds 11 more assertions and is being revalidated. The suite uses Node.js mock timers to make recency and daily exploration behavior repeatable without changing the production scoring algorithm.
 
 The feed-ranking implementation used by the app now lives in `src/lib/feed-ranking.ts`; `src/lib/feed.ts` retains the Appwrite-backed context/event functions and delegates ranking to the pure module. Generic signatures preserve the full original post/listing types for all UI callers. No route or visual component was redesigned.
 
@@ -463,3 +463,12 @@ The migration quality workflow now runs:
 Targeted ESLint passed. A full repository lint attempt identified four pre-existing `require()`-style lint errors in the four legacy Appwrite schema scripts; those files were not changed. The static build is being rechecked after the first type-preservation correction.
 
 No-card provider research is documented separately. The current shortlist is Cloudflare Workers + D1, Firebase Authentication Spark for identity only, the existing Backblaze B2 bucket for media, and Turso as an alternative database to evaluate. The decision record explicitly documents daily/monthly quotas and service interruption behavior. No provider account, database, secret, or deployment has been created.
+
+
+### Portable SQL schema and additional rules
+
+- Added `backend/migrations/0001_initial.sql`: a portable SQLite migration defining the 22 SANAD domain tables plus `schema_migrations`, runtime-only `media_keys_json`, JSON array storage, required uniqueness constraints and hot-query indexes. No foreign-key cascades were introduced because the original app did not have cascade-delete behavior; the API must enforce references and safe cleanup explicitly.
+- Added an in-memory SQLite test that executes the migration twice, checks all 22 tables, JSON defaults, unique constraints, active-collaboration uniqueness and follower/block indexes.
+- Added pure rule modules and tests for collaboration state transitions, review eligibility, messaging validation and dispatch, support validation, username uniqueness, post image limits, profile image limits and B2 upload/view/delete authorization.
+- The messaging action dispatcher now includes `mark-read` and `mark-delivered`. Source inspection found that their branches existed inside a condition that previously admitted only start/send actions; the dispatcher now routes them correctly. This fix is on the migration branch only.
+- The API contract and no-card provider assessment are documented at `SANAD-PROVIDER-NEUTRAL-API-CONTRACT.md` and `SANAD-NO-CARD-PROVIDER-ASSESSMENT.md`.
