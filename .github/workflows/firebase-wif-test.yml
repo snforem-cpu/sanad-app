@@ -15,6 +15,9 @@ jobs:
   verify-firebase-access:
     runs-on: ubuntu-latest
     steps:
+      - name: Check out migration branch
+        uses: actions/checkout@v4
+
       - name: Authenticate to Google Cloud with GitHub Secret
         id: auth
         uses: google-github-actions/auth@v2
@@ -26,6 +29,12 @@ jobs:
         uses: google-github-actions/setup-gcloud@v2
         with:
           project_id: sanad-cb730
+
+      - name: Enable Firebase email-password authentication
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes firebase-tools@latest deploy --only auth --project sanad-cb730 --non-interactive
 
       - name: Verify service-account authentication
         shell: bash
