@@ -46,7 +46,8 @@ try {
     body: payload,
   });
   if (!upload.ok) {
-    throw new Error(`Presigned upload failed with HTTP ${upload.status}.`);
+    const responseBody = (await upload.text()).slice(0, 2000);
+    throw new Error(`Presigned upload failed with HTTP ${upload.status}: ${responseBody || "(empty response body)"}`);
   }
   uploaded = true;
   console.log("PASS: presigned PUT uploaded a temporary image.");
