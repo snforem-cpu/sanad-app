@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import {
   MAX_MESSAGE_LENGTH,
   normalizeMessageBody,
@@ -67,4 +69,9 @@ test("only the other participant may mark a message delivered", () => {
 test("delivery receipts reject malformed participant lists", () => {
   assert.equal(canMarkDelivered("recipient","sender",null), false);
   assert.equal(canMarkDelivered("recipient","sender",[]), false);
+});
+
+test("message-push dispatcher routes mark-read and mark-delivered into the authenticated action handler", () => {
+  const source = readFileSync(fileURLToPath(new URL("../functions/message-push/index.js", import.meta.url)), "utf8");
+  assert.match(source, /\["start-conversation", "start-direct-conversation", "send-message", "mark-delivered", "mark-read"\]\.includes\(message\?\.action\)/);
 });
