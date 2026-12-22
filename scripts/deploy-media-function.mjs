@@ -66,7 +66,6 @@ const config = {
     logging: true,
     ignore: ["node_modules", ".git"],
     scopes: [],
-    vars: [...secretVars, ...plainVars],
   }],
 };
 
@@ -129,13 +128,19 @@ async function syncFunctionVariables() {
   const desired = [...secretVars, ...plainVars];
   for (const variable of desired) {
     const current = existing.find(item => item.key === variable.key);
-    const url = current ? variablesUrl + "/" + encodeURIComponent(current.$id) : variablesUrl;
+    if (current && current.secret === true && variable.secret === true) {
+      const removed = await fetch(variablesUrl + "/" + encodeURIComponent(current.$id), { method: "DELETE", headers });
+      if (!removed.ok && removed.status !== 404) throw new Error("Could not rotate Appwrite secret variable " + variable.key + " (HTTP " + removed.status + ").");
+    }
+    const url = current && !(current.secret === true && variable.secret === true)
+      ? variablesUrl + "/" + encodeURIComponent(current.$id)
+      : variablesUrl;
     const response = await fetch(url, {
-      method: current ? "PUT" : "POST",
+      method: current && !(current.secret === true && variable.secret === true) ? "PUT" : "POST",
       headers,
       body: JSON.stringify(variable),
     });
-    if (!response.ok) throw new Error("Could not sync Appwrite variable " + variable.key + " (HTTP " + response.status + ").");
+    if (!response.ok) throw new Error("Could not sync Appwrite variable " + variable.key + " (HTTP " + response.status + "): " + (await response.text()).slice(0, 500));
   }
   for (const obsolete of existing.filter(item => ["APPWRITE_API_KEY", "APPWRITE_PROJECT_ID", "APPWRITE_ENDPOINT"].includes(item.key))) {
     const response = await fetch(variablesUrl + "/" + encodeURIComponent(obsolete.$id), { method: "DELETE", headers });
