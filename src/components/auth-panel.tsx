@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Models } from "appwrite";
 import { ID } from "appwrite";
-import { ArrowLeft, Check, Eye, EyeOff, LockKeyhole, LogOut, Mail, ShieldCheck, UserRound, X } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, LockKeyhole, LogOut, Mail, ShieldCheck, UserRound, X } from "lucide-react";
 import { appwriteAccount } from "@/lib/appwrite";
 import { getMemberProfile, saveMemberProfile } from "@/lib/social";
 
