@@ -5,6 +5,7 @@ import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 import { createMemberNotification } from "@/lib/community";
 import { uploadPostImage, deletePostImage } from "@/lib/media-storage";
 import { normalizeUsername, validateUsername, isUsernameAvailableForUser } from "@/lib/username-rules";
+import { validateSocialPostFiles } from "@/lib/social-post-rules";
 export { normalizeUsername, validateUsername } from "@/lib/username-rules";
 const db=new TablesDB(appwriteClient); const storage=new Storage(appwriteClient);
 const DATABASE_ID="sanad"; const POSTS="social_posts"; const FOLLOWS="social_follows"; const REACTIONS="social_reactions"; const COMMENTS="social_comments"; const BUCKET="sanad-social-media";
@@ -32,10 +33,7 @@ export async function listSocialPosts():Promise<SocialPost[]>{
 }
 export async function createSocialPost(body:string,files:File[]=[]){
  const user=await appwriteAccount.get();
- if(files.length>5)throw new Error("يمكنك إضافة 5 صور كحد أقصى في المنشور الواحد.");
- const totalSize=files.reduce((sum,file)=>sum+file.size,0);
- if(totalSize>35*1024*1024)throw new Error("إجمالي حجم الصور في المنشور يجب ألا يتجاوز 35 ميغابايت.");
- for(const file of files){if(!file.type.startsWith("image/"))throw new Error("يمكن رفع الصور فقط دون مقاطع فيديو.");if(file.size>15*1024*1024)throw new Error("يجب ألا يتجاوز حجم الصورة الواحدة 15 ميغابايت.");}
+ validateSocialPostFiles(files);
  const uploadedKeys:string[]=[];
  try{
   for(const file of files)uploadedKeys.push(await uploadPostImage(file));
