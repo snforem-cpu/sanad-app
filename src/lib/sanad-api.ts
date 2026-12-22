@@ -1,0 +1,83 @@
+export type AccessTokenProvider = () => Promise<string | null | undefined>;
+export type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+
+export class SanadApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.name = "SanadApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export function createSanadApiClient(options: {
+  baseUrl: string;
+  getAccessToken?: AccessTokenProvider;
+  fetcher?: FetchLike;
+}) {
+  const fetcher = options.fetcher || fetch;
+
+  async function request<T>(
+    path: string,
+    init: RequestInit & { idempotencyKey?: string } = {},
+  ): Promise<T> {
+    if (!options.baseUrl) throw new SanadApiError(0, "api_not_configured", "خدمة سند غير مهيأة بعد.");
+    let url: URL;
+    try {
+      url = new URL(path.replace(/^\/+/, ""), options.baseUrl.endsWith("/") ? options.baseUrl : options.baseUrl + "/");
+    } catch {
+      throw new SanadApiError(0, "invalid_api_url", "عنوان خدمة سند غير صالح.");
+    }
+    const headers = new Headers(init.headers || {});
+    headers.set("Accept", "application/json");
+    headers.set("Cache-Control", "no-store");
+    if (init.body !== undefined && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+    if (init.idempotencyKey) headers.set("Idempotency-Key", init.idempotencyKey);
+    if (options.getAccessToken) {
+      const token = await options.getAccessToken();
+      if (token) headers.set("Authorization", "Bearer " + token);
+    }
+
+    let body = init.body;
+    if (body !== undefined && typeof body !== "string" && !(body instanceof FormData)) {
+      body = JSON.stringify(body);
+    }
+    let response: Response;
+    try {
+      response = await fetcher(url, {
+        ...init,
+        headers,
+        body,
+        cache: "no-store",
+        credentials: "omit",
+      });
+    } catch {
+      throw new SanadApiError(0, "network_error", "تعذر الاتصال بخدمة سند. تحقق من اتصال الإنترنت.");
+    }
+
+    let data: any = null;
+    try { data = await response.json(); } catch { /* handled as an empty response */ }
+    if (!response.ok) {
+      const error = data?.error || {};
+      throw new SanadApiError(
+        response.status,
+        String(error.code || "request_failed"),
+        String(error.message || "تعذر تنفيذ الطلب."),
+      );
+    }
+    return data as T;
+  }
+
+  return {
+    request,
+    session: () => request("/api/v1/session"),
+    getProfile: (userId: string) => request("/api/v1/profiles/" + encodeURIComponent(userId)),
+    getProfileByUsername: (username: string) => request("/api/v1/profiles/by-username/" + encodeURIComponent(username)),
+    checkUsername: (username: string) => request("/api/v1/profiles/username-availability?username=" + encodeURIComponent(username)),
+    updateProfile: (profile: Record<string, unknown>, idempotencyKey?: string) =>
+      request("/api/v1/me/profile", { method: "PUT", body: JSON.stringify(profile), idempotencyKey }),
+  };
+}
