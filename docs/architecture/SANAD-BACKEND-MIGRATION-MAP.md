@@ -490,3 +490,8 @@ This operational update supersedes older planning statements in this document th
 - The latest observed CI runs passed the migration regression suite, targeted lint and static export build. Full repository lint still has pre-existing failures in legacy schema scripts; those files remain unchanged.
 
 Remaining release blockers: full server-side domain API and authorization parity; Firebase browser signup/login/session tests; B2 media migration for posts/avatar/cover; messaging, durable notifications, support/admin, presence, collaboration/reviews, feed/matching and moderation endpoints; browser E2E tests; quota monitoring; encrypted backup and successful restore; and a two-fresh-account acceptance run. Keep `main`, the immutable preservation branch and the live GitHub Pages site unchanged until every blocker is closed and a separate production-cutover review is completed.
+
+
+### Firebase Auth provisioning gate — 23 December 2026
+
+The migration branch now contains a Firebase CLI auth configuration with only email/password enabled and a CI deployment/readback workflow. Deployment is currently blocked because the Firebase project has no registered Web App: Firebase CLI attempted to create a default Web App, but the service account's current `roles/firebaseauth.admin` does not grant `firebase.clients.create`. The broad `roles/firebase.admin` role is intentionally not used because it includes billing-plan update privileges. Create the SANAD Web App in Firebase Console once; then the existing workflow can deploy the email/password provider using the service account's existing Authentication Admin permission. Browser auth integration remains blocked until that workflow passes and the Web SDK configuration is retrieved.
