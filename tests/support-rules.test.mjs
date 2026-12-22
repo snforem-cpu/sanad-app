@@ -64,3 +64,10 @@ test("message-push handler uses the shared support validation rules", () => {
   assert.match(source, /hasActiveDuplicateReport\(prior\.rows\)/);
   assert.match(source, /isSupportStatus\(status\)/);
 });
+
+test("support ticket numbers use an explicit cryptographic random source", () => {
+  const source = readFileSync(fileURLToPath(new URL("../functions/message-push/index.js", import.meta.url)), "utf8");
+  assert.match(source, /import \{ randomBytes \} from "node:crypto"/);
+  assert.match(source, /randomBytes\(2\)\.toString\("hex"\)/);
+  assert.doesNotMatch(source, /crypto\.randomBytes/);
+});
