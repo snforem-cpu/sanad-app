@@ -134,10 +134,11 @@ test("creator diversification limits repeated authors when alternatives remain",
   const items = [
     post("a1", "A"), post("a2", "A"), post("a3", "A"),
     post("b1", "B"), post("b2", "B"), post("b3", "B"),
+    post("c1", "C"), post("c2", "C"), post("c3", "C"),
   ];
   const ranked = rankSocialFeed(items, null);
   const firstFive = ranked.slice(0, 5);
-  for (const owner of ["A", "B"]) {
+  for (const owner of ["A", "B", "C"]) {
     assert.ok(firstFive.filter(item => item.ownerId === owner).length <= 2);
   }
   assert.equal(ranked.length, items.length);
