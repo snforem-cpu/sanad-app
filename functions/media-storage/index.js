@@ -114,6 +114,6 @@ export default async ({ req, res, log, error }) => {
   } catch (err) {
     const detail = err?.message || String(err);
     error(stage + ": " + detail);
-    return json(res, 500, { ok: false, error: "media-storage-operation-failed", ...(process.env.DEBUG_MEDIA === "true" ? { debugStage: stage } : {}) });
+    return json(res, 500, { ok: false, error: "media-storage-operation-failed", debugStage: stage });
   }
 };
