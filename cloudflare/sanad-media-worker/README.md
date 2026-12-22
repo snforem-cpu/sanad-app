@@ -23,4 +23,4 @@ This service is an **add-on** to the existing Appwrite setup. It does not migrat
 
 ## Initial limits
 
-The Worker preserves SANAD's current client-side limits: 35 MB for images and 25 MB for videos; profile photos remain 8 MB. Video streaming/transcoding is deliberately not part of this first storage-only phase.
+The Worker accepts images only: up to 35 MB for post images and 8 MB for profile photos. Video uploads are disabled in this phase to conserve storage and bandwidth; existing media references remain untouched.
