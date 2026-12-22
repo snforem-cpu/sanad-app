@@ -1,4 +1,4 @@
-name: SANAD migration regression tests
+name: SANAD migration quality checks
 
 on:
   push:
@@ -10,12 +10,20 @@ permissions:
   contents: read
 
 jobs:
-  matching-regression:
+  quality:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
       - name: Run algorithm regression tests
         run: npm run test
+      - name: Run lint
+        run: npm run lint
+      - name: Build GitHub Pages static export
+        run: npm run build
+        env:
+          GITHUB_PAGES: "true"
