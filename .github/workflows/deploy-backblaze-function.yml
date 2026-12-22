@@ -36,3 +36,15 @@ jobs:
           APPWRITE_PROJECT_ID: 6b263b09001dc986c50a
           APPWRITE_FUNCTION_ID: sanad-media-storage
         run: node scripts/deploy-media-function.mjs
+
+      - name: Install media function dependencies
+        run: npm install --prefix functions/media-storage --omit=dev
+
+      - name: Verify Backblaze signed upload, public-read URL signing, and cleanup
+        env:
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          B2_BUCKET_NAME: sanad-community-media
+          B2_S3_ENDPOINT: https://s3.eu-central-003.backblazeb2.com
+          B2_REGION: eu-central-003
+        run: node functions/media-storage/test-storage.mjs
