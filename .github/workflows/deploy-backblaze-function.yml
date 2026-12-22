@@ -31,8 +31,8 @@ jobs:
 
       - name: Configure restricted browser CORS
         env:
-          B2_KEY_ID: \${{ secrets.B2_KEY_ID }}
-          B2_APPLICATION_KEY: \${{ secrets.B2_APPLICATION_KEY }}
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
           B2_BUCKET_NAME: sanad-community-media
         run: node functions/media-storage/configure-cors.mjs
 
@@ -41,9 +41,9 @@ jobs:
 
       - name: Create or update the dedicated Appwrite function
         env:
-          APPWRITE_API_KEY: \${{ secrets.APPWRITE_API_KEY }}
-          B2_KEY_ID: \${{ secrets.B2_KEY_ID }}
-          B2_APPLICATION_KEY: \${{ secrets.B2_APPLICATION_KEY }}
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
           APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
           APPWRITE_PROJECT_ID: 6b263b09001dc986c50a
           APPWRITE_FUNCTION_ID: sanad-media-storage
@@ -51,8 +51,8 @@ jobs:
 
       - name: Verify CORS and Backblaze signed upload, view, and cleanup
         env:
-          B2_KEY_ID: \${{ secrets.B2_KEY_ID }}
-          B2_APPLICATION_KEY: \${{ secrets.B2_APPLICATION_KEY }}
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
           B2_BUCKET_NAME: sanad-community-media
           B2_S3_ENDPOINT: https://s3.eu-central-003.backblazeb2.com
           B2_REGION: eu-central-003
