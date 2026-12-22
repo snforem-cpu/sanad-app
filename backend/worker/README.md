@@ -1,6 +1,17 @@
-# SANAD API Worker (initial slice)
+# SANAD API Worker (initial staging slice)
 
-This is an isolated backend implementation on the migration branch. It is not deployed and is not yet connected to the GitHub Pages frontend.
+This Worker is deployed on the migration branch as an isolated **staging** service. It is not connected to the GitHub Pages frontend, and its `workers.dev` hostname remains disabled. The production site, `main`, and the immutable preservation branch are unchanged.
+
+## Staging resources
+
+- Worker: `sanad-api-staging`
+- D1 database: `sanad-app-staging`
+- D1 database ID: `c67bf4a7-880e-4cd7-9898-3d3141ea8cf9`
+- Firebase project ID: `sanad-cb730`
+- Worker bindings: `DB`, `ALLOWED_ORIGINS`, and `FIREBASE_PROJECT_ID`
+- Public hostname: configured but disabled; do not enable it until the full API and security review pass.
+
+The staging database has the two migrations applied and recorded in `schema_migrations`. The initial SQL defines all 22 SANAD domain tables; the second migration adds seven internal reliability tables.
 
 ## Implemented routes
 
@@ -10,6 +21,8 @@ This is an isolated backend implementation on the migration branch. It is not de
 - `GET /api/v1/profiles/by-username/{username}` — current username and historical alias lookup.
 - `GET /api/v1/profiles/username-availability?username=` — authenticated live availability check, allowing the current account to keep its own name.
 - `PUT /api/v1/me/profile` — updates only the authenticated member's profile; reserves usernames atomically and preserves historical aliases.
+
+This is a partial API slice, not full SANAD backend parity. Listings, social posts, replies, reactions, messaging, notifications, support, moderation, matching/feed context, presence, collaboration/reviews and media endpoints still require implementation and tests.
 
 ## Security behavior
 
@@ -23,16 +36,17 @@ This is an isolated backend implementation on the migration branch. It is not de
 
 ## Local development
 
-Copy `wrangler.example.toml` to `wrangler.toml`, replace the D1 database ID only after creating and validating a no-card account, and configure the Firebase project ID. Apply SQL migrations in order before starting the Worker.
+Copy `wrangler.example.toml` to `wrangler.toml` only for local development, then use the staging resource IDs above and configure the Firebase project ID. Apply SQL migrations in order before starting the Worker.
 
-Do not run `wrangler deploy` until:
-1. Cloudflare Workers/D1 no-card signup is verified;
-2. Firebase Spark email/password authentication is verified without billing or Identity Platform;
-3. D1 migration and backup/restore tests pass;
-4. the full API feature set and browser parity suite are complete.
+Do not enable the public `workers.dev` hostname or connect the frontend until:
+1. Firebase email/password signup, login, logout and session restoration are tested end-to-end on the Spark plan without billing or Identity Platform;
+2. all API domains and server-side authorization rules are implemented;
+3. B2 upload, signed viewing, deletion and ownership checks pass with the existing private bucket;
+4. D1 export/backup and restore have been tested;
+5. the full feature-parity, security and browser regression suites pass.
 
-The D1 binding is provisional. The SQL schema is portable SQLite and the Worker data access is isolated behind `createD1Store`; Turso remains an alternative pending no-card account validation. Do not enable paid billing or Cloudflare R2.
+The D1 binding remains a provisional launch choice subject to measured workload and free-tier quota validation. Do not enable paid billing or Cloudflare R2.
 
 ## Secrets
 
-The Worker needs only public configuration for Firebase project ID and the explicit CORS allowlist in this first slice. Later media and push routes will require server-side B2 and FCM secrets. Never place B2 application keys, service-account private keys or admin secrets in frontend variables or committed files.
+The Worker currently needs only public configuration for Firebase project ID and the explicit CORS allowlist. Future media and push routes will require server-side B2 and FCM secrets. Never place B2 application keys, service-account private keys or admin secrets in frontend variables or committed files.
