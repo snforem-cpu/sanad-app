@@ -46,6 +46,15 @@ export async function createSocialPost(body:string,files:File[]=[]){
 }
 export async function shareSocialPost(postId:string,caption=""){const user=await appwriteAccount.get();const selected=await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:postId});const sourceId=selected.sharedPostId||selected.$id;let original=selected;if(selected.sharedPostId){try{original=await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:sourceId});}catch{throw new Error("المنشور الأصلي لم يعد متاحاً للمشاركة.");}}if(original.ownerId!==user.$id&&await blockedBetween(user.$id,original.ownerId))throw new Error("لا يمكنك مشاركة هذا المنشور بسبب الحظر بين الحسابين.");const existing=await db.listRows<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,queries:[Query.equal("ownerId",[user.$id]),Query.equal("sharedPostId",[sourceId]),Query.limit(1)]});if(existing.rows[0])return existing.rows[0];const shared=await db.createRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:ID.unique(),data:{ownerId:user.$id,ownerName:user.name||"عضو سند",ownerType:"member",body:caption.trim(),mediaId:"",mediaType:"",mediaKeys:"[]",sharedPostId:sourceId,createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
  await createMemberNotification({recipientId:original.ownerId,type:"social_share",title:"تمت مشاركة منشورك",body:(user.name||"أحد أعضاء سند")+" شارك منشورك على مساحته الشخصية.",targetType:"social_post",targetId:sourceId});return shared;}
+export async function setPinnedSocialPost(postId:string){
+ const user=await appwriteAccount.get();
+ const post=await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:postId});
+ if(post.ownerId!==user.$id)throw new Error("لا يمكنك تثبيت منشور لا تملكه.");
+ const profile=await getMemberProfile(user.$id);
+ if(!profile)throw new Error("تعذر العثور على ملفك الشخصي. أكمل إنشاء ملفك أولاً ثم حاول مجدداً.");
+ return db.updateRow<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,rowId:profile.$id,data:{pinnedPostId:postId}});
+}
+
 export async function updateSocialPost(postId:string,body:string){
  const user=await appwriteAccount.get();
  const post=await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:postId});
@@ -87,7 +96,7 @@ export async function listSocialComments(postId:string){const r=await db.listRow
 export async function addSocialComment(postId:string,body:string){const user=await appwriteAccount.get();const post=await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:postId});if(post.ownerId!==user.$id&&await blockedBetween(user.$id,post.ownerId))throw new Error("لا يمكنك التعليق بسبب الحظر بين الحسابين.");const created=await db.createRow({databaseId:DATABASE_ID,tableId:COMMENTS,rowId:ID.unique(),data:{postId,ownerId:user.$id,ownerName:user.name||"عضو سند",ownerType:"member",body:body.trim(),createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any()),Permission.delete(Role.user(user.$id))]});await createMemberNotification({recipientId:post.ownerId,type:"social_comment",title:"تعليق جديد على منشورك",body:(user.name||"أحد أعضاء سند")+" علّق على منشورك: "+body.trim().slice(0,100),targetType:"social_post",targetId:postId});return created;}
 
 
-export type MemberProfile = Models.Row & { $id:string; userId:string; username:string; displayName:string; bio:string; city:string; interests:string; website:string; avatarId:string; coverId:string; phone:string; email:string; };
+export type MemberProfile = Models.Row & { $id:string; userId:string; username:string; displayName:string; bio:string; city:string; interests:string; website:string; avatarId:string; coverId:string; phone:string; email:string; pinnedPostId?:string; };
 const PROFILES = "user_profiles";
 export async function getMemberProfile(userId:string):Promise<MemberProfile|null>{try{return await db.getRow<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,rowId:userId});}catch{return null;}}
 export async function getMemberProfileByUsername(username:string):Promise<MemberProfile|null>{
