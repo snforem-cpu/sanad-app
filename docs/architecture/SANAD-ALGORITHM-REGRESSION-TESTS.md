@@ -17,7 +17,7 @@ The Node.js built-in test runner now exercises the production matching module, t
 - profile matching from interests, city, and remote availability;
 - the existing six-result cap.\n\nFeed ranking coverage also checks Arabic normalization and topic splitting, recency buckets, following preference without gating, topic affinity, unseen-post exploration, creator-exposure balancing, followed-original shares, recent engagement momentum, best-effort creator diversification when alternative creators remain (including the fallback behavior when only two creators exist), active/completed ordering, followed listings, city/remote preference without filtering, and mixed community feeds with and without personalization.
 
-The current suite contains 94 assertions across matching, feed ranking, schema, collaboration/reviews, messaging, support, usernames, social-post uploads, profile images and B2 media rules. Run locally with Node.js 22:
+The current suite contains 103 test cases across matching, feed ranking, schema, collaboration/reviews, messaging, support, usernames, social-post uploads, profile images and B2 media rules. Run locally with Node.js 22:
 
 ```bash
 npm run test
