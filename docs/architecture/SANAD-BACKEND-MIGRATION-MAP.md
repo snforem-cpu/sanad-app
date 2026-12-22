@@ -174,7 +174,7 @@ Provider selection is not final until current official limits, free-plan eligibi
 ## 6. Required backend contract
 
 Build an adapter with stable operations grouped by domain:
-- auth: signup, login, logout, current session, session refresh, password reset, email verification;
+- auth: preserve the currently observed email/password signup, login, logout, current-user lookup and session behavior. Do not add or remove visible auth flows during backend migration; password reset/email verification are not confirmed in the inspected current UI.
 - profiles: create/read/update profile, unique username availability/claim/rename, avatar/cover, pinned post;
 - listings/replies: create/read/update/delete, search, city/type/remote filters, pagination;
 - interactions: toggle/list reactions and question followers with unique constraints;
@@ -311,3 +311,39 @@ The production architecture must therefore:
 6. never silently claim that splitting data across free providers creates unlimited capacity.
 
 R2 is optional until account activation without a card is proven. Existing Backblaze B2 remains the preferred current object-storage candidate because the user has already created and configured its bucket; its exact free allowance and current account status must be verified before launch.
+
+
+## 11. Exact existing function action contracts found in source
+
+The current `functions/message-push/index.js` dispatches these action names:
+- `create-notification`
+- `start-conversation`
+- `start-direct-conversation`
+- `send-message`
+- `mark-delivered`
+- `mark-read`
+
+The current `functions/media-storage/index.js` dispatches:
+- `create-upload`
+- `create-view`
+- `delete`
+
+These are separate server-side contracts and must be ported with their existing validation/error semantics. The support client wrapper `src/lib/support.ts` is a separate integration and must be traced to its invoked action contract before the final endpoint map is considered complete.
+
+## 12. Current inspection completeness
+
+Confirmed from repository source:
+- all 17 current route paths listed above;
+- all 14 shared component files listed above;
+- all 22 physical tables across the four schema setup scripts;
+- the main matching and feed algorithms;
+- the existing messaging/media function action names;
+- direct use of Appwrite Account, TablesDB, Functions, Realtime and Storage in the current application.
+
+Still required before implementation:
+- a complete automated scan of every TS/TSX source file and every Appwrite callsite, including page-level calls;
+- exact extraction of every column type, required/optional setting, index, unique constraint and permission from all setup scripts and runtime assumptions;
+- full support function invocation contract and full push/presence behavior;
+- screenshot-based visual baseline for each important route and mobile interaction state.
+
+The map is therefore a detailed working inventory, not yet a signed-off implementation specification. Do not start destructive backend replacement until the remaining checks are complete.
