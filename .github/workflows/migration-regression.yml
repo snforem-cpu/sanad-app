@@ -1,0 +1,21 @@
+name: SANAD migration regression tests
+
+on:
+  push:
+    branches:
+      - migration/architecture-map-2026-12-22
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  matching-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run algorithm regression tests
+        run: npm run test
