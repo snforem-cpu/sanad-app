@@ -252,3 +252,62 @@ Phase E — release:
 ## Current status
 
 This is an inventory and architecture plan only. No backend has been provisioned, no data schema has been deployed, and no application behavior has been changed. The immutable baseline branch remains the rollback point.
+
+
+## 10. Provider quota review — official pages checked 2026-12-22
+
+This section prevents an optimistic free-tier choice from becoming a second hard outage.
+
+### Cloudflare D1 / Workers / Queues / Durable Objects
+
+- D1 Workers Free: 10 databases per account; maximum 500 MB per database; 5 GB total account storage; 5 million rows read/day; 100,000 rows written/day. The 5 GB total must not be described as 5 GB in one database.
+- Workers Free: 100,000 requests/day and 10 ms CPU per invocation. This is an account-wide daily request ceiling across Worker scripts.
+- Queues Free: 10,000 operations/day; 24-hour message retention on Free. One delivered message normally consumes write + read + delete operations, so queue operations are not equivalent to user notifications.
+- Durable Objects Free: SQLite-backed only; 100,000 requests/day; 5 GB total storage; 100,000 rows written/day and 5 million rows read/day. The docs warn that operations may fail after a free limit is exceeded.
+- D1 Time Travel: 7-day restore window on Free. This is useful rollback protection but not an independent backup because it remains within the same provider/account.
+- R2 lists 10 GB-month, 1 million Class A, 10 million Class B and free egress as monthly free allowances. However, the official getting-started flow requires an R2 subscription checkout. A payment method may be required to activate a subscription; do not make R2 a dependency until no-card activation is verified in the user's account.
+
+Official references:
+- https://developers.cloudflare.com/d1/platform/limits/
+- https://developers.cloudflare.com/d1/platform/pricing/
+- https://developers.cloudflare.com/d1/reference/time-travel/
+- https://developers.cloudflare.com/workers/platform/limits/
+- https://developers.cloudflare.com/queues/platform/pricing/
+- https://developers.cloudflare.com/durable-objects/platform/pricing/
+- https://developers.cloudflare.com/durable-objects/platform/limits/
+- https://developers.cloudflare.com/r2/pricing/
+- https://developers.cloudflare.com/r2/get-started/
+
+### Turso
+
+- Official pricing currently advertises Free with no credit card, 100 databases, 5 GB storage, 500 million rows read/month, 10 million rows written/month, and 1 day point-in-time restore.
+- Turso's Free tier is not an outage-proof fallback: exceeding a Free metric blocks databases until upgrade. It therefore must not be the only live production database if the user cannot pay.
+- Its 100-database model may be useful for tenant or shard experiments, but the total storage and hard quota behavior still need to be accounted for. Do not assume that adding databases multiplies the 5 GB account-wide allowance.
+
+Official references:
+- https://turso.tech/pricing
+- https://turso.tech/blog/turso-now-supports-database-branching-and-point-in-time-restore-eaadb8c4dce5
+
+### Neon
+
+- Neon Free currently advertises 1 GB storage per project and 5 GB public network transfer per project/month. When the 5 GB transfer quota is exceeded, the project's compute is suspended and HTTP requests return 402 until the next billing period or upgrade.
+- This is too similar to the outage pattern that prompted this migration; exclude Neon as the sole primary database.
+
+Official reference:
+- https://neon.com/docs/introduction/plans
+
+### Decision implication
+
+No examined no-card Free plan provides a guarantee of unlimited operation or millions of concurrent users. Cloudflare remains a candidate for the stateless API and edge delivery, but D1's Free 500 MB per-database ceiling and Workers' 100,000-request daily ceiling mean the free stack is a launch/validation tier, not a promise of million-user production capacity.
+
+Turso offers a larger advertised free SQL allowance but has a hard block when any Free quota is exceeded. It is not an acceptable single point of failure for this user's stated reliability requirement.
+
+The production architecture must therefore:
+1. retain a provider-neutral SQL repository interface;
+2. keep durable exports/backups outside the primary database provider;
+3. define quota monitoring and early warning thresholds well below provider caps;
+4. have tested export/import and restore procedures;
+5. allow a planned move to a paid or self-hosted SQL service when scale requires it;
+6. never silently claim that splitting data across free providers creates unlimited capacity.
+
+R2 is optional until account activation without a card is proven. Existing Backblaze B2 remains the preferred current object-storage candidate because the user has already created and configured its bucket; its exact free allowance and current account status must be verified before launch.
