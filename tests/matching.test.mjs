@@ -40,7 +40,7 @@ test("rankMatches: excludes same-kind, same-id, and question listings", () => {
   const source = listing({ id: "source", kind: "request" });
   const candidates = [
     listing({ id: "same-kind", kind: "request" }),
-    listing({ id: "same-id", kind: "offer" }),
+    listing({ id: "source", kind: "offer" }),
     listing({ id: "question", kind: "offer", postType: "question" }),
   ];
 
