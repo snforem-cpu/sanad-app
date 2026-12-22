@@ -30,6 +30,8 @@ const payload = Buffer.from(
   "hex",
 );
 const contentType = "image/png";
+const metadata = { owner: "healthcheck", purpose: "healthcheck" };
+const signedMetadataHeaders = new Set(["x-amz-meta-owner", "x-amz-meta-purpose"]);
 let uploaded = false;
 
 try {
@@ -37,12 +39,20 @@ try {
     Bucket: bucket,
     Key: key,
     ContentType: contentType,
-    Metadata: { purpose: "healthcheck" },
+    Metadata: metadata,
   });
-  const uploadUrl = await getSignedUrl(s3, put, { expiresIn: 300 });
+  const uploadUrl = await getSignedUrl(s3, put, {
+    expiresIn: 300,
+    signableHeaders: signedMetadataHeaders,
+    unhoistableHeaders: signedMetadataHeaders,
+  });
   const upload = await fetch(uploadUrl, {
     method: "PUT",
-    headers: { "Content-Type": contentType, "x-amz-meta-purpose": "healthcheck" },
+    headers: {
+      "Content-Type": contentType,
+      "x-amz-meta-owner": metadata.owner,
+      "x-amz-meta-purpose": metadata.purpose,
+    },
     body: payload,
   });
   if (!upload.ok) {
