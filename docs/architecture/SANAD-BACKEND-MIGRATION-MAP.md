@@ -477,3 +477,16 @@ No-card provider research is documented separately. The current shortlist is Clo
 ### Internal reliability schema
 
 A second portable migration, `backend/migrations/0002_internal_reliability.sql`, adds seven server-only tables: `username_reservations`, `notification_outbox`, `api_rate_limits`, `idempotency_keys`, `media_upload_intents`, `push_subscriptions` and `background_jobs`. The in-memory SQL tests apply both migrations and validate the critical uniqueness, JSON, status and size constraints. The latest completed quality workflow passed 109 tests, targeted lint and static build.
+
+
+## 13. Verified staging execution update — 23 December 2026
+
+This operational update supersedes older planning statements in this document that said no provider resources had been provisioned. Earlier sections remain the historical source inventory and target requirements.
+
+- GitHub Actions confirmed successful Google service-account authentication and a successful Firebase project metadata read for `sanad-cb730`. This does not yet prove email/password provider activation or browser authentication.
+- Cloudflare D1 `sanad-app-staging` was created and bound to the staging Worker `sanad-api-staging`. Both SQL migrations are recorded in the database; direct inspection confirmed all 22 domain tables and the internal reliability tables.
+- The Worker is deployed to staging with `DB`, `ALLOWED_ORIGINS`, and `FIREBASE_PROJECT_ID` bindings. The `workers.dev` hostname is configured but disabled; there is no production route or custom domain, and the frontend remains unconnected.
+- The Worker currently implements only health, Firebase-token session verification, public-safe profile lookup, username availability, and own-profile update. It is not a complete replacement backend.
+- The latest observed CI runs passed the migration regression suite, targeted lint and static export build. Full repository lint still has pre-existing failures in legacy schema scripts; those files remain unchanged.
+
+Remaining release blockers: full server-side domain API and authorization parity; Firebase browser signup/login/session tests; B2 media migration for posts/avatar/cover; messaging, durable notifications, support/admin, presence, collaboration/reviews, feed/matching and moderation endpoints; browser E2E tests; quota monitoring; encrypted backup and successful restore; and a two-fresh-account acceptance run. Keep `main`, the immutable preservation branch and the live GitHub Pages site unchanged until every blocker is closed and a separate production-cutover review is completed.
