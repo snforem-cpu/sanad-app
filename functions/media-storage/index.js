@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 const MAX_POST_IMAGE = 35 * 1024 * 1024;
 const MAX_AVATAR_IMAGE = 8 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"]);
+const SIGNED_METADATA_HEADERS = new Set(["x-amz-meta-owner", "x-amz-meta-purpose"]);
 
 function json(res, status, payload) {
   return res.json(payload, status);
@@ -54,7 +55,11 @@ export default async ({ req, res, log, error }) => {
         ContentType: contentType,
         Metadata: { owner: userId, purpose },
       });
-      const uploadUrl = await getSignedUrl(s3, command, { expiresIn: 300 });
+      const uploadUrl = await getSignedUrl(s3, command, {
+        expiresIn: 300,
+        signableHeaders: SIGNED_METADATA_HEADERS,
+        unhoistableHeaders: SIGNED_METADATA_HEADERS,
+      });
       const uploadHeaders = {
         "Content-Type": contentType,
         "x-amz-meta-owner": userId,
