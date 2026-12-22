@@ -6,7 +6,7 @@ on:
   schedule:
     - cron: '17 3 * * 0'
   push:
-    branches: [feature/sanad-images-only-b2]
+    branches: [main, feature/sanad-images-only-b2]
   pull_request:
     branches: [main]
     paths:
