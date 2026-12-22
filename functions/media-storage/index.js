@@ -55,7 +55,12 @@ export default async ({ req, res, log, error }) => {
         Metadata: { owner: userId, purpose },
       });
       const uploadUrl = await getSignedUrl(s3, command, { expiresIn: 300 });
-      return json(res, 200, { ok: true, key, uploadUrl, expiresIn: 300 });
+      const uploadHeaders = {
+        "Content-Type": contentType,
+        "x-amz-meta-owner": userId,
+        "x-amz-meta-purpose": purpose,
+      };
+      return json(res, 200, { ok: true, key, uploadUrl, uploadHeaders, expiresIn: 300 });
     }
 
     if (action === "create-view") {
