@@ -41,7 +41,8 @@ export function createSanadApiClient(options: {
       if (token) headers.set("Authorization", "Bearer " + token);
     }
 
-    const { idempotencyKey: _idempotencyKey, ...fetchInit } = init;
+    const fetchInit: RequestInit = { ...init };
+    delete (fetchInit as RequestInit & { idempotencyKey?: string }).idempotencyKey;
     let response: Response;
     try {
       response = await fetcher(url, {
