@@ -1,4 +1,5 @@
 import { Client, ID, Messaging, Permission, Query, Role, TablesDB } from "node-appwrite";
+import { normalizeMessageBody, isValidMessageBody, getConversationParticipants, sortParticipantPair, validateDirectTarget, validateListingConversationTarget, canMarkDelivered } from "./rules.js";
 
 const DATABASE_ID = "sanad";
 const CONVERSATIONS_TABLE_ID = "conversations";
@@ -235,7 +236,7 @@ export default async ({ req, res, log, error }) => {
 
     // User-initiated messaging actions run with the function's scoped server key.
     // The caller identity is supplied by Appwrite from the authenticated execution session.
-    if (message?.action === "start-conversation" || message?.action === "start-direct-conversation" || message?.action === "send-message") {
+    if (["start-conversation", "start-direct-conversation", "send-message", "mark-delivered", "mark-read"].includes(message?.action)) {
       const actorId = req.headers["x-appwrite-user-id"];
       if (!actorId) return res.json({ ok: false, error: "authentication-required" }, 401);
 
@@ -249,12 +250,12 @@ export default async ({ req, res, log, error }) => {
 
       if (message.action === "start-direct-conversation") {
         const targetId = String(message.targetUserId || "");
-        if (!targetId) return res.json({ ok: false, error: "recipient-required" }, 400);
-        if (targetId === actorId) return res.json({ ok: false, error: "cannot-contact-self" }, 400);
+        const targetError = validateDirectTarget(actorId, targetId);
+        if (targetError) return res.json({ ok: false, error: targetError }, 400);
         if (await blocked(actorId, targetId)) return res.json({ ok: false, error: "blocked-between-members" }, 403);
 
         // Store direct chats under a stable participant pair so both users reopen the same thread.
-        const [firstId, secondId] = [actorId, targetId].sort();
+        const [firstId, secondId] = sortParticipantPair(actorId, targetId);
         const existing = await tables.listRows({
           databaseId: DATABASE_ID,
           tableId: CONVERSATIONS_TABLE_ID,
@@ -293,8 +294,8 @@ export default async ({ req, res, log, error }) => {
         if (!listingId) return res.json({ ok: false, error: "listing-required" }, 400);
         const listing = await tables.getRow({ databaseId: DATABASE_ID, tableId: "listings", rowId: listingId });
         const ownerId = listing.ownerId;
-        if (!ownerId || ownerId === actorId) return res.json({ ok: false, error: "cannot-contact-self" }, 400);
-        if (listing.postType === "question") return res.json({ ok: false, error: "private-messaging-not-available-for-questions" }, 400);
+        const listingError = validateListingConversationTarget(actorId, ownerId, listing.postType);
+        if (listingError) return res.json({ ok: false, error: listingError }, 400);
         if (await blocked(actorId, ownerId)) return res.json({ ok: false, error: "blocked-between-members" }, 403);
 
         const existing = await tables.listRows({
@@ -322,8 +323,8 @@ export default async ({ req, res, log, error }) => {
         if (!messageId) return res.json({ ok: false, error: "message-required" }, 400);
         const row = await tables.getRow({ databaseId: DATABASE_ID, tableId: MESSAGES_TABLE_ID, rowId: messageId });
         const conversation = await tables.getRow({ databaseId: DATABASE_ID, tableId: CONVERSATIONS_TABLE_ID, rowId: row.conversationId });
-        const participants = Array.isArray(conversation.participantIds) ? conversation.participantIds : [conversation.participantOneId, conversation.participantTwoId].filter(Boolean);
-        if (!participants.includes(actorId) || row.senderId === actorId) return res.json({ ok: false, error: "not-a-recipient" }, 403);
+        const participants = getConversationParticipants(conversation);
+        if (!canMarkDelivered(actorId, row.senderId, participants)) return res.json({ ok: false, error: "not-a-recipient" }, 403);
         if (!row.deliveredAt) await tables.updateRow({ databaseId: DATABASE_ID, tableId: MESSAGES_TABLE_ID, rowId: messageId, data: { deliveredAt: new Date().toISOString() } });
         return res.json({ ok: true });
       }
@@ -343,8 +344,8 @@ export default async ({ req, res, log, error }) => {
       }
 
       const conversationId = String(message.conversationId || "");
-      const body = String(message.body || "").trim();
-      if (!conversationId || body.length < 1 || body.length > 3000) return res.json({ ok: false, error: "invalid-message" }, 400);
+      const body = normalizeMessageBody(message.body);
+      if (!conversationId || !isValidMessageBody(body)) return res.json({ ok: false, error: "invalid-message" }, 400);
       const conversation = await tables.getRow({ databaseId: DATABASE_ID, tableId: CONVERSATIONS_TABLE_ID, rowId: conversationId });
       const participants = Array.isArray(conversation.participantIds) ? conversation.participantIds : [conversation.participantOneId, conversation.participantTwoId].filter(Boolean);
       if (!participants.includes(actorId)) return res.json({ ok: false, error: "not-a-participant" }, 403);
@@ -481,9 +482,7 @@ export default async ({ req, res, log, error }) => {
       rowId: conversationId,
     });
 
-    const participants = Array.isArray(conversation.participantIds)
-      ? conversation.participantIds
-      : [conversation.participantOneId, conversation.participantTwoId].filter(Boolean);
+    const participants = getConversationParticipants(conversation);
 
     if (!participants.includes(senderId)) {
       log("Skipped message: sender is not a conversation participant.");
