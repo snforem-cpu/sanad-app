@@ -29,7 +29,7 @@ GitHub Actions runs this suite on pushes to the migration branch and on manual d
 
 The feed ranking functions in `src/lib/feed.ts` are not covered by this first suite. That module currently combines ranking logic with Appwrite account/database imports, and its date-dependent recency and daily exploration tie-breakers need a controlled test seam. We should isolate those dependencies and add deterministic feed tests before changing any scoring or ranking behavior.
 
-The migration workflow also installs dependencies, runs ESLint, and builds the GitHub Pages static export. These checks are isolated to the migration branch and do not deploy the site.\n\nThis suite is not a complete SANAD parity suite. Authentication, profiles, posts, images, replies, messaging, notifications, privacy, moderation, support, and collaboration lifecycle tests remain outstanding.
+The migration workflow installs dependencies, runs the regression suite, lints every source/test file touched by this migration, and builds the GitHub Pages static export. A repository-wide lint attempt exposed four existing `require()`-style errors in the original Appwrite schema scripts; those unrelated scripts are deliberately left unchanged, and the migration check therefore targets only the files changed here. These checks are isolated to the migration branch and do not deploy the site.\n\nThis suite is not a complete SANAD parity suite. Authentication, profiles, posts, images, replies, messaging, notifications, privacy, moderation, support, and collaboration lifecycle tests remain outstanding.
 
 ## Safety boundary
 
