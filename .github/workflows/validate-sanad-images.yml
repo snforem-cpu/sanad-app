@@ -1,0 +1,32 @@
+name: Validate SANAD image-only changes
+
+on:
+  push:
+    branches: [feature/sanad-images-only-b2]
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "functions/media-storage/**"
+      - "scripts/deploy-media-function.mjs"
+      - ".github/workflows/validate-sanad-images.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install application dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build static SANAD site
+        run: npm run build
+        env:
+          GITHUB_PAGES: "true"
+      - name: Run lint checks
+        run: npm run lint
