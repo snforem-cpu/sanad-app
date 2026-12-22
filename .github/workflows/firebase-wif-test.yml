@@ -73,3 +73,4 @@ jobs:
           echo "$config" | python -c 'import json,sys; d=json.load(sys.stdin); email=(d.get("signIn") or {}).get("email") or {}; domains=d.get("authorizedDomains") or []; print("Firebase Auth config read succeeded."); print("Project auth subtype:", d.get("subtype", "not returned")); print("Email sign-in enabled:", bool(email.get("enabled", False))); print("Password required:", bool(email.get("passwordRequired", False))); print("GitHub Pages domain authorized:", "snforem-cpu.github.io" in domains)'
 
 # Trigger a fresh verification after the repository secret was corrected.
+# Recheck the Identity Toolkit API and provider configuration.
