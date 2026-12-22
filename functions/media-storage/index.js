@@ -73,7 +73,7 @@ export default async ({ req, res, log, error }) => {
       if (!key || key.length > 700 || key.startsWith("/") || key.includes("..") || !postId || postId.length > 128) {
         return json(res, 400, { ok: false, error: "invalid-media-reference" });
       }
-      if (!key.endsWith("") || !key.includes("/post/")) return json(res, 403, { ok: false, error: "invalid-post-media-key" });
+      if (!key.includes("/post/")) return json(res, 403, { ok: false, error: "invalid-post-media-key" });
       const apiKey = process.env.APPWRITE_API_KEY || "";
       const projectId = process.env.APPWRITE_PROJECT_ID || "";
       const endpoint = (process.env.APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1").replace(/\/$/, "");
