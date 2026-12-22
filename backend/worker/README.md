@@ -50,3 +50,8 @@ The D1 binding remains a provisional launch choice subject to measured workload 
 ## Secrets
 
 The Worker currently needs only public configuration for Firebase project ID and the explicit CORS allowlist. Future media and push routes will require server-side B2 and FCM secrets. Never place B2 application keys, service-account private keys or admin secrets in frontend variables or committed files.
+
+
+## Firebase Authentication provisioning status
+
+The migration branch contains `firebase.json` with only the email/password provider selected. GitHub Actions authenticates to Google Cloud successfully, but the automated `firebase deploy --only auth` step is currently blocked because the Firebase project has no registered Web App and the deployment identity is not allowed to create one. Create a Web App named SANAD in Firebase Console (Project settings → General → Your apps → Add app → Web); do not enable Firebase Hosting. Then rerun the Firebase connection workflow. The existing service account's Firebase Authentication Admin role can then manage the Auth provider configuration. Email/password is not yet verified as enabled, and the browser frontend remains unconnected.
