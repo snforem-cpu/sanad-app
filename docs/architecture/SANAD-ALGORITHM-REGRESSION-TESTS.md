@@ -15,7 +15,7 @@ The Node.js built-in test runner exercises the production matching module and th
 - the existing minimum score threshold;
 - descending match ordering;
 - profile matching from interests, city, and remote availability;
-- the existing six-result cap.\n\nFeed ranking coverage also checks Arabic normalization and topic splitting, recency buckets, following preference without gating, topic affinity, unseen-post exploration, creator-exposure balancing, followed-original shares, recent engagement momentum, creator diversification, active/completed ordering, followed listings, city/remote preference without filtering, and mixed community feeds with and without personalization.
+- the existing six-result cap.\n\nFeed ranking coverage also checks Arabic normalization and topic splitting, recency buckets, following preference without gating, topic affinity, unseen-post exploration, creator-exposure balancing, followed-original shares, recent engagement momentum, best-effort creator diversification when alternative creators remain (including the fallback behavior when only two creators exist), active/completed ordering, followed listings, city/remote preference without filtering, and mixed community feeds with and without personalization.
 
 Run locally with Node.js 22:
 
