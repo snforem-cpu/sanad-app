@@ -94,31 +94,3 @@ jobs:
             echo
             cat diagnostics/summary.txt
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Probe CSV export route without creating a migration
-        env:
-          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
-          APPWRITE_PROJECT_ID: "6b263b09001dc986c50a"
-          APPWRITE_ENDPOINT: "https://fra.cloud.appwrite.io/v1"
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ -z "$APPWRITE_API_KEY" ]; then
-            echo "csv-export-probe | missing APPWRITE_API_KEY secret"
-            exit 1
-          fi
-          status="$(curl --silent --show-error --max-time 20 \
-            --output /tmp/csv-export-probe.json \
-            --write-out "%{http_code}" \
-            --request POST \
-            "$APPWRITE_ENDPOINT/migrations/csv/exports" \
-            --header "Content-Type: application/json" \
-            --header "X-Appwrite-Project: $APPWRITE_PROJECT_ID" \
-            --header "X-Appwrite-Key: $APPWRITE_API_KEY" \
-            --data '{}')"
-          error_type="$(jq -r '.type // "no_error_type"' /tmp/csv-export-probe.json 2>/dev/null || echo "unreadable_response")"
-          echo "csv-export-probe | HTTP $status | $error_type"
-          if [ "$status" = "202" ]; then
-            echo "::error::Unexpectedly accepted. Stop and inspect; do not retry."
-            exit 1
-          fi
-          echo "Probe sent no database/table IDs or export options; it cannot create a valid export task."
