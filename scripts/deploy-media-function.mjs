@@ -70,20 +70,40 @@ const config = {
 };
 
 // Add the optional mediaKeys column without changing any existing post attributes.
-const columnUrl = `${endpoint}/tablesdb/${encodeURIComponent("sanad")}/tables/${encodeURIComponent("social_posts")}/columns/${encodeURIComponent("mediaKeys")}`;
-const columnCheck = await fetch(columnUrl, { headers });
+const columnUrl = `${endpoint}/tablesdb/sanad/tables/social_posts/columns/mediaKeys`;
+let columnCheck = await fetch(columnUrl, { headers });
 if (columnCheck.status === 404) {
   const createColumn = await fetch(`${endpoint}/tablesdb/sanad/tables/social_posts/columns/string`, {
     method: "POST",
     headers,
     body: JSON.stringify({ key: "mediaKeys", size: 10000, required: false, default: "[]" }),
   });
-  if (!createColumn.ok) {
+  if (!createColumn.ok && createColumn.status !== 409) {
     console.error(`Could not create optional social_posts.mediaKeys column (HTTP ${createColumn.status}).`);
     process.exit(1);
   }
-} else if (!columnCheck.ok) {
-  console.error(`Could not inspect social_posts.mediaKeys column (HTTP ${columnCheck.status}).`);
+  columnCheck = await fetch(columnUrl, { headers });
+}
+if (!columnCheck.ok) {
+  console.error(`Could not verify social_posts.mediaKeys column (HTTP ${columnCheck.status}).`);
+  process.exit(1);
+}
+let column = await columnCheck.json();
+for (let attempt = 0; column.status !== "available" && attempt < 60; attempt += 1) {
+  if (column.status === "failed") {
+    console.error("Appwrite rejected the optional social_posts.mediaKeys column.");
+    process.exit(1);
+  }
+  await new Promise(resolve => setTimeout(resolve, 1000));
+  const refresh = await fetch(columnUrl, { headers });
+  if (!refresh.ok) {
+    console.error(`Could not recheck social_posts.mediaKeys column (HTTP ${refresh.status}).`);
+    process.exit(1);
+  }
+  column = await refresh.json();
+}
+if (column.status !== "available" || column.type !== "string" || Number(column.size) < 10000) {
+  console.error("social_posts.mediaKeys is not an available string column with the required capacity.");
   process.exit(1);
 }
 
