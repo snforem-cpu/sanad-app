@@ -236,13 +236,13 @@ Every test must be run against the preserved reference implementation where poss
 6. **Realtime is not a single feature.** Messages use Appwrite Realtime plus Push; notification pages use Realtime and polling; durable notification rows are the source of truth. Recreate each path and fallback independently.
 7. **Support tickets are deliberately private** and admin authentication is separate from member authentication. Never expose admin secrets or ticket tables to browser-side direct database access.
 8. **Schema setup scripts may not reflect the current live schema**, and Appwrite is suspended. This specification is the best available source-derived contract, not a verified live-schema export. Never claim exact live column metadata until an authorized export or independent evidence exists.
-9. **Domain parity coverage is partial.** The executable suite covers algorithms, schema invariants, collaboration/reviews, messaging rules, support rules, username rules and media limits (94 assertions). Full end-to-end suites remain outstanding for auth sessions, full profile/post/reply/notification/privacy/moderation/insights workflows and provider authorization. The migration branch also runs targeted lint and a static build check; repository-wide lint has four pre-existing errors in legacy Appwrite schema scripts. No replacement backend has been deployed.
+9. **Domain parity coverage is partial.** The executable suite covers algorithms, schema invariants, collaboration/reviews, messaging rules, support rules, username rules and media limits (103 test cases). Full end-to-end suites remain outstanding for auth sessions, full profile/post/reply/notification/privacy/moderation/insights workflows and provider authorization. The migration branch also runs targeted lint and a static build check; repository-wide lint has four pre-existing errors in legacy Appwrite schema scripts. No replacement backend has been deployed.
 
 ## 9. Exit criteria before implementation/cutover
 
 - [ ] Reconcile all 22 tables and every runtime field with the original source and any accessible schema evidence.
 - [ ] Review every workflow, function event trigger, secret, CORS rule, scheduled cleanup and external integration.
-- [x] Add fixtures and executable regression tests for algorithms, SQL schema, collaboration, messaging, support, usernames and media limits (94 assertions; fixed mock clock for time-dependent feed behavior).
+- [x] Add fixtures and executable regression tests for algorithms, SQL schema, collaboration, messaging, support, usernames and media limits (103 test cases; fixed mock clock for time-dependent feed behavior).
 - [ ] Define the complete provider-neutral API contract and authorization matrix.
 - [ ] Validate no-card provider signup, quotas, limits, outage behavior, backup and restore.
 - [ ] Confirm B2 read/write/delete/list permissions, bucket CORS and public-image delivery without leaking keys.
@@ -268,7 +268,7 @@ See `docs/architecture/SANAD-ALGORITHM-REGRESSION-TESTS.md` for the exact covera
 
 ## 11. Current migration gates
 
-- [x] Matching, feed, schema, collaboration/reviews, messaging, support, username and media regression suites added (94 assertions; latest head rerun pending).
+- [x] Matching, feed, schema, collaboration/reviews, messaging, support, username and media regression suites added (103 test cases; latest head rerun pending).
 - [x] Targeted lint of migration-touched files passing.
 - [ ] GitHub Pages static build must pass on the current migration head after the feed type-preservation correction.
 - [ ] Add domain-level test suites for all remaining features and authorization boundaries.
