@@ -1,0 +1,48 @@
+name: Probe Appwrite CSV export gate
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/probe-appwrite-csv-export.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Send non-creating validation probe
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+        shell: bash
+        run: |
+          set +e
+          if [ -z "$APPWRITE_API_KEY" ]; then
+            echo "result=missing_secret"
+            exit 1
+          fi
+          status=$(curl --silent --show-error --max-time 20 \
+            --output /tmp/appwrite-probe.json \
+            --write-out "%{http_code}" \
+            --request POST \
+            "https://fra.cloud.appwrite.io/v1/migrations/csv/exports" \
+            --header "Content-Type: application/json" \
+            --header "X-Appwrite-Project: 6b263b09001dc986c50a" \
+            --header "X-Appwrite-Key: $APPWRITE_API_KEY" \
+            --data '{}')
+          curl_exit=$?
+          if [ "$curl_exit" -ne 0 ]; then
+            echo "result=network_error"
+            exit 1
+          fi
+          type=$(jq -r '.type // "no_error_type"' /tmp/appwrite-probe.json 2>/dev/null)
+          echo "http_status=$status"
+          echo "error_type=$type"
+          if [ "$status" = "202" ]; then
+            echo "WARNING: unexpected accepted response; inspect immediately before any further action."
+            exit 1
+          fi
+          echo "No export parameters were supplied; no migration should be created."
