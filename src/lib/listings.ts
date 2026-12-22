@@ -8,6 +8,7 @@ import {
 } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 import type { Listing, ListingKind } from "@/lib/matching";
+import { filterBlockedContent } from "@/lib/social-interaction-rules";
 
 const tablesDB = new TablesDB(appwriteClient);
 const DATABASE_ID = "sanad";
@@ -74,7 +75,7 @@ export async function listListings(): Promise<Listing[]> {
     ]);
     blockedIds=[...outgoing.rows.map(x=>x.blockedId),...incoming.rows.map(x=>x.blockerId)];
   }catch{/* public visitors or accounts without blocks */}
-  return rows.filter(row=>!blockedIds.includes(row.ownerId)).map(toListing);
+  return filterBlockedContent(rows,blockedIds).map(toListing);
 }
 
 export async function createListing(
