@@ -34,23 +34,19 @@ export function createSanadApiClient(options: {
     const headers = new Headers(init.headers || {});
     headers.set("Accept", "application/json");
     headers.set("Cache-Control", "no-store");
-    if (init.body !== undefined && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+    if (typeof init.body === "string" && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
     if (init.idempotencyKey) headers.set("Idempotency-Key", init.idempotencyKey);
     if (options.getAccessToken) {
       const token = await options.getAccessToken();
       if (token) headers.set("Authorization", "Bearer " + token);
     }
 
-    let body = init.body;
-    if (body !== undefined && typeof body !== "string" && !(body instanceof FormData)) {
-      body = JSON.stringify(body);
-    }
+    const { idempotencyKey: _idempotencyKey, ...fetchInit } = init;
     let response: Response;
     try {
       response = await fetcher(url, {
-        ...init,
+        ...fetchInit,
         headers,
-        body,
         cache: "no-store",
         credentials: "omit",
       });
