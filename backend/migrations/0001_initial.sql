@@ -288,6 +288,7 @@ CREATE INDEX IF NOT EXISTS listings_city_status_idx ON listings(city,status,crea
 CREATE INDEX IF NOT EXISTS replies_listing_created_idx ON replies(listing_id,created_at_value);
 CREATE INDEX IF NOT EXISTS interactions_target_idx ON interactions(target_type,target_id);
 CREATE INDEX IF NOT EXISTS question_followers_listing_idx ON question_followers(listing_id);
+CREATE INDEX IF NOT EXISTS question_followers_user_idx ON question_followers(user_id);
 CREATE INDEX IF NOT EXISTS conversations_listing_idx ON conversations(listing_id);
 CREATE INDEX IF NOT EXISTS conversations_participant_one_idx ON conversations(participant_one_id);
 CREATE INDEX IF NOT EXISTS conversations_participant_two_idx ON conversations(participant_two_id);
@@ -296,6 +297,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS conversations_pair_listing_unique
   WHERE participant_one_id IS NOT NULL AND participant_two_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS messages_conversation_created_idx ON messages(conversation_id,created_at_value);
 CREATE INDEX IF NOT EXISTS user_blocks_blocked_idx ON user_blocks(blocked_id);
+CREATE INDEX IF NOT EXISTS user_blocks_blocker_idx ON user_blocks(blocker_id);
 CREATE INDEX IF NOT EXISTS reports_reporter_target_idx ON reports(reporter_id,target_type,target_id);
 CREATE INDEX IF NOT EXISTS collaborations_listing_idx ON collaborations(listing_id);
 CREATE INDEX IF NOT EXISTS collaborations_requester_idx ON collaborations(requester_id);
@@ -307,6 +309,7 @@ CREATE INDEX IF NOT EXISTS reviews_reviewed_user_idx ON reviews(reviewed_user_id
 CREATE INDEX IF NOT EXISTS notifications_recipient_created_idx ON notifications(recipient_id,created_at_value DESC);
 CREATE INDEX IF NOT EXISTS notifications_recipient_read_idx ON notifications(recipient_id,is_read);
 CREATE INDEX IF NOT EXISTS social_posts_owner_created_idx ON social_posts(owner_id,created_at DESC);
+CREATE INDEX IF NOT EXISTS social_follows_follower_idx ON social_follows(follower_id);
 CREATE INDEX IF NOT EXISTS social_posts_shared_post_idx ON social_posts(shared_post_id);
 CREATE INDEX IF NOT EXISTS social_comments_post_created_idx ON social_comments(post_id,created_at_value);
 CREATE INDEX IF NOT EXISTS username_aliases_user_idx ON username_aliases(user_id);
