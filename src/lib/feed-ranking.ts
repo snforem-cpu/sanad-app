@@ -13,9 +13,9 @@ export type FeedListing = {
   description: string; category: string; skills?: string[]; city: string;
   remote: boolean; createdAt: string; status?: string;
 };
-export type CommunityFeedEntry =
-  | { type: "post"; id: string; ownerId: string; createdAt: string; post: FeedSocialPost }
-  | { type: "question"; id: string; ownerId: string; createdAt: string; question: FeedListing };
+export type CommunityFeedEntry<TPost extends FeedSocialPost = FeedSocialPost, TListing extends FeedListing = FeedListing> =
+  | { type: "post"; id: string; ownerId: string; createdAt: string; post: TPost }
+  | { type: "question"; id: string; ownerId: string; createdAt: string; question: TListing };
 
 export const normalize = (value: string) => value.trim().toLocaleLowerCase("ar").replace(/[ًٌٍَُِّْـ]/g, "");
 export const splitTopics = (value: string) => value.split(/[،,;|\n\s]+/).map(x => normalize(x)).filter(x => x.length > 1);
@@ -81,7 +81,7 @@ function diversify<T>(items: T[], owner: (item: T) => string, score: (item: T) =
   return result;
 }
 
-export function rankSocialFeed(posts: FeedSocialPost[], context: FeedContext | null, engagement: Record<string, SocialEngagement> = {}) {
+export function rankSocialFeed<TPost extends FeedSocialPost>(posts: TPost[], context: FeedContext | null, engagement: Record<string, SocialEngagement> = {}): TPost[] {
   if (!context) return diversify(posts, post => post.ownerId, post => recencyScore(post.createdAt) + engagementScore(engagement[post.$id]));
   const scores = new Map<string, number>();
   for (const post of posts) {
@@ -104,7 +104,7 @@ export function rankSocialFeed(posts: FeedSocialPost[], context: FeedContext | n
   return diversify(posts, post => post.ownerId, post => scores.get(post.$id) || 0);
 }
 
-export function rankListingFeed(items: FeedListing[], context: FeedContext | null) {
+export function rankListingFeed<TListing extends FeedListing>(items: TListing[], context: FeedContext | null): TListing[] {
   if (!context) return [...items].sort((a, b) => {
     const statusPriority = (b.status === "completed" ? 0 : 1) - (a.status === "completed" ? 0 : 1);
     return statusPriority || Date.parse(b.createdAt) - Date.parse(a.createdAt);
@@ -125,7 +125,7 @@ export function rankListingFeed(items: FeedListing[], context: FeedContext | nul
   return diversify(items, item => item.ownerId || item.id, item => scores.get(item.id) || 0);
 }
 
-export function rankCommunityFeed(posts: FeedSocialPost[], questions: FeedListing[], context: FeedContext | null, engagement: Record<string, SocialEngagement> = {}): CommunityFeedEntry[] {
+export function rankCommunityFeed<TPost extends FeedSocialPost, TListing extends FeedListing>(posts: TPost[], questions: TListing[], context: FeedContext | null, engagement: Record<string, SocialEngagement> = {}): CommunityFeedEntry<TPost, TListing>[] {
   const entries: CommunityFeedEntry[] = [
     ...posts.map(post => ({ type: "post" as const, id: post.$id, ownerId: post.ownerId, createdAt: post.createdAt, post })),
     ...questions.map(question => ({ type: "question" as const, id: question.id, ownerId: question.ownerId || question.id, createdAt: question.createdAt, question })),
