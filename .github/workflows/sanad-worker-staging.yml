@@ -109,8 +109,15 @@ jobs:
           auth_code=$(curl --silent --output "${RUNNER_TEMP}/sanad-auth.json" --write-out '%{http_code}' http://127.0.0.1:8787/api/v1/me/profile)
           if [ "$auth_code" != "401" ]; then echo "Expected unauthenticated profile request to return 401, received $auth_code"; cat "${RUNNER_TEMP}/sanad-auth.json"; exit 1; fi
           echo "Authentication guard passed."
-          cors_code=$(curl --silent --output /dev/null --write-out '%{http_code}' -X OPTIONS -H 'Origin: https://snforem-cpu.github.io' -H 'Access-Control-Request-Method: GET' http://127.0.0.1:8787/api/v1/me/profile)
-          if [ "$cors_code" != "204" ]; then echo "Allowed-origin preflight returned $cors_code"; exit 1; fi
+          cors_response=$(curl --silent --show-error --include -X OPTIONS -H 'Origin: https://snforem-cpu.github.io' -H 'Access-Control-Request-Method: GET' http://127.0.0.1:8787/api/v1/me/profile)
+          cors_code=$(printf '%s' "$cors_response" | head -n 1 | awk '{print $2}')
+          if [ "$cors_code" != "204" ]; then
+            echo "Allowed-origin preflight response:"
+            printf '%s\\n' "$cors_response" | head -n 20
+            echo "Remote Worker startup diagnostics:"
+            tail -n 80 "${RUNNER_TEMP}/sanad-worker-dev.log" || true
+            exit 1
+          fi
           echo "Allowed-origin CORS preflight passed."
           blocked_origin_code=$(curl --silent --output /dev/null --write-out '%{http_code}' -H 'Origin: https://example.invalid' http://127.0.0.1:8787/health)
           if [ "$blocked_origin_code" != "403" ]; then echo "Disallowed-origin request returned $blocked_origin_code"; exit 1; fi
