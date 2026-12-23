@@ -94,3 +94,47 @@ jobs:
           set -euo pipefail
           gcloud auth print-access-token >/dev/null
           echo "Google service-account authentication succeeded."
+
+      - name: Remove all existing SANAD Firebase Auth accounts
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --no-save firebase-admin
+          node --input-type=module <<'NODE'
+          import { applicationDefault, initializeApp } from "firebase-admin/app";
+          import { getAuth } from "firebase-admin/auth";
+
+          const app = initializeApp({
+            credential: applicationDefault(),
+            projectId: "sanad-cb730",
+          });
+          const auth = getAuth(app);
+          let pageToken;
+          let totalFound = 0;
+          let totalDeleted = 0;
+
+          do {
+            const page = await auth.listUsers(1000, pageToken);
+            pageToken = page.pageToken;
+            const users = page.users;
+            totalFound += users.length;
+            for (let i = 0; i < users.length; i += 1000) {
+              const batch = users.slice(i, i + 1000);
+              if (batch.length === 0) continue;
+              const result = await auth.deleteUsers(batch.map(user => user.uid));
+              if (result.failureCount !== 0) {
+                throw new Error(`Deletion failures: ${result.failureCount} of ${batch.length}`);
+              }
+              totalDeleted += result.successCount;
+            }
+          } while (pageToken);
+
+          const remaining = await auth.listUsers(1);
+          console.log("Firebase Auth accounts found:", totalFound);
+          console.log("Firebase Auth accounts deleted:", totalDeleted);
+          console.log("Remaining Firebase Auth accounts:", remaining.users.length);
+          if (remaining.users.length !== 0 || totalDeleted !== totalFound) {
+            throw new Error("Firebase Auth cleanup verification failed.");
+          }
+          console.log("Verified: SANAD Firebase Authentication contains no user accounts.");
+          NODE
