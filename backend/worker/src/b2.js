@@ -35,7 +35,7 @@ export async function createB2UploadUrl(context, fileName, contentType, expiresI
     applicationKeyId: context.applicationKeyId,
     applicationKey: context.applicationKey,
     bucketName: context.bucketName,
-    region: context.region,
+    region: context.region || "eu-central-003",
     fileName,
     contentType,
     expiresIn,
@@ -48,7 +48,7 @@ export async function createB2DownloadUrl(context, fileName, expiresIn = 3600) {
     applicationKeyId: context.applicationKeyId,
     applicationKey: context.applicationKey,
     bucketName: context.bucketName,
-    region: context.region,
+    region: context.region || "eu-central-003",
     fileName,
     expiresIn,
   });
