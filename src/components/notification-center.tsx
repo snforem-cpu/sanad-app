@@ -4,7 +4,8 @@ import {Bell} from "lucide-react";
 import {waitForFirebaseUser} from "@/lib/firebase-client";
 import {listMyNotifications} from "@/lib/community";
 type Props={onOpenInbox:(conversationId:string|null)=>void};
-export default function NotificationCenter(_:Props){
+export default function NotificationCenter(props:Props){
+ void props;
  const [unread,setUnread]=useState(0),[ready,setReady]=useState(false);
  const refresh=useCallback(async()=>{try{if(!(await waitForFirebaseUser())){setUnread(0);setReady(true);return;}const items=await listMyNotifications();setUnread(items.filter(item=>!item.read).length);setReady(true);}catch{setUnread(0);setReady(true);}},[]);
  useEffect(()=>{const onAuth=()=>{setReady(false);void refresh();};const onFocus=()=>void refresh();window.addEventListener("sanad-auth-changed",onAuth);window.addEventListener("focus",onFocus);void refresh();const timer=window.setInterval(()=>void refresh(),30000);return()=>{window.removeEventListener("sanad-auth-changed",onAuth);window.removeEventListener("focus",onFocus);window.clearInterval(timer);};},[refresh]);
