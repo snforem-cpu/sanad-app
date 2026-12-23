@@ -58,6 +58,16 @@ jobs:
           fi
       - run: npm install --no-audit --no-fund
       - run: npm test
+      - name: Run real Chromium signup form and rollback test
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[browser-auth-test]')
+        env:
+          NEXT_PUBLIC_SANAD_API_URL: https://sanad-api-staging.snforem.workers.dev
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+          npm run build
+          node scripts/auth-registration-browser.mjs
       - name: Run real Firebase signup and staging profile integration
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[auth-integration]')
         env:
