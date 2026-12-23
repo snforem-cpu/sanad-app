@@ -81,6 +81,7 @@ Additional question and interaction routes are now implemented in the same stagi
 - Conversations now support listing-based and direct starts (with `direct` sentinel and unique participant pairs), participant-only message reads/sends, block enforcement, persisted message notifications, delivered/read timestamps, and presence heartbeat/lookup. Matching methods are exposed through the client adapter.
 - Private notification inbox, unread counts, recipient-only mark-read, and mark-all-read routes are implemented; notification rows remain server-written and read mutations are scoped to the authenticated recipient.
 - Collaboration lifecycle supports proposals, owner acceptance, dual-party completion confirmation, cancellation, participant-scoped listing, and reviews only after completed offers by the requester; one review per collaboration is enforced. Public member rating aggregates are available without exposing private profile fields.
+- Member block management supports authenticated list/block/unblock operations, verifies the target profile, prevents self-blocking, and keeps each member's block list private.
 - Regression tests cover question-only replies, notification creation, block enforcement, like toggling/summaries and question-follow toggling.
 
 This is not full listings parity: replies, interactions, question subscriptions, notifications, collaborations, reports, media, and the frontend migration remain outstanding. The staging Worker has not been made public.
