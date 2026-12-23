@@ -1,4 +1,4 @@
-# SANAD API Worker (initial staging slice)
+# SANAD API Worker (staging deployment and migration-branch source)
 
 This Worker is deployed on the migration branch as an isolated **staging** service. It is not connected to the GitHub Pages frontend, and its `workers.dev` hostname remains disabled. The production site, `main`, and the immutable preservation branch are unchanged.
 
@@ -61,7 +61,7 @@ The deployed staging Worker currently needs only the public Firebase project ID 
 - The browser application is **not yet connected** to Firebase Authentication. The current auth panel and multiple domain modules still call Appwrite directly. Do not replace only the auth panel: doing so would leave listings, social features, messaging, notifications, support, realtime and profile-media paths broken.
 - The separate quality run `51278322551` passed the algorithm regression tests, repository lint and static Pages build.
 
-## Implemented staging API slice — listings (2026-12-23)
+## Expanded migration-branch API source (not deployed)
 
 The Worker now includes a first listings slice, still staging-only:
 
@@ -70,7 +70,7 @@ The Worker now includes a first listings slice, still staging-only:
 - `PATCH /api/v1/listings/{id}/status`: authenticated owner-only status changes, with IP and per-user rate limits.
 - `src/lib/sanad-api.ts` exposes matching client methods, but application screens are not switched to them yet.
 - These new routes are currently in the migration-branch source only. They have **not** been deployed to the staging Worker; the deployed version remains the earlier health/session/profile/username slice.
-- The expanded source suite contains 63 tests across Worker API and B2 simulator flows, including listing/reply ownership, blocks, messages, support/admin, notifications, search, feed ranking, matching, content views/insights, and private B2 upload/attach/view/delete. The latest expanded suite has not yet been observed passing in GitHub Actions.
+- The expanded Worker/API/B2 simulator files contain 63 focused tests. The full repository CI run `51287565217` passed all 241 tests (0 failures) and the Pages build; the subsequent run `51287801635` also passed the test step and is completing the build. The separate migration validation run `51287801601` is also rebuilding and linting the site.
 
 Additional question and interaction routes are now implemented in the same staging Worker:
 
@@ -96,10 +96,13 @@ Additional question and interaction routes are now implemented in the same stagi
 - The Backblaze-maintained `@backblaze-labs/b2-sdk` is pinned at `0.6.0`, with explicit B2 S3 region `eu-central-003`; its documentation describes Cloudflare Workers as a compatible target but explicitly notes that a Workers runtime smoke test is not yet part of its CI. The new B2 simulator test checks SDK signing/metadata behavior, but a real Worker + private B2 upload/read/delete smoke test remains mandatory before enabling media routes.
 - Regression tests cover question-only replies, notification creation, block enforcement, like toggling/summaries and question-follow toggling.
 
-This is not full listings parity: replies, interactions, question subscriptions, notifications, collaborations, reports, media, and the frontend migration remain outstanding. The staging Worker has not been made public.
+The migration branch now contains source for listings/replies/interactions, messaging/presence, notifications, support/admin, collaborations/reviews, social posts/follows/comments, B2 media, search, personalized feeds, matching and privacy-preserving insights. This is still not full application parity: the frontend remains on Appwrite, the expanded Worker source is not deployed, real Worker/B2 smoke tests and admin/B2 secrets are outstanding, and push/WebSocket delivery plus final moderation/acceptance checks remain. The deployed staging Worker has not been made public.
 
 ## Current completion boundary
 
-The deployed Worker is still a small staging slice; the migration branch contains the expanded source described above. The expanded tests are not yet verified by CI. Remaining work includes a fresh successful CI run, real Worker/private-B2 smoke tests, secret provisioning, completing push/outbox and remaining moderation behavior, migrating all Appwrite-backed frontend modules behind the provider-neutral adapter, and browser/backup/restore/security acceptance tests. Only after all gates pass may a separate production cutover be considered.
+The deployed Worker is still a small staging slice; the migration branch contains the expanded source described above. The 241-test CI suite and Pages build passed on the tested source revision. Remaining work includes the real Worker/private-B2 smoke test, secure B2/admin secret provisioning, completing push/outbox and remaining moderation behavior, migrating all Appwrite-backed frontend modules behind the provider-neutral adapter, and browser/backup/restore/security acceptance tests. Only after all gates pass may a separate production cutover be considered.
 
 Do not enable the `workers.dev` hostname, attach the frontend, alter `main`, merge the migration branch, or enable paid Cloudflare/Firebase services as part of this staging work.
+
+
+- The obsolete Appwrite media-deployment workflow is now disabled on this migration branch. Its last in-flight run stopped at the Appwrite preflight with HTTP 402 before the function deployment step; it did not deploy an Appwrite function. Its restricted Backblaze CORS setup step did complete for the GitHub Pages origin; the bucket remains private.
