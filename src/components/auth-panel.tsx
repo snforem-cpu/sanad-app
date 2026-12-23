@@ -37,12 +37,33 @@ export default function AuthPanel() {
   }, [open]);
 
   useEffect(() => {
-    const sync = (firebaseUser: ReturnType<typeof getFirebaseCurrentUser>) => {
-      setUser(firebaseUser ? { $id: firebaseUser.uid, name: firebaseUser.displayName || "عضو سند", email: firebaseUser.email || "" } : null);
-      if (typeof window !== "undefined") window.dispatchEvent(new Event("sanad-auth-changed"));
+    let active = true;
+    const sync = async (firebaseUser: ReturnType<typeof getFirebaseCurrentUser>) => {
+      if (!firebaseUser) {
+        if (active) {
+          setUser(null);
+          window.dispatchEvent(new Event("sanad-auth-changed"));
+        }
+        return;
+      }
+      try {
+        const session = await sanadApi.session() as { identity?: { $id?: string } };
+        if (!session.identity?.$id || session.identity.$id !== firebaseUser.uid) {
+          throw new Error("session-mismatch");
+        }
+        if (active) {
+          setUser({ $id: firebaseUser.uid, name: firebaseUser.displayName || "عضو سند", email: firebaseUser.email || "" });
+        }
+      } catch {
+        // Firebase authentication alone is not a complete SANAD session.
+        if (active) setUser(null);
+      } finally {
+        if (active) window.dispatchEvent(new Event("sanad-auth-changed"));
+      }
     };
-    sync(getFirebaseCurrentUser());
-    return observeFirebaseUser(sync);
+    void sync(getFirebaseCurrentUser());
+    const unsubscribe = observeFirebaseUser(user => { void sync(user); });
+    return () => { active = false; unsubscribe(); };
   }, []);
 
   function changeMode(nextMode: "signin" | "signup") {
@@ -67,16 +88,25 @@ export default function AuthPanel() {
     setBusy(true);
     setMessage("");
     try {
-      const firebaseUser = mode === "signup"
-        ? await registerFirebaseUser(email.trim(), password, displayName.trim() || "عضو سند")
-        : await loginFirebaseUser(email.trim(), password);
+      let firebaseUser;
+      if (mode === "signup") {
+        try {
+          firebaseUser = await registerFirebaseUser(email.trim(), password, displayName.trim() || "عضو سند");
+        } catch (registrationError) {
+          // A previous attempt may have created the Firebase identity before SANAD setup failed.
+          if ((registrationError as { code?: string })?.code !== "auth/email-already-in-use") throw registrationError;
+          firebaseUser = await loginFirebaseUser(email.trim(), password);
+        }
+      } else {
+        firebaseUser = await loginFirebaseUser(email.trim(), password);
+      }
       const currentUser = { $id: firebaseUser.uid, name: firebaseUser.displayName || displayName.trim() || "عضو سند", email: firebaseUser.email || email.trim() };
-      setUser(currentUser);
-      const session = await sanadApi.session() as { profile?: unknown };
+      const session = await sanadApi.session() as { identity?: { $id?: string }; profile?: unknown };
+      if (session.identity?.$id !== firebaseUser.uid) throw new Error("تعذر التحقق من جلسة سند. لم يكتمل تسجيل الدخول؛ حاول مجدداً بعد استعادة الاتصال بالخدمة.");
       if (!session.profile) {
         await saveMemberProfile({ username: "member_" + firebaseUser.uid.slice(0, 8), displayName: currentUser.name, bio: "", city: "", interests: "", website: "" });
       }
-      void getMemberProfile(currentUser.$id);
+      setUser(currentUser);
       window.dispatchEvent(new Event("sanad-auth-changed"));
       setMessage(mode === "signup" ? "تم إنشاء حسابك وتسجيل الدخول بنجاح." : "تم تسجيل الدخول بنجاح.");
       setPassword("");
