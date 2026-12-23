@@ -70,7 +70,7 @@ The Worker now includes a first listings slice, still staging-only:
 - `PATCH /api/v1/listings/{id}/status`: authenticated owner-only status changes, with IP and per-user rate limits.
 - `src/lib/sanad-api.ts` exposes matching client methods, but application screens are not switched to them yet.
 - These new routes are currently in the migration-branch source only. They have **not** been deployed to the staging Worker; the deployed version remains the earlier health/session/profile/username slice.
-- The expanded Worker/API/B2 simulator files contain 63 focused tests. The full repository CI run `51287565217` passed all 241 tests (0 failures) and the Pages build; the subsequent run `51287801635` also passed the test step and is completing the build. The separate migration validation run `51287801601` is also rebuilding and linting the site.
+- The expanded Worker/API/B2 simulator files contain 63 focused tests. The full repository CI run `51287565217` passed all 241 tests (0 failures) and the Pages build. The latest run `51287801635` also passed all tests and the static build. Migration validation run `51287801601` passed the static build, changed-file lint and media-function syntax check.
 
 Additional question and interaction routes are now implemented in the same staging Worker:
 
