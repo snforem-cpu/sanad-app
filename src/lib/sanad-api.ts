@@ -87,7 +87,7 @@ export function createSanadApiClient(options: {
     checkUsername: (username: string) => request("/api/v1/profiles/username-availability?username=" + encodeURIComponent(username)),
     updateProfile: (profile: Record<string, unknown>, idempotencyKey?: string) =>
       request("/api/v1/me/profile", { method: "PUT", body: JSON.stringify(profile), idempotencyKey }),
-    listListings: (filters: { city?: string; status?: "open" | "completed"; postType?: "request" | "offer" | "question"; limit?: number; offset?: number } = {}) => {
+    listListings: (filters: { city?: string; ownerId?: string; status?: "open" | "completed"; postType?: "request" | "offer" | "question"; limit?: number; offset?: number } = {}) => {
       const query = new URLSearchParams();
       for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== "") query.set(key, String(value));
       const encoded = query.toString();
@@ -96,6 +96,7 @@ export function createSanadApiClient(options: {
     createListing: (listing: SanadListingInput) => request("/api/v1/listings", { method: "POST", body: JSON.stringify(listing) }),
     updateListingStatus: (listingId: string, status: "open" | "completed") => request("/api/v1/listings/" + encodeURIComponent(listingId) + "/status", { method: "PATCH", body: JSON.stringify({ status }) }),
     listReplies: (listingId: string) => request("/api/v1/listings/" + encodeURIComponent(listingId) + "/replies"),
+    listMemberReplies: (ownerId: string) => request("/api/v1/replies?ownerId=" + encodeURIComponent(ownerId)),
     createReply: (listingId: string, reply: SanadReplyInput) => request("/api/v1/listings/" + encodeURIComponent(listingId) + "/replies", { method: "POST", body: JSON.stringify(reply) }),
     getInteractionSummaries: (targetType: SanadInteractionTarget, targetIds: string[]) => request("/api/v1/interactions?targetType=" + encodeURIComponent(targetType) + "&targetIds=" + encodeURIComponent(targetIds.join(","))),
     toggleInteraction: (targetType: SanadInteractionTarget, targetId: string, reactionType: SanadReactionType) => request("/api/v1/interactions", { method: "POST", body: JSON.stringify({ targetType, targetId, reactionType }) }),
