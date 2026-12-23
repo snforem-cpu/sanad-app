@@ -630,6 +630,17 @@ export async function handleRequest(request, env = {}) {
 
 
     if(request.method==="GET"&&["/api/v1/feed/social","/api/v1/feed/listings","/api/v1/feed/community"].includes(path)){const viewer=await getOptionalViewer(request,env);if(!viewer.ok)return errorResponse("unauthenticated","انتهت جلسة الدخول. يرجى تسجيل الدخول مجدداً.",401,cors);const limited=rateLimitResponse(await enforceIpRateLimit(store,request,"personalized-feed",120,60_000),cors);if(limited)return limited;const kind=path.endsWith("/social")?"social":path.endsWith("/listings")?"listings":"community";const result=await getRankedFeed(store,url,viewer.uid,kind);return jsonResponse({ok:true,...result},200,cors);}
+    if(request.method==="GET"&&path==="/api/v1/me/suggestions"){
+      const auth=await authenticate(request,env);if(!auth.ok)return errorResponse(auth.unavailable?"auth_provider_unavailable":"unauthenticated",auth.unavailable?"خدمة تسجيل الدخول غير متاحة مؤقتاً.":"يرجى تسجيل الدخول أولاً.",auth.unavailable?503:401,cors);
+      const uid=auth.identity.uid;
+      const [me,profiles,follows,events]=await Promise.all([
+        store.first("SELECT * FROM user_profiles WHERE user_id=? LIMIT 1",[uid]),
+        store.all("SELECT p.* FROM user_profiles p WHERE p.user_id<>? AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?)) ORDER BY p.created_at DESC LIMIT 200",[uid,uid,uid]),
+        store.all("SELECT owner_id AS ownerId,follower_id AS followerId FROM social_follows WHERE follower_id=? OR follower_id IN (SELECT owner_id FROM social_follows WHERE follower_id=?) LIMIT 1000",[uid,uid]),
+        store.all("SELECT topics FROM feed_events WHERE user_id=? ORDER BY created_at_value DESC LIMIT 200",[uid])
+      ]);
+      return jsonResponse({ok:true,userId:uid,profile:serializePublicProfile(me),profiles:profiles.map(serializePublicProfile),follows,events},200,cors);
+    }
     if(request.method==="GET"&&path==="/api/v1/me/feed-context"){
       const auth=await authenticate(request,env);if(!auth.ok)return errorResponse(auth.unavailable?"auth_provider_unavailable":"unauthenticated",auth.unavailable?"خدمة تسجيل الدخول غير متاحة مؤقتاً.":"يرجى تسجيل الدخول أولاً.",auth.unavailable?503:401,cors);
       const uid=auth.identity.uid;
