@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [main]
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,6 +14,48 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: google-github-actions/auth@v2
+        if: github.ref == 'refs/heads/migration/architecture-map-2026-12-22'
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+      - uses: google-github-actions/setup-gcloud@v2
+        if: github.ref == 'refs/heads/migration/architecture-map-2026-12-22'
+        with:
+          project_id: sanad-cb730
+      - name: Generate and commit public Firebase Web App config (migration branch only)
+        if: github.ref == 'refs/heads/migration/architecture-map-2026-12-22'
+        shell: bash
+        env:
+          PROJECT_ID: sanad-cb730
+        run: |
+          set -euo pipefail
+          set +x
+          ACCESS_TOKEN="$(gcloud auth print-access-token)"
+          APPS_JSON="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+            "https://firebase.googleapis.com/v1beta1/projects/${PROJECT_ID}/webApps?pageSize=30")"
+          APP_ID="$(printf '%s' "${APPS_JSON}" | jq -r '.apps[]? | select(.displayName == "SANAD") | .appId' | head -n 1)"
+          if [ -z "${APP_ID}" ] || [ "${APP_ID}" = "null" ]; then
+            echo "Registered SANAD Firebase Web App was not found; refusing to generate an incomplete config."
+            exit 1
+          fi
+          CONFIG_JSON="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+            "https://firebase.googleapis.com/v1beta1/projects/${PROJECT_ID}/webApps/${APP_ID}/config")"
+          jq -e '(.apiKey | type == "string" and length > 10) and (.appId | type == "string" and length > 10) and (.authDomain | type == "string" and length > 3) and (.projectId == "sanad-cb730")' >/dev/null <<< "${CONFIG_JSON}"
+          PUBLIC_CONFIG="$(jq -c '{apiKey,authDomain,projectId,appId,messagingSenderId,storageBucket:(.storageBucket // "")}' <<< "${CONFIG_JSON}")"
+          printf '%s\n' '// Public Firebase Web App configuration. Browser-visible values only.' > src/lib/firebase-config.public.ts
+          printf 'export const firebaseConfig = Object.freeze(%s);\n' "${PUBLIC_CONFIG}" >> src/lib/firebase-config.public.ts
+          unset ACCESS_TOKEN APPS_JSON CONFIG_JSON PUBLIC_CONFIG
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/lib/firebase-config.public.ts
+          if git diff --cached --quiet; then
+            echo "Firebase public configuration is already current."
+          else
+            git commit -m "chore(auth): sync public Firebase Web App config"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
       - run: npm install --no-audit --no-fund
       - run: npm test
       - run: npm run build
