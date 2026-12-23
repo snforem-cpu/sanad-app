@@ -510,6 +510,7 @@ The migration branch source now contains:
 - Public aggregate member ratings without exposing private profile fields.
 - Private member block list with authenticated block/unblock operations and self-block prevention.
 - Cross-domain search for public profiles, open listings and social text, with two-way block filtering and no private profile fields.
+- Personalized social/listing/community feed endpoints reuse the existing feed ranking/context modules, including recency, interests/topics, following, followed questions, unseen exploration, creator balancing/diversification and engagement momentum. Server-derived feed events and 24-hour impression dedupe are implemented.
 - Member support ticket create/list/get/reply with requester-only access, event history and safe report target resolution, server-derived target ownership and duplicate-report prevention.
 - Admin API source is implemented with PBKDF2 password verification, HMAC-signed expiring sessions, ticket moderation/replies and privacy-safe member listing. It remains fail-closed until two Worker secrets (`ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_SECRET`) are provisioned; the existing admin UI is not yet switched.
 - Social posts now support text and verified B2 image intents, feed/profile listing, create/edit/delete, share, likes, comments, profile follow/unfollow, follower lists/state, counts and pinned posts.
