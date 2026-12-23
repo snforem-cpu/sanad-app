@@ -344,8 +344,10 @@ export async function handleRequest(request, env = {}) {
       const result = await createListing(store, auth.identity, parsed.value); return jsonResponse(result.body, result.status, cors);
     }
     if (request.method === "PATCH" && path.startsWith("/api/v1/listings/") && path.endsWith("/status")) {
+      const ipLimited = rateLimitResponse(await enforceIpRateLimit(store, request, "listing-status", 30, 60_000), cors); if (ipLimited) return ipLimited;
       const listingId = path.slice("/api/v1/listings/".length, -7); if (!listingId || listingId.includes("/")) return errorResponse("not_found", "المساهمة غير موجودة.", 404, cors);
       const auth = await authenticate(request, env); if (!auth.ok) return errorResponse(auth.unavailable ? "auth_provider_unavailable" : "unauthenticated", auth.unavailable ? "خدمة تسجيل الدخول غير متاحة مؤقتاً." : "يرجى تسجيل الدخول أولاً.", auth.unavailable ? 503 : 401, cors);
+      const userLimited = rateLimitResponse(await enforceUserRateLimit(store, auth.identity.uid, "listing-status", 10, 60_000), cors); if (userLimited) return userLimited;
       const parsed = await readListingJson(request); if (!parsed.ok) return errorResponse(parsed.tooLarge ? "request_too_large" : "invalid_json", parsed.tooLarge ? "حجم الطلب أكبر من المسموح." : "صيغة البيانات غير صالحة.", parsed.tooLarge ? 413 : 400, cors);
       let decodedId; try { decodedId = decodeURIComponent(listingId); } catch { return errorResponse("not_found", "المساهمة غير موجودة.", 404, cors); }
       const result = await setListingStatus(store, auth.identity, decodedId, parsed.value.status); return jsonResponse(result.body, result.status, cors);
