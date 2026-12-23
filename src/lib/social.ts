@@ -160,6 +160,8 @@ export async function saveMemberProfile(input: {
     city: input.city.trim().slice(0, 100),
     interests: input.interests.trim().slice(0, 500),
     website: input.website.trim().slice(0, 200),
+    phone: (input.phone || "").trim().slice(0, 30),
+    email: (input.email || "").trim().slice(0, 254),
   }) as ApiProfile;
   if (!result.profile) throw new Error("تعذر حفظ الملف الشخصي.");
   return result.profile;
