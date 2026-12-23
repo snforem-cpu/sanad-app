@@ -529,7 +529,7 @@ The migration branch source now contains:
 ### Verification status
 
 - Earlier completed workflow run `51279018774` passed algorithm regression tests, repository lint and the GitHub Pages static export build. That run predates the new listings/replies/interactions routes and does not validate them.
-- The expanded Worker/API/B2 simulator suite contains 63 focused tests. Full CI run `51287565217` passed all 241 repository tests (0 failures) and the Pages build; latest run `51287801635` has passed the test step and is completing the build. Migration validation run `51287801601` is rebuilding/linting the static site.
+- The expanded Worker/API/B2 simulator suite contains 63 focused tests. Full CI run `51287565217` passed all 241 repository tests (0 failures) and the Pages build; latest run `51287801635` also passed all tests and the static build. Migration validation run `51287801601` passed the static build, changed-file lint and media-function syntax check.
 - A draft, non-mergeable migration tracking PR is open: https://github.com/snforem-cpu/sanad-app/pull/7. It is a review checkpoint only; do not merge it.
 - The preservation branch remains identical to `main`; neither has been modified by this work.
 
