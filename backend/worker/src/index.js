@@ -625,6 +625,17 @@ export async function handleRequest(request, env = {}) {
 
 
     if(request.method==="GET"&&["/api/v1/feed/social","/api/v1/feed/listings","/api/v1/feed/community"].includes(path)){const viewer=await getOptionalViewer(request,env);if(!viewer.ok)return errorResponse("unauthenticated","انتهت جلسة الدخول. يرجى تسجيل الدخول مجدداً.",401,cors);const limited=rateLimitResponse(await enforceIpRateLimit(store,request,"personalized-feed",120,60_000),cors);if(limited)return limited;const kind=path.endsWith("/social")?"social":path.endsWith("/listings")?"listings":"community";const result=await getRankedFeed(store,url,viewer.uid,kind);return jsonResponse({ok:true,...result},200,cors);}
+    if(request.method==="GET"&&path==="/api/v1/me/feed-context"){
+      const auth=await authenticate(request,env);if(!auth.ok)return errorResponse(auth.unavailable?"auth_provider_unavailable":"unauthenticated",auth.unavailable?"خدمة تسجيل الدخول غير متاحة مؤقتاً.":"يرجى تسجيل الدخول أولاً.",auth.unavailable?503:401,cors);
+      const uid=auth.identity.uid;
+      const [profile,follows,events,questionFollows]=await Promise.all([
+        store.first("SELECT * FROM user_profiles WHERE user_id=? LIMIT 1",[uid]),
+        store.all("SELECT owner_id AS ownerId,follower_id AS followerId FROM social_follows WHERE follower_id=? LIMIT 500",[uid]),
+        store.all("SELECT user_id AS userId,event_type AS eventType,target_type AS targetType,target_id AS targetId,owner_id AS ownerId,city,topics,created_at_value AS createdAt FROM feed_events WHERE user_id=? ORDER BY created_at_value DESC LIMIT 200",[uid]),
+        store.all("SELECT listing_id AS listingId,user_id AS userId FROM question_followers WHERE user_id=? LIMIT 500",[uid])
+      ]);
+      return jsonResponse({ok:true,profile:serializePublicProfile(profile),follows,events,questionFollows},200,cors);
+    }
     if(request.method==="POST"&&path==="/api/v1/feed/events"){const auth=await authenticate(request,env);if(!auth.ok)return errorResponse(auth.unavailable?"auth_provider_unavailable":"unauthenticated",auth.unavailable?"خدمة تسجيل الدخول غير متاحة مؤقتاً.":"يرجى تسجيل الدخول أولاً.",auth.unavailable?503:401,cors);const limited=rateLimitResponse(await enforceUserRateLimit(store,auth.identity.uid,"record-feed-event",180,60_000),cors);if(limited)return limited;const parsed=await readListingJson(request);if(!parsed.ok)return errorResponse(parsed.tooLarge?"request_too_large":"invalid_json",parsed.tooLarge?"حجم الطلب أكبر من المسموح.":"صيغة البيانات غير صالحة.",parsed.tooLarge?413:400,cors);const result=await recordFeedEvent(store,auth.identity.uid,parsed.value);return jsonResponse(result.body,result.status,cors);}
 
 
