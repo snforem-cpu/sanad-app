@@ -95,6 +95,7 @@ export function createSanadApiClient(options: {
     },
     createListing: (listing: SanadListingInput) => request("/api/v1/listings", { method: "POST", body: JSON.stringify(listing) }),
     updateListingStatus: (listingId: string, status: "open" | "completed") => request("/api/v1/listings/" + encodeURIComponent(listingId) + "/status", { method: "PATCH", body: JSON.stringify({ status }) }),
+    updateListing: (listingId: string, patch: Partial<{ title: string; description: string; category: string; skills: string[]; city: string; remote: boolean; availability: string; terms: string }>) => request("/api/v1/listings/" + encodeURIComponent(listingId), { method: "PATCH", body: JSON.stringify(patch) }),
     listReplies: (listingId: string) => request("/api/v1/listings/" + encodeURIComponent(listingId) + "/replies"),
     listMemberReplies: (ownerId: string) => request("/api/v1/replies?ownerId=" + encodeURIComponent(ownerId)),
     createReply: (listingId: string, reply: SanadReplyInput) => request("/api/v1/listings/" + encodeURIComponent(listingId) + "/replies", { method: "POST", body: JSON.stringify(reply) }),
