@@ -402,17 +402,20 @@ export async function handleRequest(request, env = {}) {
   if (origin && !allowedOrigins.includes(origin)) {
     return errorResponse("origin_not_allowed", "مصدر الطلب غير مسموح.", 403, cors);
   }
+
+  // Liveness must not wait for D1: the browser uses this endpoint before
+  // registration, and a slow database must not masquerade as an API outage.
+  const url = new URL(request.url);
+  const path = url.pathname.replace(new RegExp("/+$"), "") || "/";
+  if (request.method === "GET" && path === "/health") {
+    return jsonResponse({ ok: true, service: "sanad-api", version: "v1" }, 200, cors);
+  }
+
   if (!env.DB) return errorResponse("database_unavailable", "الخدمة غير متاحة مؤقتاً.", 503, cors);
 
   const store = createD1Store(env.DB);
-  const url = new URL(request.url);
-  const path = url.pathname.replace(new RegExp("/+$"), "") || "/";
 
   try {
-    if (request.method === "GET" && path === "/health") {
-      await store.first("SELECT 1 AS ok");
-      return jsonResponse({ ok: true, service: "sanad-api", version: "v1" }, 200, cors);
-    }
 
     if(request.method==="GET"&&path==="/api/v1/me/profile"){
       const auth=await authenticate(request,env);if(!auth.ok)return errorResponse(auth.unavailable?"auth_provider_unavailable":"unauthenticated",auth.unavailable?"خدمة تسجيل الدخول غير متاحة مؤقتاً.":"يرجى تسجيل الدخول أولاً.",auth.unavailable?503:401,cors);
