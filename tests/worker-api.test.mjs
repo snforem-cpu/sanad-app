@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
-import { handleRequest } from "../backend/worker/src/index.js";
+import { handleRequest, runMediaCleanup } from "../backend/worker/src/index.js";
 import { resetFirebaseJwksCacheForTests } from "../backend/worker/src/auth.js";
 
 const PROJECT = "sanad-test-project";
@@ -386,3 +386,6 @@ test("social feed excludes posts from blocked members and post edits require own
 
 test("media upload intents reject unsafe formats and fail closed without B2 credentials",async()=>{await withFirebaseKeys(async()=>{const db=new FakeD1Binding();const jwt=await makeToken("member-1");const headers={Authorization:"Bearer "+jwt,"Content-Type":"application/json"};const svg=await handleRequest(request("/api/v1/media/upload-intents",{method:"POST",headers,body:JSON.stringify({purpose:"post",contentType:"image/svg+xml",sizeBytes:100})}),env(db));assert.equal(svg.status,400);const tooLarge=await handleRequest(request("/api/v1/media/upload-intents",{method:"POST",headers,body:JSON.stringify({purpose:"post",contentType:"image/png",sizeBytes:15*1024*1024+1})}),env(db));assert.equal(tooLarge.status,400);const missing=await handleRequest(request("/api/v1/media/upload-intents",{method:"POST",headers,body:JSON.stringify({purpose:"post",contentType:"image/png",sizeBytes:100})}),env(db));assert.equal(missing.status,503);assert.equal((await missing.json()).error.code,"media_storage_not_configured");db.close();});});
 test("media upload proxy rejects mismatched image signatures before contacting B2",async()=>{await withFirebaseKeys(async()=>{const db=new FakeD1Binding();const now=new Date().toISOString(),expires=new Date(Date.now()+60000).toISOString();db.db.prepare("INSERT INTO media_upload_intents(id,user_id,purpose,object_key,content_type,size_bytes,status,expires_at,updated_at) VALUES(?,?,?,?,?,?, 'issued',?,?)").run("intent-1","member-1","post","media/member-1/post/file.png","image/png",4,expires,now);const jwt=await makeToken("member-1");const response=await handleRequest(request("/api/v1/media/upload/intent-1",{method:"PUT",headers:{Authorization:"Bearer "+jwt,"Content-Type":"image/png"},body:new Uint8Array([0,1,2,3])}),env(db));assert.equal(response.status,400);assert.equal((await response.json()).error.code,"invalid_image_signature");db.close();});});
+
+
+test("scheduled media cleanup fails closed when B2 secrets are absent",async()=>{const db=new FakeD1Binding();const result=await runMediaCleanup(env(db));assert.deepEqual(result,{processed:0,reason:"storage_not_configured"});db.close();});
