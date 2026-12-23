@@ -108,5 +108,8 @@ export function createSanadApiClient(options: {
     markMessageDelivered: (messageId: string) => request("/api/v1/messages/" + encodeURIComponent(messageId) + "/delivered", { method: "POST" }),
     heartbeatPresence: () => request("/api/v1/me/presence", { method: "PUT" }),
     getPresence: (userIds: string[]) => request("/api/v1/presence?userIds=" + encodeURIComponent(userIds.join(","))),
+    listNotifications: () => request("/api/v1/notifications"),
+    markNotificationRead: (notificationId: string) => request("/api/v1/notifications/" + encodeURIComponent(notificationId) + "/read", { method: "PATCH" }),
+    markAllNotificationsRead: () => request("/api/v1/notifications/read-all", { method: "POST" }),
   };
 }
