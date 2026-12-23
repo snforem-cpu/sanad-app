@@ -7,6 +7,7 @@ import { observeFirebaseUser, registerFirebaseUser, loginFirebaseUser, logoutFir
 import type { User as FirebaseUser } from "firebase/auth";
 import { getMemberProfile, saveMemberProfile } from "@/lib/social";
 import { sanadApi } from "@/lib/sanad-runtime";
+import { SanadApiError } from "@/lib/sanad-api";
 
 export default function AuthPanel() {
   const [user, setUser] = useState<{ $id: string; name: string; email: string } | null>(null);
@@ -57,9 +58,13 @@ export default function AuthPanel() {
         if (active && syncId === latestSync) {
           setUser({ $id: firebaseUser.uid, name: firebaseUser.displayName || "عضو سند", email: firebaseUser.email || "" });
         }
-      } catch {
+      } catch (error) {
         // Do not expose a SANAD session until the Worker confirms the Firebase identity.
         if (active && syncId === latestSync) setUser(null);
+        // If Firebase identity was deleted or invalidated server-side, clear its stale local session too.
+        if (error instanceof SanadApiError && error.status === 401) {
+          try { await logoutFirebaseUser(); } catch { /* Keep the unauthenticated UI state. */ }
+        }
       } finally {
         if (active && syncId === latestSync) window.dispatchEvent(new Event("sanad-auth-changed"));
       }
