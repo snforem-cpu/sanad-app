@@ -1,5 +1,5 @@
-// [browser-auth-live-test] Real Chromium signup -> real staging D1 -> logout -> login -> reload.
-// The app is served from the real GitHub Pages origin so the staging Worker CORS policy is exercised.
+// [browser-auth-live-test] Real Chromium signup -> real SANAD API and D1 -> logout -> login -> reload.
+// The app is served from the real GitHub Pages origin so the selected SANAD API CORS policy is exercised.
 // Only static assets are served from this CI build; Firebase Auth and SANAD API requests are real.
 import assert from "node:assert/strict";
 import { readFile, stat } from "node:fs/promises";
@@ -13,7 +13,7 @@ const apiBase = (process.env.NEXT_PUBLIC_SANAD_API_URL || "https://sanad-api-sta
 const firebaseConfig = await readFile("src/lib/firebase-config.public.ts", "utf8");
 const apiKey = firebaseConfig.match(/"apiKey":"([^"]+)"/)?.[1];
 assert.ok(apiKey, "Firebase public API config must be present");
-assert.ok(apiBase.includes("sanad-api-staging"), "This test must use the staging Worker");
+assert.ok(apiBase.includes("sanad-api-staging") || apiBase.includes("sanad-api-gateway.pages.dev"), "Use only the known staging Worker or production Pages gateway");
 await stat(path.join(root, "index.html"));
 
 const unique = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
