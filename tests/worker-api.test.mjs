@@ -104,16 +104,14 @@ function request(path, options = {}) {
   });
 }
 
-test("Worker health route verifies database connectivity", async () => {
-  const db = new FakeD1Binding();
-  const response = await handleRequest(request("/health"), env(db));
+test("Worker liveness health route responds without waiting for the database", async () => {
+  const response = await handleRequest(request("/health"), {});
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { ok: true, service: "sanad-api", version: "v1" });
-  db.close();
 });
 
-test("Worker rejects requests when the database binding is absent", async () => {
-  const response = await handleRequest(request("/health"), {});
+test("Worker rejects application requests when the database binding is absent", async () => {
+  const response = await handleRequest(request("/api/v1/session"), {});
   assert.equal(response.status, 503);
   assert.equal((await response.json()).error.code, "database_unavailable");
 });
