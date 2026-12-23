@@ -54,12 +54,11 @@ export default function AuthPanel() {
       }
       try {
         if (signupInProgress.current) return;
-        const session = await sanadApi.session() as { identity?: { $id?: string } };
+        const session = await sanadApi.session() as { identity?: { $id?: string }; profile?: unknown };
         if (!session.identity?.$id || session.identity.$id !== firebaseUser.uid) {
           throw new Error("session-mismatch");
         }
-        const profileResult = await sanadApi.getMyProfile() as { profile?: unknown };
-        if (!profileResult.profile) throw new Error("profile-missing");
+        if (!session.profile) throw new Error("profile-missing");
         if (active && syncId === latestSync) {
           setUser({ $id: firebaseUser.uid, name: firebaseUser.displayName || "عضو سند", email: firebaseUser.email || "" });
         }
@@ -139,17 +138,11 @@ export default function AuthPanel() {
       setBusyLabel("التحقق من جلسة سند...");
       const session = await sanadApi.session() as { identity?: { $id?: string }; profile?: unknown };
       if (session.identity?.$id !== firebaseUser.uid) throw new Error("تعذر التحقق من جلسة سند. لم يكتمل تسجيل الدخول؛ حاول مجدداً بعد استعادة الاتصال بالخدمة.");
-      let profile = session.profile;
-      if (!profile) {
-        const existing = await sanadApi.getMyProfile() as { profile?: unknown };
-        profile = existing.profile;
-      }
-      if (!profile) {
+      if (!session.profile) {
         if (mode !== "signup") throw new Error("هذا الحساب لا يملك ملفاً شخصياً مكتملاً في سند. تم إنهاء جلسة الدخول؛ يرجى إنشاء حساب جديد.");
         setBusyLabel("حفظ ملفك الشخصي في قاعدة بيانات سند...");
-        await saveMemberProfile({ username: "member_" + firebaseUser.uid.slice(0, 8), displayName: currentUser.name, bio: "", city: "", interests: "", website: "" });
-        const verified = await sanadApi.getMyProfile() as { profile?: unknown };
-        if (!verified.profile) throw new Error("لم يتم تأكيد حفظ ملفك الشخصي في سند.");
+        const savedProfile = await saveMemberProfile({ username: "member_" + firebaseUser.uid.slice(0, 8), displayName: currentUser.name, bio: "", city: "", interests: "", website: "" });
+        if (!savedProfile.userId || savedProfile.userId !== firebaseUser.uid) throw new Error("لم يتم تأكيد حفظ ملفك الشخصي في سند.");
       }
       setUser(currentUser);
       window.dispatchEvent(new Event("sanad-auth-changed"));
