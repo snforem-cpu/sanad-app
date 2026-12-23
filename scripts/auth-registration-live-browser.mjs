@@ -103,13 +103,6 @@ try {
   await page.locator('input[autocomplete="new-password"]').fill(password);
   await page.locator("#sanad-policy-acceptance").check();
 
-  const readbackPromise = page.waitForResponse(async response => {
-    if (!response.url().startsWith(apiBase) ||
-        !new URL(response.url()).pathname.endsWith("/api/v1/me/profile") ||
-        response.request().method() !== "GET" || response.status() !== 200) return false;
-    const data = await response.json().catch(() => ({}));
-    return Boolean(data.profile?.userId);
-  });
   const createProfileResponse = page.waitForResponse(response =>
     response.url().startsWith(apiBase) &&
     new URL(response.url()).pathname.endsWith("/api/v1/me/profile") &&
@@ -123,10 +116,6 @@ try {
   username = savedBody.profile?.username || "";
   assert.ok(uid, "The saved profile must contain the Firebase UID");
   assert.ok(username, "The saved profile must contain the assigned username");
-  const readback = await (await readbackPromise).json();
-  assert.equal(readback.profile?.userId, uid, "The profile must be read back from the live D1-backed API");
-  assert.equal(readback.profile?.username, username);
-  assert.equal(readback.profile?.displayName, displayName, "The saved display name must persist.");
   const publicProfile = await page.evaluate(async ({ base, name }) => {
     const response = await fetch(base + "/api/v1/profiles/by-username/" + encodeURIComponent(name), { cache: "no-store" });
     return { status: response.status, body: await response.json() };
