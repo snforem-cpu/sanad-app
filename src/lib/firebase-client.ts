@@ -1,6 +1,7 @@
 import { getApp, getApps, initializeApp } from "firebase/app";
 import {
   createUserWithEmailAndPassword,
+  deleteUser,
   getAuth,
   onAuthStateChanged,
   sendPasswordResetEmail,
@@ -53,6 +54,11 @@ export async function registerFirebaseUser(email: string, password: string, disp
   // SANAD profile immediately after the authenticated API session is verified.
   void displayName;
   return credential.user;
+}
+
+export async function deleteFirebaseUser(user: User): Promise<void> {
+  await deleteUser(user);
+  await signOut(getFirebaseAuth());
 }
 
 export async function loginFirebaseUser(email: string, password: string): Promise<User> {
