@@ -61,6 +61,18 @@ The Worker currently needs only public configuration for Firebase project ID and
 - The browser application is **not yet connected** to Firebase Authentication. The current auth panel and multiple domain modules still call Appwrite directly. Do not replace only the auth panel: doing so would leave listings, social features, messaging, notifications, support, realtime and profile-media paths broken.
 - The separate quality run `51278322551` passed the algorithm regression tests, repository lint and static Pages build.
 
+## Implemented staging API slice — listings (2026-12-23)
+
+The Worker now includes a first listings slice, still staging-only:
+
+- `GET /api/v1/listings`: public listing feed with bounded pagination, optional city/status/type filters, and authenticated two-way block filtering when a Firebase bearer token is supplied.
+- `POST /api/v1/listings`: authenticated creation; owner ID and display name come from the verified Firebase identity/profile, not client input; field sizes, type, skills and remote flag are validated; IP and per-user rate limits apply.
+- `PATCH /api/v1/listings/{id}/status`: authenticated owner-only status changes, with IP and per-user rate limits.
+- `src/lib/sanad-api.ts` exposes matching client methods, but application screens are not switched to them yet.
+- `tests/worker-api.test.mjs` now covers listing serialization/filtering, required fields, server-derived ownership, two-way block filtering, and owner-only status changes.
+
+This is not full listings parity: replies, interactions, question subscriptions, notifications, collaborations, reports, media, and the frontend migration remain outstanding. The staging Worker has not been made public.
+
 ## Current completion boundary
 
 The Worker is intentionally a small staging slice, not a complete backend. The existing tests in `tests/worker-api.test.mjs` exercise the current session/profile/username routes and security properties. The remaining work is to implement and test the complete domain API and authorization layer, B2 signing and ownership, event/outbox and realtime fallback, then migrate the frontend behind a provider-neutral adapter. Only after parity, backup/restore, security and browser tests pass may a separate production cutover be considered.
