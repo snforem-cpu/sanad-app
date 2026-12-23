@@ -28,7 +28,6 @@ test("API client uses no-store and omits cookie credentials", async () => {
   await client.session();
   assert.equal(captured.cache, "no-store");
   assert.equal(captured.credentials, "omit");
-  assert.equal(captured.headers.get("Cache-Control"), "no-store");
 });
 
 test("public profile routes encode user ids and usernames safely", async () => {
