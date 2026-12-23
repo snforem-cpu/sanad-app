@@ -44,7 +44,8 @@ export function createSanadApiClient(options: {
     }
     const headers = new Headers(init.headers || {});
     headers.set("Accept", "application/json");
-    headers.set("Cache-Control", "no-store");
+    // fetch(cache: "no-store") below controls caching without adding a non-safelisted
+    // request header that would trigger an unnecessary CORS preflight failure.
     if (typeof init.body === "string" && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
     if (init.idempotencyKey) headers.set("Idempotency-Key", init.idempotencyKey);
     if (options.getAccessToken) {
