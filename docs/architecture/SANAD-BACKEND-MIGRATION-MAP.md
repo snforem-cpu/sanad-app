@@ -481,17 +481,48 @@ A second portable migration, `backend/migrations/0002_internal_reliability.sql`,
 
 ## 13. Verified staging execution update — 23 December 2026
 
-This operational update supersedes older planning statements in this document that said no provider resources had been provisioned. Earlier sections remain the historical source inventory and target requirements.
+This operational update supersedes earlier statements below that are now outdated. Historical sections above describe the original plan and source inventory.
 
-- GitHub Actions confirmed successful Google service-account authentication and a successful Firebase project metadata read for `sanad-cb730`. This does not yet prove email/password provider activation or browser authentication.
-- Cloudflare D1 `sanad-app-staging` was created and bound to the staging Worker `sanad-api-staging`. Both SQL migrations are recorded in the database; direct inspection confirmed all 22 domain tables and the internal reliability tables.
-- The Worker is deployed to staging with `DB`, `ALLOWED_ORIGINS`, and `FIREBASE_PROJECT_ID` bindings. The `workers.dev` hostname is configured but disabled; there is no production route or custom domain, and the frontend remains unconnected.
-- The Worker currently implements only health, Firebase-token session verification, public-safe profile lookup, username availability, and own-profile update. It is not a complete replacement backend.
-- The latest observed CI runs passed the migration regression suite, targeted lint and static export build. Full repository lint still has pre-existing failures in legacy schema scripts; those files remain unchanged.
+### Provisioned resources and identity
 
-Remaining release blockers: full server-side domain API and authorization parity; Firebase browser signup/login/session tests; B2 media migration for posts/avatar/cover; messaging, durable notifications, support/admin, presence, collaboration/reviews, feed/matching and moderation endpoints; browser E2E tests; quota monitoring; encrypted backup and successful restore; and a two-fresh-account acceptance run. Keep `main`, the immutable preservation branch and the live GitHub Pages site unchanged until every blocker is closed and a separate production-cutover review is completed.
+- Firebase project `sanad-cb730` has a registered Web App named SANAD. Email/Password sign-in is enabled and requires passwords; GitHub Actions run `51278322634` completed successfully and verified the provider configuration. Firebase Hosting was not enabled.
+- The GitHub repository secret `FIREBASE_SERVICE_ACCOUNT_JSON` is present and must remain secret; never print or copy its value into source or browser code.
+- Cloudflare D1 `sanad-app-staging` has both SQL migrations applied and recorded. The 22 domain tables and internal reliability tables were verified.
+- Staging Worker `sanad-api-staging` was deployed earlier with D1, CORS and Firebase project ID bindings. Its public `workers.dev` hostname remains disabled; there is no production route or custom domain.
+- Backblaze B2 bucket `sanad-community-media` remains private. B2 keys are not to be placed in frontend code or committed files.
 
+### Worker source implementation on the migration branch
 
-### Firebase Auth provisioning gate — 23 December 2026
+The migration branch source now contains:
 
-The migration branch now contains a Firebase CLI auth configuration with only email/password enabled and a CI deployment/readback workflow. Deployment is currently blocked because the Firebase project has no registered Web App: Firebase CLI attempted to create a default Web App, but the service account's current `roles/firebaseauth.admin` does not grant `firebase.clients.create`. The broad `roles/firebase.admin` role is intentionally not used because it includes billing-plan update privileges. Create the SANAD Web App in Firebase Console once; then the existing workflow can deploy the email/password provider using the service account's existing Authentication Admin permission. Browser auth integration remains blocked until that workflow passes and the Web SDK configuration is retrieved.
+- Health check and Firebase ID-token session verification.
+- Public-safe profile lookup, username availability and own-profile update.
+- Listings feed with bounded pagination and city/status/type filters; optional authenticated two-way block filtering.
+- Authenticated listing creation with server-derived owner identity, strict field validation and IP/per-user rate limits.
+- Owner-only listing status changes with rate limits.
+- Question replies with question-only validation, block enforcement, and persistent answer notifications.
+- Like/endorse interaction summaries and toggles, with block checks and persisted like notifications.
+- Question-follow summaries and toggles, question-only validation, block checks and persisted follow notifications.
+- Matching client methods in `src/lib/sanad-api.ts` and expanded Worker API tests.
+
+**Important deployment boundary:** these latest listings/replies/interactions/question-follow changes are committed to the migration branch source, but have not yet been deployed to the Cloudflare Worker. The deployed staging version remains the earlier health/session/profile/username slice. No frontend screen has been switched to these endpoints yet.
+
+### Verification status
+
+- Earlier completed workflow run `51279018774` passed algorithm regression tests, repository lint and the GitHub Pages static export build. That run predates the new listings/replies/interactions routes and does not validate them.
+- New Worker tests have been added to `tests/worker-api.test.mjs`; the expanded suite has not yet been observed passing in a workflow run. Do not claim the new endpoints are tested until a fresh run completes.
+- A draft, non-mergeable migration tracking PR is open: https://github.com/snforem-cpu/sanad-app/pull/7. It is a review checkpoint only; do not merge it.
+- The preservation branch remains identical to `main`; neither has been modified by this work.
+
+### Remaining blockers before any production cutover
+
+- Replies, interactions and question follows need fresh automated test confirmation and staging deployment/HTTP verification.
+- Implement the remaining social posts/follows/comments, direct messaging, presence, notifications lifecycle/read state, reports/blocks management, collaborations/reviews, support/admin workflows and complete feed/matching endpoints.
+- Implement B2 signed upload/read/delete with ownership, migrate avatar/cover/legacy media, and test private-bucket delivery.
+- Complete Firebase browser signup/login/session integration and migrate all frontend modules through the provider-neutral adapter; do not switch authentication alone.
+- Run full feature parity, security, browser end-to-end, quota, backup/restore and two-fresh-account acceptance tests.
+- Keep `main`, the immutable preservation branch and the live GitHub Pages site unchanged until every blocker is closed and a separate production-cutover review is completed.
+
+### Firebase Auth provisioning gate — resolved
+
+The earlier gate below is superseded: the user registered the SANAD Firebase Web App in the Console, then the GitHub Actions workflow successfully verified and enabled Email/Password sign-in. No Identity Platform upgrade or billing-plan change was performed. Browser SDK integration remains a separate unfinished task.
