@@ -3,7 +3,7 @@ import { createD1Store } from "./d1.js";
 import { bearerToken, buildCorsHeaders, errorResponse, jsonResponse, parseAllowedOrigins } from "./http.js";
 import { normalizeUsername, validateUsername } from "./username.js";
 import { enforceIpRateLimit, enforceUserRateLimit } from "./rate-limit.js";
-import { createB2Context, createB2DownloadUrl, inspectB2Object, uploadB2Object } from "./b2.js";
+import { createB2Context, createB2DownloadUrl, hideB2Object, inspectB2Object, uploadB2Object } from "./b2.js";
 
 const DEFAULT_ALLOWED_ORIGINS = ["https://snforem-cpu.github.io"];
 const MAX_PROFILE_BODY_BYTES = 16 * 1024;
