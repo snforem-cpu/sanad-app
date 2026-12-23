@@ -39,6 +39,7 @@ export default function AuthPanel() {
   useEffect(() => {
     const sync = (firebaseUser: ReturnType<typeof getFirebaseCurrentUser>) => {
       setUser(firebaseUser ? { $id: firebaseUser.uid, name: firebaseUser.displayName || "عضو سند", email: firebaseUser.email || "" } : null);
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("sanad-auth-changed"));
     };
     sync(getFirebaseCurrentUser());
     return observeFirebaseUser(sync);
