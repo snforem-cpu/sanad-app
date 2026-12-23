@@ -78,17 +78,6 @@ jobs:
         env:
           GITHUB_PAGES: "true"
           NEXT_PUBLIC_SANAD_API_URL: "https://sanad-api-staging.snforem.workers.dev"
-      - name: Run real Chromium signup and session roundtrip against production gateway
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[auth-production-browser-diagnostic]')
-        env:
-          GITHUB_PAGES: "true"
-          NEXT_PUBLIC_SANAD_API_URL: https://sanad-api-gateway.pages.dev
-        run: |
-          set -euo pipefail
-          npm install --no-save --no-package-lock playwright
-          npx playwright install --with-deps chromium
-          npm run build
-          node scripts/auth-production-browser-diagnostic.mjs
       - name: Verify production SANAD API gateway and database
         shell: bash
         run: |
