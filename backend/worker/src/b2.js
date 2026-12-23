@@ -8,6 +8,7 @@ export async function createB2Context(env) {
   const applicationKeyId = String(env.B2_KEY_ID || "");
   const applicationKey = String(env.B2_APPLICATION_KEY || "");
   const bucketName = String(env.B2_BUCKET_NAME || DEFAULT_B2_BUCKET);
+  const region = String(env.B2_REGION || "eu-central-003");
   if (!applicationKeyId || !applicationKey) {
     const error = new Error("B2 storage credentials are not configured.");
     error.code = "b2_not_configured";
@@ -25,7 +26,7 @@ export async function createB2Context(env) {
     error.code = "b2_bucket_unavailable";
     throw error;
   }
-  return { accountInfo, applicationKeyId, applicationKey, bucketName, client, bucket };
+  return { accountInfo, applicationKeyId, applicationKey, bucketName, region, client, bucket };
 }
 
 export async function createB2UploadUrl(context, fileName, contentType, expiresIn = 900) {
@@ -34,6 +35,7 @@ export async function createB2UploadUrl(context, fileName, contentType, expiresI
     applicationKeyId: context.applicationKeyId,
     applicationKey: context.applicationKey,
     bucketName: context.bucketName,
+    region: context.region,
     fileName,
     contentType,
     expiresIn,
@@ -46,6 +48,7 @@ export async function createB2DownloadUrl(context, fileName, expiresIn = 3600) {
     applicationKeyId: context.applicationKeyId,
     applicationKey: context.applicationKey,
     bucketName: context.bucketName,
+    region: context.region,
     fileName,
     expiresIn,
   });
