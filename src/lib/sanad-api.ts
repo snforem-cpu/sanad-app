@@ -38,6 +38,13 @@ export function createSanadApiClient(options: {
     init: RequestInit & { idempotencyKey?: string; timeoutMs?: number } = {},
   ): Promise<T> {
     if (!options.baseUrl) throw new SanadApiError(0, "api_not_configured", "خدمة سند غير مهيأة بعد.");
+    // Reject an insecure or malformed primary origin before obtaining a bearer token.
+    try {
+      const primary = new URL(options.baseUrl);
+      if (primary.protocol !== "https:" && !(primary.protocol === "http:" && ["localhost", "127.0.0.1"].includes(primary.hostname))) throw new Error("insecure-api-url");
+    } catch {
+      throw new SanadApiError(0, "invalid_api_url", "عنوان خدمة سند غير صالح.");
+    }
     const headers = new Headers(init.headers || {});
     headers.set("Accept", "application/json");
     if (typeof init.body === "string" && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
