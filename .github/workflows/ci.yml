@@ -59,7 +59,7 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm test
       - name: Run live Chromium signup, logout, login, and session-restore test
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[browser-auth-live-test]')
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[browser-auth-live-test]') || contains(github.event.head_commit.message, '[auth-optimized-browser-test]'))
         env:
           GITHUB_PAGES: "true"
           NEXT_PUBLIC_SANAD_API_URL: https://sanad-api-staging.snforem.workers.dev
