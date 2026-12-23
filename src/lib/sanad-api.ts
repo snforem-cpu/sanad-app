@@ -49,22 +49,38 @@ export function createSanadApiClient(options: {
     if (typeof init.body === "string" && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
     if (init.idempotencyKey) headers.set("Idempotency-Key", init.idempotencyKey);
     if (options.getAccessToken) {
-      const token = await options.getAccessToken();
+      let token: string | null | undefined;
+      try {
+        token = await Promise.race([
+          options.getAccessToken(),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("token-timeout")), 12000)),
+        ]);
+      } catch {
+        throw new SanadApiError(0, "auth_token_timeout", "تعذر تجهيز جلسة الدخول في الوقت المحدد. تحقق من اتصالك ثم حاول مجدداً.");
+      }
       if (token) headers.set("Authorization", "Bearer " + token);
     }
 
     const fetchInit: RequestInit = { ...init };
     delete (fetchInit as RequestInit & { idempotencyKey?: string }).idempotencyKey;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 18000);
     let response: Response;
     try {
       response = await fetcher(url, {
         ...fetchInit,
         headers,
+        signal: controller.signal,
         cache: "no-store",
         credentials: "omit",
       });
-    } catch {
+    } catch (error) {
+      if (controller.signal.aborted) {
+        throw new SanadApiError(0, "request_timeout", "استغرق الاتصال بخدمة سند وقتاً أطول من المتوقع. حاول مجدداً بعد التأكد من اتصال الإنترنت.");
+      }
       throw new SanadApiError(0, "network_error", "تعذر الاتصال بخدمة سند. تحقق من اتصال الإنترنت.");
+    } finally {
+      clearTimeout(timeout);
     }
 
     let data: unknown = null;
