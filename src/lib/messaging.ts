@@ -62,11 +62,17 @@ export function subscribeToIncomingMessages(userId: string, onMessage: (message:
   const poll = async () => {
     if (!active || (typeof document !== "undefined" && document.visibilityState === "hidden")) return;
     try {
-      const result = await sanadApi.pollUpdates(since) as { messages?: ApiMessage[]; serverTime?: string };
+      const result = await sanadApi.pollUpdates(since) as { messages?: ApiMessage[]; notifications?: Array<{ $id?: string; type?: string; targetId?: string; title?: string; body?: string }>; serverTime?: string };
       for (const row of result.messages || []) {
         if (!row.$id || !row.senderId || row.senderId === userId || seen.has(row.$id)) continue;
         seen.add(row.$id);
         onMessage(toMessage(row));
+      }
+      for (const notice of result.notifications || []) {
+        if (notice.type === "question_answer" && notice.targetId) {
+          window.dispatchEvent(new CustomEvent("sanad-question-updated", { detail: { listingId: notice.targetId } }));
+        }
+        window.dispatchEvent(new CustomEvent("sanad-notification-received", { detail: notice }));
       }
       if (result.serverTime) since = result.serverTime;
     } catch { /* transient offline or signed-out state; retry on next interval */ }
