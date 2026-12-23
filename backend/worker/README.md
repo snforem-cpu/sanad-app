@@ -16,7 +16,8 @@ The staging database has the two migrations applied and recorded in `schema_migr
 ## Implemented routes
 
 - `GET /health` — database connectivity check.
-- `GET /api/v1/session` — verifies a Firebase ID token and returns the signed-in identity plus the member's own profile.
+- `GET /api/v1/session` — verifies a Firebase ID token and returns the signed-in identity plus the member's public-safe profile.
+- `GET /api/v1/me/profile` — returns private email/phone fields only to the authenticated owner.
 - `GET /api/v1/profiles/{userId}` — public-safe profile fields only; email and phone are never returned.
 - `GET /api/v1/profiles/by-username/{username}` — current username and historical alias lookup.
 - `GET /api/v1/profiles/username-availability?username=` — authenticated live availability check, allowing the current account to keep its own name.
@@ -58,8 +59,9 @@ The deployed staging Worker currently needs only the public Firebase project ID 
 - A Firebase Web App named SANAD has been registered in the Firebase Console; Firebase Hosting was not enabled.
 - Email/Password sign-in is enabled and requires passwords. The GitHub Actions run `51278322634` completed successfully and verified the provider configuration through the Identity Toolkit Admin API.
 - The workflow uses the repository secret `FIREBASE_SERVICE_ACCOUNT_JSON`; its value must never be printed, copied into source, or exposed to the browser.
-- The browser application is **not yet connected** to Firebase Authentication. The current auth panel and multiple domain modules still call Appwrite directly. Do not replace only the auth panel: doing so would leave listings, social features, messaging, notifications, support, realtime and profile-media paths broken.
-- A migration-only `src/lib/firebase-client.ts` adapter exposes email/password registration/login, password reset, auth-state observation, logout and Firebase ID-token retrieval for the provider-neutral SANAD API client. Migration CI successfully fetched and committed the public Firebase Web App configuration on 2026-12-23 (commit `4660a876ffbd39ab1204858ff7fd2b02a4e505be`). Only browser-public Firebase values were committed; no service-account credential was included. The UI is intentionally not switched.
+- The migration branch now uses Firebase Authentication in the auth panel and Firebase-authenticated SANAD API adapters across the frontend service modules; the Appwrite SDK dependency and Appwrite client module have been removed from the migration branch. The existing UI composition is retained.
+- The frontend is still **not connected to a deployed expanded Worker**: `NEXT_PUBLIC_SANAD_API_URL` is unset, the deployed Worker has only the initial session/profile/username slice, and the expanded Worker source remains undeployed. Do not treat successful static CI as live integration or launch readiness.
+- `src/lib/firebase-client.ts` provides email/password registration/login, password reset, auth-state observation, logout and Firebase ID-token retrieval. The public Firebase Web App configuration was fetched and committed on 2026-12-23 (commit `4660a876ffbd39ab1204858ff7fd2b02a4e505be`); only browser-public values were committed, never a service-account credential.
 - The separate quality run `51278322551` passed the algorithm regression tests, repository lint and static Pages build.
 
 ## Expanded migration-branch API source (not deployed)
