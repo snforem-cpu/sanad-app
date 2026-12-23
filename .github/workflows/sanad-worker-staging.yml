@@ -1,0 +1,119 @@
+name: SANAD staging Worker deployment and smoke tests
+
+on:
+  push:
+    branches:
+      - migration/architecture-map-2026-12-22
+    paths:
+      - "backend/worker/**"
+      - "backend/migrations/**"
+      - "src/lib/feed-context.ts"
+      - "src/lib/feed-ranking.ts"
+      - "src/lib/matching.ts"
+      - "src/lib/content-view-rules.ts"
+      - "functions/message-push/notification-rules.js"
+      - ".github/workflows/sanad-worker-staging.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sanad-worker-staging
+  cancel-in-progress: false
+
+jobs:
+  smoke-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ff804f3607317308e194d642c5a6caf9
+      B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+      B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Validate deployment credentials without printing them
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${CLOUDFLARE_API_TOKEN}"
+          test -n "${CLOUDFLARE_ACCOUNT_ID}"
+          test -n "${B2_KEY_ID}"
+          test -n "${B2_APPLICATION_KEY}"
+          echo "Required deployment credentials are present."
+      - name: Install project dependencies
+        run: npm install --no-audit --no-fund
+      - name: Verify Worker bundle without deploying
+        run: npx --yes wrangler@4.176.2 deploy --config backend/worker/wrangler.staging.toml --dry-run
+      - name: Verify private B2 upload, read, and hide operations
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { createB2Context, createB2DownloadUrl, hideB2Object, inspectB2Object, uploadB2Object } from "./backend/worker/src/b2.js";
+          const context = await createB2Context({
+            B2_KEY_ID: process.env.B2_KEY_ID,
+            B2_APPLICATION_KEY: process.env.B2_APPLICATION_KEY,
+            B2_BUCKET_NAME: "sanad-community-media",
+            B2_REGION: "eu-central-003",
+          });
+          const key = `sanad-staging-smoke/${crypto.randomUUID()}.txt`;
+          const payload = `SANAD private storage smoke test ${crypto.randomUUID()}`;
+          let uploaded = false;
+          try {
+            await uploadB2Object(context, key, "text/plain", new TextEncoder().encode(payload));
+            uploaded = true;
+            const metadata = await inspectB2Object(context, key);
+            if (metadata.contentLength !== new TextEncoder().encode(payload).length) throw new Error("B2 HEAD size mismatch");
+            const response = await fetch(await createB2DownloadUrl(context, key, 300));
+            if (!response.ok) throw new Error(`B2 signed read failed: HTTP ${response.status}`);
+            const downloaded = await response.text();
+            if (downloaded !== payload) throw new Error("B2 downloaded content mismatch");
+            console.log("B2 private upload, HEAD verification, signed read, and content integrity passed.");
+          } finally {
+            if (uploaded) {
+              await hideB2Object(context, key);
+              console.log("B2 smoke-test object hidden after verification.");
+            }
+          }
+          NODE
+      - name: Start isolated remote Worker runtime for HTTP checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          printf 'B2_KEY_ID="%s"\nB2_APPLICATION_KEY="%s"\n' "${B2_KEY_ID}" "${B2_APPLICATION_KEY}" > backend/worker/.dev.vars
+          npx --yes wrangler@4.176.2 dev --remote --config backend/worker/wrangler.staging.toml --ip 127.0.0.1 --port 8787 --inspector-port 0 > "${RUNNER_TEMP}/sanad-worker-dev.log" 2>&1 &
+          echo $! > "${RUNNER_TEMP}/sanad-worker-dev.pid"
+          ready=0
+          for attempt in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:8787/health > "${RUNNER_TEMP}/sanad-health.json"; then ready=1; break; fi
+            sleep 2
+          done
+          if [ "$ready" -ne 1 ]; then
+            tail -n 80 "${RUNNER_TEMP}/sanad-worker-dev.log" || true
+            exit 1
+          fi
+          jq -e '.ok == true and .service == "sanad-api"' "${RUNNER_TEMP}/sanad-health.json" >/dev/null
+          curl --silent --show-error --fail "http://127.0.0.1:8787/api/v1/listings?limit=1" | jq -e '.ok == true and (.listings | type == "array")' >/dev/null
+          curl --silent --show-error --fail "http://127.0.0.1:8787/api/v1/feed/social?limit=1" | jq -e '.ok == true' >/dev/null
+          auth_code=$(curl --silent --output "${RUNNER_TEMP}/sanad-auth.json" --write-out '%{http_code}' http://127.0.0.1:8787/api/v1/me/profile)
+          test "$auth_code" = "401"
+          cors_code=$(curl --silent --output /dev/null --write-out '%{http_code}' -X OPTIONS -H 'Origin: https://snforem-cpu.github.io' -H 'Access-Control-Request-Method: GET' http://127.0.0.1:8787/api/v1/me/profile)
+          test "$cors_code" = "204"
+          blocked_origin_code=$(curl --silent --output /dev/null --write-out '%{http_code}' -H 'Origin: https://example.invalid' http://127.0.0.1:8787/health)
+          test "$blocked_origin_code" = "403"
+          echo "Remote Worker health, D1-backed listings/feed, auth guard, and CORS checks passed."
+      - name: Stop isolated runtime and remove local secret file
+        if: always()
+        shell: bash
+        run: |
+          if [ -f "${RUNNER_TEMP}/sanad-worker-dev.pid" ]; then kill "$(cat "${RUNNER_TEMP}/sanad-worker-dev.pid")" 2>/dev/null || true; fi
+          rm -f backend/worker/.dev.vars
+      - name: Deploy complete Worker source to private staging endpoint
+        run: npx --yes wrangler@4.176.2 deploy --config backend/worker/wrangler.staging.toml
