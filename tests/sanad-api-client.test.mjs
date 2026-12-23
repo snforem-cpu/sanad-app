@@ -133,8 +133,8 @@ test("signed B2 uploads never receive the Firebase bearer token", async () => {
   await client.uploadMedia(signedUrl, file);
   assert.equal(captured.url, signedUrl);
   assert.equal(captured.init.method, "PUT");
-  assert.equal(captured.init.headers.get("Content-Type"), "image/png");
-  assert.equal(captured.init.headers.get("Authorization"), null);
+  assert.equal(new Headers(captured.init.headers).get("Content-Type"), "image/png");
+  assert.equal(new Headers(captured.init.headers).get("Authorization"), null);
   assert.equal(captured.init.credentials, "omit");
   assert.equal(captured.init.body, file);
   assert.equal(tokenCalls, 0);
