@@ -149,3 +149,34 @@ test("signed B2 uploads reject insecure or malformed URLs", async () => {
   await assert.rejects(() => client.uploadMedia("/relative-upload", new Blob(["x"])), error => error.code === "invalid_upload_url");
   assert.equal(called, false);
 });
+
+
+test("read-only requests fail over to the direct Worker after a gateway network failure", async () => {
+  const urls = [];
+  const client = createSanadApiClient({
+    baseUrl: "https://gateway.example",
+    fallbackBaseUrls: ["https://worker.example"],
+    fetcher: async url => {
+      urls.push(String(url));
+      if (String(url).startsWith("https://gateway.example")) throw new Error("gateway unreachable");
+      return Response.json({ ok: true });
+    },
+  });
+  const result = await client.health();
+  assert.equal(result.ok, true);
+  assert.deepEqual(urls, ["https://gateway.example/health", "https://worker.example/health"]);
+  // Once a read succeeds, subsequent safe reads use the reachable origin first.
+  await client.session();
+  assert.equal(urls[2], "https://worker.example/api/v1/session");
+});
+
+test("mutating requests are never replayed to a fallback origin", async () => {
+  const urls = [];
+  const client = createSanadApiClient({
+    baseUrl: "https://gateway.example",
+    fallbackBaseUrls: ["https://worker.example"],
+    fetcher: async url => { urls.push(String(url)); throw new Error("gateway unreachable"); },
+  });
+  await assert.rejects(() => client.request("/api/v1/me/profile", { method: "PUT", body: "{}" }), error => error.code === "network_error");
+  assert.deepEqual(urls, ["https://gateway.example/api/v1/me/profile"]);
+});
