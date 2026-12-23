@@ -31,7 +31,8 @@ const server = createServer(async (req, res) => {
   try {
     const pathname = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname);
     let file = path.resolve(root, "." + pathname);
-    if (!file.startsWith(root + path.sep) && file !== path.join(root, "index.html")) {
+    if (file === root) file = path.join(root, "index.html");
+    if (!file.startsWith(root + path.sep)) {
       res.writeHead(403); res.end("Forbidden"); return;
     }
     try {
