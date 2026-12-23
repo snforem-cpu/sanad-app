@@ -1,4 +1,5 @@
 name: Generate SANAD Firebase public browser config
+# Publishes only Firebase Web SDK fields; no service-account credentials are written to the repository.
 
 on:
   workflow_dispatch:
