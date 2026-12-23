@@ -69,6 +69,7 @@ The Worker now includes a first listings slice, still staging-only:
 - `POST /api/v1/listings`: authenticated creation; owner ID and display name come from the verified Firebase identity/profile, not client input; field sizes, type, skills and remote flag are validated; IP and per-user rate limits apply.
 - `PATCH /api/v1/listings/{id}/status`: authenticated owner-only status changes, with IP and per-user rate limits.
 - `src/lib/sanad-api.ts` exposes matching client methods, but application screens are not switched to them yet.
+- These new routes are currently in the migration-branch source only. They have **not** been deployed to the staging Worker; the deployed version remains the earlier health/session/profile/username slice.
 - `tests/worker-api.test.mjs` now covers listing serialization/filtering, required fields, server-derived ownership, two-way block filtering, and owner-only status changes.
 
 Additional question and interaction routes are now implemented in the same staging Worker:
