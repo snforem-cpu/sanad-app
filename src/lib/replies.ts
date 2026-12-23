@@ -29,7 +29,8 @@ function toReply(row: ApiReply): Reply {
 
 export async function listReplies(listingId: string): Promise<Reply[]> {
   const result = await sanadApi.listReplies(listingId) as { replies?: ApiReply[] };
-  return sortRepliesChronologically(result.replies || []).map(toReply);
+  const rows = (result.replies || []).map(row => ({ ...row, createdAt: row.createdAt || row.$createdAt || "" }));
+  return sortRepliesChronologically(rows).map(toReply);
 }
 
 export async function listRepliesForListings(listingIds: string[]): Promise<Record<string, Reply[]>> {
