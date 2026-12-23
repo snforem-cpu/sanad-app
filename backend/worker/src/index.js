@@ -650,6 +650,11 @@ export async function handleRequest(request, env = {}) {
 
 
     if(request.method==="POST"&&path==="/api/v1/content-views"){const auth=await authenticate(request,env);if(!auth.ok)return errorResponse(auth.unavailable?"auth_provider_unavailable":"unauthenticated",auth.unavailable?"خدمة تسجيل الدخول غير متاحة مؤقتاً.":"يرجى تسجيل الدخول أولاً.",auth.unavailable?503:401,cors);const limited=rateLimitResponse(await enforceUserRateLimit(store,auth.identity.uid,"content-view",120,60_000),cors);if(limited)return limited;const parsed=await readListingJson(request);if(!parsed.ok)return errorResponse(parsed.tooLarge?"request_too_large":"invalid_json",parsed.tooLarge?"حجم الطلب أكبر من المسموح.":"صيغة البيانات غير صالحة.",parsed.tooLarge?413:400,cors);const result=await recordContentViewEvent(store,auth.identity.uid,parsed.value);return jsonResponse(result.body,result.status,cors);}
+    if(request.method==="GET"&&path==="/api/v1/me/content-views"){
+      const auth=await authenticate(request,env);if(!auth.ok)return errorResponse(auth.unavailable?"auth_provider_unavailable":"unauthenticated",auth.unavailable?"خدمة تسجيل الدخول غير متاحة مؤقتاً.":"يرجى تسجيل الدخول أولاً.",auth.unavailable?503:401,cors);
+      const rows=await store.all("SELECT user_id AS userId,event_type AS eventType,target_type AS targetType,target_id AS targetId,owner_id AS ownerId,city,topics,created_at_value AS createdAt FROM feed_events WHERE owner_id=? AND event_type='view' ORDER BY created_at_value DESC LIMIT 5000",[auth.identity.uid]);
+      return jsonResponse({ok:true,views:rows},200,cors);
+    }
     if(request.method==="GET"&&path==="/api/v1/me/insights"){const auth=await authenticate(request,env);if(!auth.ok)return errorResponse(auth.unavailable?"auth_provider_unavailable":"unauthenticated",auth.unavailable?"خدمة تسجيل الدخول غير متاحة مؤقتاً.":"يرجى تسجيل الدخول أولاً.",auth.unavailable?503:401,cors);const limited=rateLimitResponse(await enforceUserRateLimit(store,auth.identity.uid,"member-insights",20,60_000),cors);if(limited)return limited;return jsonResponse({ok:true,insights:await getMemberInsightsData(store,auth.identity.uid)},200,cors);}
 
 
