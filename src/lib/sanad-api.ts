@@ -1,3 +1,7 @@
+export type SanadConversationStart = { listingId: string };
+export type SanadDirectConversationStart = { targetUserId: string };
+export type SanadMessageInput = { body: string };
+
 export type SanadReplyInput = { body: string };
 export type SanadInteractionTarget = "listing" | "reply";
 export type SanadReactionType = "like" | "endorse";
@@ -96,5 +100,13 @@ export function createSanadApiClient(options: {
     toggleInteraction: (targetType: SanadInteractionTarget, targetId: string, reactionType: SanadReactionType) => request("/api/v1/interactions", { method: "POST", body: JSON.stringify({ targetType, targetId, reactionType }) }),
     getQuestionFollowSummaries: (listingIds: string[]) => request("/api/v1/question-follows?listingIds=" + encodeURIComponent(listingIds.join(","))),
     toggleQuestionFollow: (listingId: string) => request("/api/v1/question-follows/" + encodeURIComponent(listingId), { method: "POST" }),
+    listConversations: () => request("/api/v1/conversations"),
+    startConversation: (listingId: string) => request("/api/v1/conversations", { method: "POST", body: JSON.stringify({ listingId }) }),
+    startDirectConversation: (targetUserId: string) => request("/api/v1/direct-conversations", { method: "POST", body: JSON.stringify({ targetUserId }) }),
+    listMessages: (conversationId: string) => request("/api/v1/conversations/" + encodeURIComponent(conversationId) + "/messages"),
+    sendMessage: (conversationId: string, message: SanadMessageInput) => request("/api/v1/conversations/" + encodeURIComponent(conversationId) + "/messages", { method: "POST", body: JSON.stringify(message) }),
+    markMessageDelivered: (messageId: string) => request("/api/v1/messages/" + encodeURIComponent(messageId) + "/delivered", { method: "POST" }),
+    heartbeatPresence: () => request("/api/v1/me/presence", { method: "PUT" }),
+    getPresence: (userIds: string[]) => request("/api/v1/presence?userIds=" + encodeURIComponent(userIds.join(","))),
   };
 }
