@@ -112,7 +112,7 @@ export async function getSocialFollowState(ownerId: string) {
 }
 export async function listSocialFollowMembers(ownerId: string, kind: "followers" | "following" = "followers") {
   const result = await sanadApi.listSocialFollowMembers(ownerId, kind) as { members?: Array<{ userId: string; username: string; displayName: string; bio: string; city: string; avatarId: string }> };
-  return result.members || [];
+  return (result.members || []).map(profile => ({ userId: profile.userId, profile: { ...profile, $id: profile.userId } }));
 }
 export async function listSocialComments(postId: string) {
   const result = await sanadApi.listSocialComments(postId) as { comments?: Array<Record<string, unknown>> };
