@@ -29,11 +29,14 @@ function serializePublicProfile(row) {
     avatarId: row.avatar_id || "",
     coverId: row.cover_id || "",
     pinnedPostId: row.pinned_post_id || "",
-    phone: row.phone || "",
-    email: row.email || "",
   };
 }
 
+function serializeOwnProfile(row){
+  const profile=serializePublicProfile(row);
+  if(!profile)return null;
+  return {...profile,phone:row.phone||"",email:row.email||""};
+}
 function rateLimitResponse(result, cors) {
   if (result.allowed) return null;
   const response = errorResponse("rate_limited", "تم تجاوز عدد الطلبات المسموح مؤقتاً. حاول بعد قليل.", 429, cors);
@@ -408,6 +411,11 @@ export async function handleRequest(request, env = {}) {
       return jsonResponse({ ok: true, service: "sanad-api", version: "v1" }, 200, cors);
     }
 
+    if(request.method==="GET"&&path==="/api/v1/me/profile"){
+      const auth=await authenticate(request,env);if(!auth.ok)return errorResponse(auth.unavailable?"auth_provider_unavailable":"unauthenticated",auth.unavailable?"خدمة تسجيل الدخول غير متاحة مؤقتاً.":"يرجى تسجيل الدخول أولاً.",auth.unavailable?503:401,cors);
+      const profile=await store.first("SELECT * FROM user_profiles WHERE user_id=? LIMIT 1",[auth.identity.uid]);
+      return jsonResponse({ok:true,profile:serializeOwnProfile(profile)},200,cors);
+    }
     if (request.method === "GET" && path === "/api/v1/session") {
       const ipLimit = await enforceIpRateLimit(store, request, "session", 60, 60_000);
       const ipLimited = rateLimitResponse(ipLimit, cors);
