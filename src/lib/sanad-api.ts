@@ -130,6 +130,7 @@ export function createSanadApiClient(options: {
     adminReplyTicket: (adminToken: string, ticketId: string, body: string) => request("/api/v1/admin/tickets/reply", { method: "POST", body: JSON.stringify({ adminToken, ticketId, body }) }),
     adminListUsers: (adminToken: string) => request("/api/v1/admin/users", { method: "POST", body: JSON.stringify({ adminToken }) }),
     listSocialPosts: (filters: { ownerId?: string; limit?: number; offset?: number } = {}) => { const query = new URLSearchParams(); for (const [key,value] of Object.entries(filters)) if(value!==undefined&&value!=="") query.set(key,String(value)); return request("/api/v1/social/posts"+(query.size?"?"+query.toString():"")); },
+    search: (query: string, type: "all" | "users" | "listings" | "posts" = "all") => request("/api/v1/search?q=" + encodeURIComponent(query) + "&type=" + type),
     createMediaUploadIntent: (input: { purpose: "post" | "avatar" | "cover"; contentType: string; sizeBytes: number }) => request("/api/v1/media/upload-intents", { method: "POST", body: JSON.stringify(input) }),
     uploadMedia: (uploadUrl: string, file: Blob) => request(uploadUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file }),
     getMediaView: (key: string) => request("/api/v1/media/view?key=" + encodeURIComponent(key)),
