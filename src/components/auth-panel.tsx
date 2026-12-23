@@ -104,6 +104,9 @@ export default function AuthPanel() {
     let newlyCreatedUser: FirebaseUser | null = null;
     let registrationTimedOut = false;
     try {
+      setBusyLabel("التحقق من اتصال خدمة سند...");
+      const health = await sanadApi.health() as { ok?: boolean };
+      if (!health.ok) throw new Error("بوابة خدمة سند لا تستجيب بصورة صحيحة. لم يتم إنشاء حساب Firebase.");
       let firebaseUser: FirebaseUser;
       if (mode === "signup") {
         signupInProgress.current = true;
