@@ -104,6 +104,7 @@ export function createSanadApiClient(options: {
     startConversation: (listingId: string) => request("/api/v1/conversations", { method: "POST", body: JSON.stringify({ listingId }) }),
     startDirectConversation: (targetUserId: string) => request("/api/v1/direct-conversations", { method: "POST", body: JSON.stringify({ targetUserId }) }),
     listMessages: (conversationId: string) => request("/api/v1/conversations/" + encodeURIComponent(conversationId) + "/messages"),
+    listLatestMessages: (conversationIds: string[]) => request("/api/v1/messages/latest?conversationIds=" + encodeURIComponent(conversationIds.join(","))),
     sendMessage: (conversationId: string, message: SanadMessageInput) => request("/api/v1/conversations/" + encodeURIComponent(conversationId) + "/messages", { method: "POST", body: JSON.stringify(message) }),
     markMessageDelivered: (messageId: string) => request("/api/v1/messages/" + encodeURIComponent(messageId) + "/delivered", { method: "POST" }),
     heartbeatPresence: () => request("/api/v1/me/presence", { method: "PUT" }),
