@@ -14,7 +14,6 @@ concurrency:
 
 jobs:
   disabled:
-    if: false
     runs-on: ubuntu-latest
     steps:
       - run: echo "Disabled: SANAD no longer deploys media storage through Appwrite. The migration uses the Cloudflare Worker and private Backblaze B2 bucket.";
