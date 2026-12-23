@@ -22,13 +22,13 @@ export async function supportAction<T = unknown>(payload: Record<string, unknown
         targetReference: payload.targetReference ? String(payload.targetReference) : undefined,
       });
       break;
-    case "support-list":
+    case "support-my-list":
       result = await sanadApi.listMySupportTickets();
       break;
-    case "support-get":
+    case "support-my-get":
       result = await sanadApi.getMySupportTicket(String(payload.ticketId || ""));
       break;
-    case "support-reply":
+    case "support-user-reply":
       result = await sanadApi.replyToMySupportTicket(String(payload.ticketId || ""), String(payload.body || ""));
       break;
     case "admin-login":
