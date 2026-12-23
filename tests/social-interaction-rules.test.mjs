@@ -67,5 +67,6 @@ test("social and listing adapters use shared block filtering and follow rules", 
   assert.match(social, /assertCanFollow\(user\.\$id,ownerId/);
   assert.match(interactions, /sanadApi\.toggleInteraction/);
   assert.match(interactions, /sanadApi\.toggleQuestionFollow/);
-  assert.match(listings, /sanadApi\.listListings/);\n  assert.match(listings, /sanadApi\.deleteListing/);
+  assert.match(listings, /sanadApi\.listListings/);
+  assert.match(listings, /sanadApi\.deleteListing/);
 });
