@@ -1,3 +1,7 @@
+export type SanadReplyInput = { body: string };
+export type SanadInteractionTarget = "listing" | "reply";
+export type SanadReactionType = "like" | "endorse";
+
 export type SanadListingInput = { kind: "request" | "offer"; postType?: "request" | "offer" | "question"; title: string; description: string; category: string; skills: string[]; city: string; remote: boolean; availability: string; terms: string };
 
 export type AccessTokenProvider = () => Promise<string | null | undefined>;
@@ -86,5 +90,11 @@ export function createSanadApiClient(options: {
     },
     createListing: (listing: SanadListingInput, idempotencyKey?: string) => request("/api/v1/listings", { method: "POST", body: JSON.stringify(listing), idempotencyKey }),
     updateListingStatus: (listingId: string, status: "open" | "completed", idempotencyKey?: string) => request("/api/v1/listings/" + encodeURIComponent(listingId) + "/status", { method: "PATCH", body: JSON.stringify({ status }), idempotencyKey }),
+    listReplies: (listingId: string) => request("/api/v1/listings/" + encodeURIComponent(listingId) + "/replies"),
+    createReply: (listingId: string, reply: SanadReplyInput) => request("/api/v1/listings/" + encodeURIComponent(listingId) + "/replies", { method: "POST", body: JSON.stringify(reply) }),
+    getInteractionSummaries: (targetType: SanadInteractionTarget, targetIds: string[]) => request("/api/v1/interactions?targetType=" + encodeURIComponent(targetType) + "&targetIds=" + encodeURIComponent(targetIds.join(","))),
+    toggleInteraction: (targetType: SanadInteractionTarget, targetId: string, reactionType: SanadReactionType) => request("/api/v1/interactions", { method: "POST", body: JSON.stringify({ targetType, targetId, reactionType }) }),
+    getQuestionFollowSummaries: (listingIds: string[]) => request("/api/v1/question-follows?listingIds=" + encodeURIComponent(listingIds.join(","))),
+    toggleQuestionFollow: (listingId: string) => request("/api/v1/question-follows/" + encodeURIComponent(listingId), { method: "POST" }),
   };
 }
