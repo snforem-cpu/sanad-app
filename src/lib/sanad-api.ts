@@ -111,5 +111,10 @@ export function createSanadApiClient(options: {
     listNotifications: () => request("/api/v1/notifications"),
     markNotificationRead: (notificationId: string) => request("/api/v1/notifications/" + encodeURIComponent(notificationId) + "/read", { method: "PATCH" }),
     markAllNotificationsRead: () => request("/api/v1/notifications/read-all", { method: "POST" }),
+    listCollaborations: () => request("/api/v1/collaborations"),
+    startCollaboration: (listingId: string) => request("/api/v1/collaborations", { method: "POST", body: JSON.stringify({ listingId }) }),
+    updateCollaborationStatus: (collaborationId: string, status: "proposed" | "in_progress" | "completed" | "cancelled") => request("/api/v1/collaborations/" + encodeURIComponent(collaborationId) + "/status", { method: "PATCH", body: JSON.stringify({ status }) }),
+    submitCollaborationReview: (collaborationId: string, review: { rating: number; comment?: string }) => request("/api/v1/collaborations/" + encodeURIComponent(collaborationId) + "/reviews", { method: "POST", body: JSON.stringify(review) }),
+    getMemberRating: (userId: string) => request("/api/v1/profiles/" + encodeURIComponent(userId) + "/rating"),
   };
 }
