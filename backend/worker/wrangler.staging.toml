@@ -1,7 +1,7 @@
 name = "sanad-api-staging"
 main = "src/index.js"
 compatibility_date = "2026-12-23"
-workers_dev = false # keep staging private until end-to-end smoke checks pass
+workers_dev = false # keep staging private until end-to-end smoke checks pass; managed via migration branch
 
 [vars]
 FIREBASE_PROJECT_ID = "sanad-cb730"
