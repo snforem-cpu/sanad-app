@@ -54,7 +54,19 @@ export async function verifyFirebaseIdToken(token, projectId, options = {}) {
   } catch {
     return { ok: false, reason: "provider_unavailable" };
   }
-  const jwk = keys.find(key => key.kid === header.kid && key.kty === "RSA" && (!key.use || key.use === "sig") && (!key.alg || key.alg === "RS256"));
+  const findKey = list => list.find(key => key.kid === header.kid && key.kty === "RSA" && (!key.use || key.use === "sig") && (!key.alg || key.alg === "RS256"));
+  let jwk = findKey(keys);
+  if (!jwk) {
+    // Google can rotate signing keys before the cached set expires. Force one refresh
+    // before rejecting a token signed by a newly introduced key.
+    cachedJwks = null;
+    try {
+      keys = await loadFirebaseJwks((url, init = {}) => fetcher(url, { ...init, cache: "reload" }), now);
+      jwk = findKey(keys);
+    } catch {
+      // The caller will report an invalid token if the refreshed key set is unavailable.
+    }
+  }
   if (!jwk) return { ok: false, reason: "invalid_token" };
 
   try {
