@@ -59,6 +59,7 @@ The deployed staging Worker currently needs only the public Firebase project ID 
 - Email/Password sign-in is enabled and requires passwords. The GitHub Actions run `51278322634` completed successfully and verified the provider configuration through the Identity Toolkit Admin API.
 - The workflow uses the repository secret `FIREBASE_SERVICE_ACCOUNT_JSON`; its value must never be printed, copied into source, or exposed to the browser.
 - The browser application is **not yet connected** to Firebase Authentication. The current auth panel and multiple domain modules still call Appwrite directly. Do not replace only the auth panel: doing so would leave listings, social features, messaging, notifications, support, realtime and profile-media paths broken.
+- A migration-only `src/lib/firebase-client.ts` adapter now exposes email/password registration/login, password reset, auth-state observation, logout and Firebase ID-token retrieval for the provider-neutral SANAD API client. The migration CI workflow fetches only the browser-public Web App config using the existing Google service-account secret and commits no private credentials; this config-generation step has not yet been observed running. The UI is intentionally not switched.
 - The separate quality run `51278322551` passed the algorithm regression tests, repository lint and static Pages build.
 
 ## Expanded migration-branch API source (not deployed)
