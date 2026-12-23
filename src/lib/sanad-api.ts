@@ -134,6 +134,8 @@ export function createSanadApiClient(options: {
     getSocialFeed: (limit = 30, offset = 0) => request("/api/v1/feed/social?limit=" + limit + "&offset=" + offset),
     getListingFeed: (limit = 30, offset = 0) => request("/api/v1/feed/listings?limit=" + limit + "&offset=" + offset),
     getCommunityFeed: (limit = 30, offset = 0) => request("/api/v1/feed/community?limit=" + limit + "&offset=" + offset),
+    getProfileMatches: () => request("/api/v1/me/matches"),
+    getListingMatches: (listingId: string) => request("/api/v1/listings/" + encodeURIComponent(listingId) + "/matches"),
     recordFeedEvent: (event: { eventType: "impression" | "like" | "comment" | "share" | "follow" | "open"; targetType: "listing" | "social_post" | "reply"; targetId: string }) => request("/api/v1/feed/events", { method: "POST", body: JSON.stringify(event) }),
     createMediaUploadIntent: (input: { purpose: "post" | "avatar" | "cover"; contentType: string; sizeBytes: number }) => request("/api/v1/media/upload-intents", { method: "POST", body: JSON.stringify(input) }),
     uploadMedia: (uploadUrl: string, file: Blob) => request(uploadUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file }),
