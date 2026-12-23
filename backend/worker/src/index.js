@@ -368,21 +368,27 @@ export async function handleRequest(request, env = {}) {
 
 
     if (request.method === "GET" && path.startsWith("/api/v1/listings/") && path.endsWith("/replies")) {
+      const ipLimited=rateLimitResponse(await enforceIpRateLimit(store,request,"list-replies",120,60_000),cors);if(ipLimited)return ipLimited;
       const listingId=path.slice("/api/v1/listings/".length,-8);let decoded;try{decoded=decodeURIComponent(listingId);}catch{return errorResponse("not_found","السؤال غير موجود.",404,cors);}const viewer=await getOptionalViewer(request,env);if(!viewer.ok)return errorResponse("unauthenticated","انتهت جلسة الدخول. يرجى تسجيل الدخول مجدداً.",401,cors);const result=await listReplies(store,decoded,viewer.uid);return jsonResponse(result.body,result.status,cors);
     }
     if (request.method === "POST" && path.startsWith("/api/v1/listings/") && path.endsWith("/replies")) {
+      const ipLimited=rateLimitResponse(await enforceIpRateLimit(store,request,"create-reply",30,60_000),cors);if(ipLimited)return ipLimited;
       const listingId=path.slice("/api/v1/listings/".length,-8);let decoded;try{decoded=decodeURIComponent(listingId);}catch{return errorResponse("not_found","السؤال غير موجود.",404,cors);}const auth=await authenticate(request,env);if(!auth.ok)return errorResponse(auth.unavailable?"auth_provider_unavailable":"unauthenticated",auth.unavailable?"خدمة تسجيل الدخول غير متاحة مؤقتاً.":"يرجى تسجيل الدخول أولاً.",auth.unavailable?503:401,cors);const limited=rateLimitResponse(await enforceUserRateLimit(store,auth.identity.uid,"create-reply",20,60_000),cors);if(limited)return limited;const parsed=await readListingJson(request);if(!parsed.ok)return errorResponse(parsed.tooLarge?"request_too_large":"invalid_json",parsed.tooLarge?"حجم الطلب أكبر من المسموح.":"صيغة البيانات غير صالحة.",parsed.tooLarge?413:400,cors);const result=await createReply(store,auth.identity,decoded,parsed.value);return jsonResponse(result.body,result.status,cors);
     }
     if (request.method === "GET" && path === "/api/v1/interactions") {
+      const ipLimited=rateLimitResponse(await enforceIpRateLimit(store,request,"interaction-summary",120,60_000),cors);if(ipLimited)return ipLimited;
       const viewer=await getOptionalViewer(request,env);if(!viewer.ok)return errorResponse("unauthenticated","انتهت جلسة الدخول. يرجى تسجيل الدخول مجدداً.",401,cors);const result=await interactionSummaries(store,url,viewer.uid);return jsonResponse(result.body,result.status,cors);
     }
     if (request.method === "POST" && path === "/api/v1/interactions") {
+      const ipLimited=rateLimitResponse(await enforceIpRateLimit(store,request,"toggle-interaction",60,60_000),cors);if(ipLimited)return ipLimited;
       const auth=await authenticate(request,env);if(!auth.ok)return errorResponse(auth.unavailable?"auth_provider_unavailable":"unauthenticated",auth.unavailable?"خدمة تسجيل الدخول غير متاحة مؤقتاً.":"يرجى تسجيل الدخول أولاً.",auth.unavailable?503:401,cors);const limited=rateLimitResponse(await enforceUserRateLimit(store,auth.identity.uid,"toggle-interaction",60,60_000),cors);if(limited)return limited;const parsed=await readListingJson(request);if(!parsed.ok)return errorResponse(parsed.tooLarge?"request_too_large":"invalid_json",parsed.tooLarge?"حجم الطلب أكبر من المسموح.":"صيغة البيانات غير صالحة.",parsed.tooLarge?413:400,cors);const result=await toggleInteraction(store,auth.identity,parsed.value);return jsonResponse(result.body,result.status,cors);
     }
     if (request.method === "GET" && path === "/api/v1/question-follows") {
+      const ipLimited=rateLimitResponse(await enforceIpRateLimit(store,request,"question-follow-summary",120,60_000),cors);if(ipLimited)return ipLimited;
       const viewer=await getOptionalViewer(request,env);if(!viewer.ok)return errorResponse("unauthenticated","انتهت جلسة الدخول. يرجى تسجيل الدخول مجدداً.",401,cors);const result=await questionFollowSummaries(store,url,viewer.uid);return jsonResponse(result.body,result.status,cors);
     }
     if (request.method === "POST" && path.startsWith("/api/v1/question-follows/")) {
+      const ipLimited=rateLimitResponse(await enforceIpRateLimit(store,request,"toggle-question-follow",30,60_000),cors);if(ipLimited)return ipLimited;
       const listingId=path.slice("/api/v1/question-follows/".length);let decoded;try{decoded=decodeURIComponent(listingId);}catch{return errorResponse("not_found","السؤال غير موجود.",404,cors);}const auth=await authenticate(request,env);if(!auth.ok)return errorResponse(auth.unavailable?"auth_provider_unavailable":"unauthenticated",auth.unavailable?"خدمة تسجيل الدخول غير متاحة مؤقتاً.":"يرجى تسجيل الدخول أولاً.",auth.unavailable?503:401,cors);const limited=rateLimitResponse(await enforceUserRateLimit(store,auth.identity.uid,"toggle-question-follow",30,60_000),cors);if(limited)return limited;const result=await toggleQuestionFollow(store,auth.identity,decoded);return jsonResponse(result.body,result.status,cors);
     }
 
