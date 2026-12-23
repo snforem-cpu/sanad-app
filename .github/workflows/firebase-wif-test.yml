@@ -52,7 +52,6 @@ jobs:
           const end = source.lastIndexOf(");");
           if (start < 0 || end <= start + 14) throw new Error("Generated Firebase browser config is missing or malformed.");
           const config = JSON.parse(source.slice(start + 14, end));
-          const config = JSON.parse(match[1]);
           for (const key of ["apiKey", "authDomain", "projectId", "appId", "messagingSenderId"]) {
             if (typeof config[key] !== "string" || !config[key]) throw new Error("Firebase browser config is incomplete: " + key);
           }
