@@ -55,7 +55,19 @@ const created = [];
 const stamp = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 8);
 const password = "S4nAd!" + stamp + "Aa";
 async function deleteIdentity(record) {
-  if (!record?.token) return;
+  if (!record) return;
+  if (!record.token) {
+    const login = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" + apiKey, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: record.email, password: record.password, returnSecureToken: true }),
+    });
+    const loginBody = await login.json().catch(() => ({}));
+    if (!login.ok) {
+      if (["EMAIL_NOT_FOUND", "INVALID_LOGIN_CREDENTIALS", "USER_DISABLED"].includes(loginBody.error?.message)) return;
+      throw new Error("Unable to obtain cleanup token for " + record.email + ": " + (loginBody.error?.message || login.status));
+    }
+    record.token = loginBody.idToken;
+  }
   const response = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:delete?key=" + apiKey, {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ idToken: record.token }),
