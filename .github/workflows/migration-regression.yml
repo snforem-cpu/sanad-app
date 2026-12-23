@@ -27,3 +27,4 @@ jobs:
         run: npm run build
         env:
           GITHUB_PAGES: "true"
+          NEXT_PUBLIC_SANAD_API_URL: "https://sanad-api-staging.snforem.workers.dev"
