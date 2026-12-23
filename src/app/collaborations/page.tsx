@@ -3,6 +3,7 @@ import { useEffect,useMemo,useState } from "react";
 import { ArrowRight,BriefcaseBusiness,CheckCircle2,Clock3 } from "lucide-react";
 import AuthPanel from "@/components/auth-panel";
 import { sanadApi } from "@/lib/sanad-runtime";
+import { waitForFirebaseUser } from "@/lib/firebase-client";
 import { listListings } from "@/lib/listings";
 import type { Listing } from "@/lib/matching";
 
@@ -11,7 +12,7 @@ export default function CollaborationsPage(){
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");
  const [filter,setFilter]=useState<"all"|"open"|"completed">("all");
- useEffect(()=>{let active=true;async function load(){setLoading(true);setError("");try{const session=await sanadApi.session() as {identity:{ $id:string }};const all=await listListings();if(active)setItems(all.filter(item=>item.ownerId===session.identity.$id&&(item.postType??item.kind)!=="question").sort((a,b)=>new Date(b.createdAt).getTime()-new Date(a.createdAt).getTime()));}catch{if(active)setError("سجّل الدخول لعرض طلباتك وعروضك، أو تعذر تحميلها حالياً.");}finally{if(active)setLoading(false);}}void load();return()=>{active=false;};},[]);
+ useEffect(()=>{let active=true;async function load(){setLoading(true);setError("");try{const firebaseUser=await waitForFirebaseUser();if(!firebaseUser)throw new Error("authentication-required");const session=await sanadApi.session() as {identity:{ $id:string }};const all=await listListings();if(active)setItems(all.filter(item=>item.ownerId===session.identity.$id&&(item.postType??item.kind)!=="question").sort((a,b)=>new Date(b.createdAt).getTime()-new Date(a.createdAt).getTime()));}catch{if(active)setError("سجّل الدخول لعرض طلباتك وعروضك، أو تعذر تحميلها حالياً.");}finally{if(active)setLoading(false);}}void load();return()=>{active=false;};},[]);
  const visible=useMemo(()=>items.filter(item=>filter==="all"||(item.status??"open")===filter),[items,filter]);
  const openCount=items.filter(x=>x.status!=="completed").length;
  const completedCount=items.filter(x=>x.status==="completed").length;
