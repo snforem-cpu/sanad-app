@@ -13,8 +13,7 @@ import {
 import { firebaseConfig } from "./firebase-config.public";
 import { createSanadApiClient } from "./sanad-api";
 
-// Migration-only auth adapter. It supplies Firebase ID tokens to the provider-neutral API client.
-// Existing application screens are not switched until every Appwrite-backed data module has a compatible Worker endpoint.
+// Firebase is the sole identity provider. Every application data module uses the authenticated SANAD Worker API client.
 let authInstance: Auth | null = null;
 
 function getFirebaseAuth(): Auth {
