@@ -27,7 +27,6 @@ const displayName = "عضو اختبار المتصفح الحقيقي";
 let uid = "";
 let username = "";
 let browser;
-let profileCreated = false;
 
 const mime = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -112,7 +111,6 @@ try {
     });
   });
 
-  const apiResponses = [];
   page.on("response", async response => {
     if (!response.url().startsWith(apiBase)) return;
     const request = response.request();
@@ -123,9 +121,6 @@ try {
         uid = payload.user_id || payload.sub || "";
       } catch { /* Firebase token parsing is only used to make cleanup resilient. */ }
     }
-    const item = { path: new URL(response.url()).pathname, method: request.method(), status: response.status(), body: null };
-    try { item.body = await response.json(); } catch { /* no JSON body */ }
-    apiResponses.push(item);
   });
 
   await page.goto(appUrl, { waitUntil: "domcontentloaded" });
@@ -149,7 +144,6 @@ try {
   username = savedBody.profile?.username || "";
   assert.ok(uid, "The saved profile must contain the Firebase UID");
   assert.ok(username, "The saved profile must contain the assigned username");
-  profileCreated = true;
   await page.getByRole("dialog").waitFor({ state: "hidden", timeout: 60000 });
   await page.getByRole("button", { name: /تسجيل الخروج/ }).waitFor();
   console.log("PASS: Chromium created a real Firebase identity and saved the profile through the live staging Worker.");
