@@ -66,5 +66,22 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          RESPONSE="$(curl --fail --silent --show-error --max-time 25 https://sanad-api-gateway.pages.dev/health)"
+          API_BASE="https://sanad-api-gateway.pages.dev"
+          RESPONSE="$(curl --fail --silent --show-error --max-time 25 "$API_BASE/health")"
           printf '%s\n' "$RESPONSE" | jq -e '.ok == true and .service == "sanad-api" and .version == "v1"'
+
+          # Verify browser-origin CORS preflight from the actual GitHub Pages origin.
+          PREFLIGHT_STATUS="$(curl --silent --show-error --max-time 25 -D /tmp/sanad-preflight.headers -o /tmp/sanad-preflight.body -w "%{http_code}" \
+            -X OPTIONS "$API_BASE/api/v1/session" \
+            -H "Origin: https://snforem-cpu.github.io" \
+            -H "Access-Control-Request-Method: GET" \
+            -H "Access-Control-Request-Headers: authorization,content-type")"
+          test "$PREFLIGHT_STATUS" = "204"
+          grep -Fqi "access-control-allow-origin: https://snforem-cpu.github.io" /tmp/sanad-preflight.headers
+
+          # Verify the session endpoint responds correctly to an unauthenticated browser request.
+          SESSION_STATUS="$(curl --silent --show-error --max-time 25 -D /tmp/sanad-session.headers -o /tmp/sanad-session.json -w "%{http_code}" \
+            "$API_BASE/api/v1/session" -H "Origin: https://snforem-cpu.github.io")"
+          test "$SESSION_STATUS" = "401"
+          jq -e '.ok == false and .error.code == "unauthenticated"' /tmp/sanad-session.json
+          grep -Fqi "access-control-allow-origin: https://snforem-cpu.github.io" /tmp/sanad-session.headers
