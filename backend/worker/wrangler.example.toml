@@ -6,6 +6,7 @@ workers_dev = false
 [vars]
 FIREBASE_PROJECT_ID = "replace-with-firebase-project-id"
 ALLOWED_ORIGINS = "https://snforem-cpu.github.io"
+B2_BUCKET_NAME = "sanad-community-media"
 
 [[d1_databases]]
 binding = "DB"
