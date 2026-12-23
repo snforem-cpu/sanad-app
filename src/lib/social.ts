@@ -138,7 +138,8 @@ export async function getMemberProfileByUsername(username: string): Promise<Memb
     return result.profile || null;
   } catch { return null; }
 }
-export async function checkMemberUsernameAvailability(username: string, _currentUserId: string): Promise<boolean> {
+export async function checkMemberUsernameAvailability(username: string, currentUserId: string): Promise<boolean> {
+  void currentUserId;
   const normalized = normalizeUsername(username);
   if (!validateUsername(normalized)) return false;
   try {
