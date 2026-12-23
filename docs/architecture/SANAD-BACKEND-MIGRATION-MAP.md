@@ -508,6 +508,7 @@ The migration branch source now contains:
 - Private notification inbox, unread counts, recipient-only read updates and mark-all-read.
 - Collaboration proposals, owner acceptance, dual-party completion confirmation, cancellation, participant-scoped lists, and reviews restricted to completed offers and the requester; one review per collaboration.
 - Public aggregate member ratings without exposing private profile fields.
+- Private member block list with authenticated block/unblock operations and self-block prevention.
 - Matching client methods in `src/lib/sanad-api.ts` and expanded Worker API tests.
 
 **Important deployment boundary:** these latest listings/replies/interactions/question-follow changes are committed to the migration branch source, but have not yet been deployed to the Cloudflare Worker. The deployed staging version remains the earlier health/session/profile/username slice. No frontend screen has been switched to these endpoints yet.
