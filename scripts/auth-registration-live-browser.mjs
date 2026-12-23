@@ -116,6 +116,13 @@ try {
   page.on("response", async response => {
     if (!response.url().startsWith(apiBase)) return;
     const request = response.request();
+    const authorization = request.headers()["authorization"] || "";
+    if (!uid && authorization.startsWith("Bearer ")) {
+      try {
+        const payload = JSON.parse(Buffer.from(authorization.slice(7).split(".")[1], "base64url").toString("utf8"));
+        uid = payload.user_id || payload.sub || "";
+      } catch { /* Firebase token parsing is only used to make cleanup resilient. */ }
+    }
     const item = { path: new URL(response.url()).pathname, method: request.method(), status: response.status(), body: null };
     try { item.body = await response.json(); } catch { /* no JSON body */ }
     apiResponses.push(item);
