@@ -99,14 +99,22 @@ jobs:
             exit 1
           fi
           jq -e '.ok == true and .service == "sanad-api"' "${RUNNER_TEMP}/sanad-health.json" >/dev/null
-          curl --silent --show-error --fail "http://127.0.0.1:8787/api/v1/listings?limit=1" | jq -e '.ok == true and (.listings | type == "array")' >/dev/null
-          curl --silent --show-error --fail "http://127.0.0.1:8787/api/v1/feed/social?limit=1" | jq -e '.ok == true' >/dev/null
+          echo "Worker health endpoint passed."
+          listing_json=$(curl --silent --show-error "http://127.0.0.1:8787/api/v1/listings?limit=1")
+          if ! jq -e '.ok == true and (.listings | type == "array")' <<< "$listing_json" >/dev/null; then echo "Listings response failed validation:"; jq -c . <<< "$listing_json" || true; exit 1; fi
+          echo "D1-backed listings endpoint passed."
+          feed_json=$(curl --silent --show-error "http://127.0.0.1:8787/api/v1/feed/social?limit=1")
+          if ! jq -e '.ok == true' <<< "$feed_json" >/dev/null; then echo "Social feed response failed validation:"; jq -c . <<< "$feed_json" || true; exit 1; fi
+          echo "Personalized social feed endpoint passed."
           auth_code=$(curl --silent --output "${RUNNER_TEMP}/sanad-auth.json" --write-out '%{http_code}' http://127.0.0.1:8787/api/v1/me/profile)
-          test "$auth_code" = "401"
+          if [ "$auth_code" != "401" ]; then echo "Expected unauthenticated profile request to return 401, received $auth_code"; cat "${RUNNER_TEMP}/sanad-auth.json"; exit 1; fi
+          echo "Authentication guard passed."
           cors_code=$(curl --silent --output /dev/null --write-out '%{http_code}' -X OPTIONS -H 'Origin: https://snforem-cpu.github.io' -H 'Access-Control-Request-Method: GET' http://127.0.0.1:8787/api/v1/me/profile)
-          test "$cors_code" = "204"
+          if [ "$cors_code" != "204" ]; then echo "Allowed-origin preflight returned $cors_code"; exit 1; fi
+          echo "Allowed-origin CORS preflight passed."
           blocked_origin_code=$(curl --silent --output /dev/null --write-out '%{http_code}' -H 'Origin: https://example.invalid' http://127.0.0.1:8787/health)
-          test "$blocked_origin_code" = "403"
+          if [ "$blocked_origin_code" != "403" ]; then echo "Disallowed-origin request returned $blocked_origin_code"; exit 1; fi
+          echo "Disallowed-origin CORS guard passed."
           echo "Remote Worker health, D1-backed listings/feed, auth guard, and CORS checks passed."
       - name: Stop isolated runtime and remove local secret file
         if: always()
