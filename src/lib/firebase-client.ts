@@ -11,6 +11,7 @@ import {
   type User,
 } from "firebase/auth";
 import { firebaseConfig } from "./firebase-config.public";
+import { createSanadApiClient } from "./sanad-api";
 
 // Migration-only auth adapter. Existing application screens are not switched
 // until every Appwrite-backed data module has a compatible Worker endpoint.
@@ -59,4 +60,8 @@ export async function getFirebaseAccessToken(forceRefresh = false): Promise<stri
   } catch {
     return null;
   }
+}
+
+export function createFirebaseAuthenticatedSanadApiClient(baseUrl: string) {
+  return createSanadApiClient({ baseUrl, getAccessToken: getFirebaseAccessToken });
 }
