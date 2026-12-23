@@ -1,4 +1,5 @@
-import { B2Client, InMemoryAccountInfo } from "@backblaze-labs/b2-sdk";
+import { B2Client } from "@backblaze-labs/b2-sdk";
+import { InMemoryAccountInfo } from "@backblaze-labs/b2-sdk/auth";
 import { presignS3GetObjectUrl, presignS3PutObjectUrl } from "@backblaze-labs/b2-sdk/s3";
 
 export const DEFAULT_B2_BUCKET = "sanad-community-media";
