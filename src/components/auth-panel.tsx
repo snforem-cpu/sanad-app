@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Eye, EyeOff, HeartHandshake, LockKeyhole, LogOut, Mail, ShieldCheck, UserRound, X } from "lucide-react";
-import { getFirebaseCurrentUser, observeFirebaseUser, registerFirebaseUser, loginFirebaseUser, logoutFirebaseUser } from "@/lib/firebase-client";
+import { observeFirebaseUser, registerFirebaseUser, loginFirebaseUser, logoutFirebaseUser } from "@/lib/firebase-client";
+import type { User as FirebaseUser } from "firebase/auth";
 import { getMemberProfile, saveMemberProfile } from "@/lib/social";
 import { sanadApi } from "@/lib/sanad-runtime";
 
@@ -38,9 +39,11 @@ export default function AuthPanel() {
 
   useEffect(() => {
     let active = true;
-    const sync = async (firebaseUser: ReturnType<typeof getFirebaseCurrentUser>) => {
+    let latestSync = 0;
+    const sync = async (firebaseUser: FirebaseUser | null) => {
+      const syncId = ++latestSync;
       if (!firebaseUser) {
-        if (active) {
+        if (active && syncId === latestSync) {
           setUser(null);
           window.dispatchEvent(new Event("sanad-auth-changed"));
         }
@@ -51,19 +54,20 @@ export default function AuthPanel() {
         if (!session.identity?.$id || session.identity.$id !== firebaseUser.uid) {
           throw new Error("session-mismatch");
         }
-        if (active) {
+        if (active && syncId === latestSync) {
           setUser({ $id: firebaseUser.uid, name: firebaseUser.displayName || "عضو سند", email: firebaseUser.email || "" });
         }
       } catch {
-        // Firebase authentication alone is not a complete SANAD session.
-        if (active) setUser(null);
+        // Do not expose a SANAD session until the Worker confirms the Firebase identity.
+        if (active && syncId === latestSync) setUser(null);
       } finally {
-        if (active) window.dispatchEvent(new Event("sanad-auth-changed"));
+        if (active && syncId === latestSync) window.dispatchEvent(new Event("sanad-auth-changed"));
       }
     };
-    void sync(getFirebaseCurrentUser());
-    const unsubscribe = observeFirebaseUser(user => { void sync(user); });
-    return () => { active = false; unsubscribe(); };
+    // onAuthStateChanged emits the initial persisted Firebase state. Do not race it
+    // against a separate currentUser read while Firebase is still restoring storage.
+    const unsubscribe = observeFirebaseUser(firebaseUser => { void sync(firebaseUser); });
+    return () => { active = false; latestSync += 1; unsubscribe(); };
   }, []);
 
   function changeMode(nextMode: "signin" | "signup") {
@@ -93,9 +97,10 @@ export default function AuthPanel() {
         try {
           firebaseUser = await registerFirebaseUser(email.trim(), password, displayName.trim() || "عضو سند");
         } catch (registrationError) {
-          // A previous attempt may have created the Firebase identity before SANAD setup failed.
-          if ((registrationError as { code?: string })?.code !== "auth/email-already-in-use") throw registrationError;
-          firebaseUser = await loginFirebaseUser(email.trim(), password);
+          if ((registrationError as { code?: string })?.code === "auth/email-already-in-use") {
+            throw new Error("هذا البريد مرتبط بحساب موجود. انتقل إلى تسجيل الدخول بدلاً من إنشاء حساب مكرر.");
+          }
+          throw registrationError;
         }
       } else {
         firebaseUser = await loginFirebaseUser(email.trim(), password);
