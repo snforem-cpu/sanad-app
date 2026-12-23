@@ -116,5 +116,8 @@ export function createSanadApiClient(options: {
     updateCollaborationStatus: (collaborationId: string, status: "proposed" | "in_progress" | "completed" | "cancelled") => request("/api/v1/collaborations/" + encodeURIComponent(collaborationId) + "/status", { method: "PATCH", body: JSON.stringify({ status }) }),
     submitCollaborationReview: (collaborationId: string, review: { rating: number; comment?: string }) => request("/api/v1/collaborations/" + encodeURIComponent(collaborationId) + "/reviews", { method: "POST", body: JSON.stringify(review) }),
     getMemberRating: (userId: string) => request("/api/v1/profiles/" + encodeURIComponent(userId) + "/rating"),
+    listMyBlocks: () => request("/api/v1/me/blocks"),
+    blockMember: (userId: string) => request("/api/v1/blocks/" + encodeURIComponent(userId), { method: "POST" }),
+    unblockMember: (userId: string) => request("/api/v1/blocks/" + encodeURIComponent(userId), { method: "DELETE" }),
   };
 }
