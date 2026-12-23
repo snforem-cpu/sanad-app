@@ -505,6 +505,7 @@ The migration branch source now contains:
 - Question-follow summaries and toggles, question-only validation, block checks and persisted follow notifications.
 - Listing-based and direct conversations with unique participant pairs, participant-only message access, block enforcement, send/read/delivery timestamps, and persisted new-message notifications.
 - Presence heartbeat upsert and public presence lookup for bounded user-ID lists.
+- Private notification inbox, unread counts, recipient-only read updates and mark-all-read.
 - Matching client methods in `src/lib/sanad-api.ts` and expanded Worker API tests.
 
 **Important deployment boundary:** these latest listings/replies/interactions/question-follow changes are committed to the migration branch source, but have not yet been deployed to the Cloudflare Worker. The deployed staging version remains the earlier health/session/profile/username slice. No frontend screen has been switched to these endpoints yet.
