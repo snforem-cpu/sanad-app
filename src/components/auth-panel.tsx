@@ -17,6 +17,7 @@ export default function AuthPanel() {
   const [mode, setMode] = useState<"signin" | "signup">("signup");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [busyLabel, setBusyLabel] = useState("");
   const [open, setOpen] = useState(false);
   const [acceptedPolicies, setAcceptedPolicies] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -95,12 +96,16 @@ export default function AuthPanel() {
       return;
     }
     setBusy(true);
+    setBusyLabel(mode === "signup" ? "الاتصال بخدمة التسجيل..." : "التحقق من بيانات الدخول...");
     setMessage("");
     try {
       let firebaseUser;
       if (mode === "signup") {
         try {
-          firebaseUser = await registerFirebaseUser(email.trim(), password, displayName.trim() || "عضو سند");
+          firebaseUser = await Promise.race([
+            registerFirebaseUser(email.trim(), password, displayName.trim() || "عضو سند"),
+            new Promise<never>((_, reject) => setTimeout(() => reject(new Error("انتهت مهلة الاتصال بخدمة إنشاء الحساب. قد يكون الحساب قد أُنشئ بالفعل؛ لا تكرر التسجيل، وانتقل إلى تسجيل الدخول بالبريد نفسه بعد استقرار الاتصال.")), 20000)),
+          ]);
         } catch (registrationError) {
           if ((registrationError as { code?: string })?.code === "auth/email-already-in-use") {
             throw new Error("هذا البريد مرتبط بحساب موجود. انتقل إلى تسجيل الدخول بدلاً من إنشاء حساب مكرر.");
@@ -108,12 +113,17 @@ export default function AuthPanel() {
           throw registrationError;
         }
       } else {
-        firebaseUser = await loginFirebaseUser(email.trim(), password);
+        firebaseUser = await Promise.race([
+          loginFirebaseUser(email.trim(), password),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("انتهت مهلة الاتصال بخدمة تسجيل الدخول. تحقق من الاتصال ثم حاول مجدداً.")), 20000)),
+        ]);
       }
       const currentUser = { $id: firebaseUser.uid, name: firebaseUser.displayName || displayName.trim() || "عضو سند", email: firebaseUser.email || email.trim() };
+      setBusyLabel("التحقق من جلسة سند...");
       const session = await sanadApi.session() as { identity?: { $id?: string }; profile?: unknown };
       if (session.identity?.$id !== firebaseUser.uid) throw new Error("تعذر التحقق من جلسة سند. لم يكتمل تسجيل الدخول؛ حاول مجدداً بعد استعادة الاتصال بالخدمة.");
       if (!session.profile) {
+        setBusyLabel("إنشاء ملفك الشخصي في سند...");
         await saveMemberProfile({ username: "member_" + firebaseUser.uid.slice(0, 8), displayName: currentUser.name, bio: "", city: "", interests: "", website: "" });
       }
       setUser(currentUser);
@@ -126,6 +136,7 @@ export default function AuthPanel() {
       setMessage(error instanceof Error ? error.message : "تعذر إكمال العملية. تحقق من البيانات وحاول مرة أخرى.");
     } finally {
       setBusy(false);
+      setBusyLabel("");
     }
   }
 
@@ -242,7 +253,7 @@ export default function AuthPanel() {
             {message && <p role="status" aria-live="polite" className="mt-4 rounded-xl border border-amber-100 bg-amber-50 px-3.5 py-3 text-xs leading-6 text-amber-800">{message}</p>}
 
             <button disabled={busy} className="mt-5 inline-flex min-h-[51px] w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-[#116d4a] to-[#209467] px-4 py-3 text-sm font-extrabold text-white shadow-lg shadow-emerald-900/15 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-emerald-900/20 focus-visible:outline-emerald-600 disabled:translate-y-0 disabled:cursor-wait disabled:opacity-60">
-              {busy ? "جارٍ التنفيذ..." : mode === "signup" ? "إنشاء حسابي في سند" : "تسجيل الدخول"}
+              {busy ? (busyLabel || "جارٍ التنفيذ...") : mode === "signup" ? "إنشاء حسابي في سند" : "تسجيل الدخول"}
               {!busy && <ArrowLeft size={17}/>}
             </button>
 
