@@ -83,6 +83,6 @@ export async function getFirebaseAccessToken(forceRefresh = false): Promise<stri
   }
 }
 
-export function createFirebaseAuthenticatedSanadApiClient(baseUrl: string) {
-  return createSanadApiClient({ baseUrl, getAccessToken: getFirebaseAccessToken });
+export function createFirebaseAuthenticatedSanadApiClient(baseUrl: string, fallbackBaseUrls: string[] = []) {
+  return createSanadApiClient({ baseUrl, fallbackBaseUrls, getAccessToken: getFirebaseAccessToken });
 }
