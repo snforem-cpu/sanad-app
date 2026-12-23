@@ -103,6 +103,13 @@ try {
   await page.locator('input[autocomplete="new-password"]').fill(password);
   await page.locator("#sanad-policy-acceptance").check();
 
+  const readbackPromise = page.waitForResponse(async response => {
+    if (!response.url().startsWith(apiBase) ||
+        !new URL(response.url()).pathname.endsWith("/api/v1/me/profile") ||
+        response.request().method() !== "GET" || response.status() !== 200) return false;
+    const data = await response.json().catch(() => ({}));
+    return Boolean(data.profile?.userId);
+  });
   const createProfileResponse = page.waitForResponse(response =>
     response.url().startsWith(apiBase) &&
     new URL(response.url()).pathname.endsWith("/api/v1/me/profile") &&
@@ -116,24 +123,16 @@ try {
   username = savedBody.profile?.username || "";
   assert.ok(uid, "The saved profile must contain the Firebase UID");
   assert.ok(username, "The saved profile must contain the assigned username");
-  const readbackPromise = page.waitForResponse(async response => {
-    if (!response.url().startsWith(apiBase) ||
-        !new URL(response.url()).pathname.endsWith("/api/v1/me/profile") ||
-        response.request().method() !== "GET" || response.status() !== 200) return false;
-    const data = await response.json().catch(() => ({}));
-    return data.profile?.userId === uid && data.profile?.username === username;
-  });
-  const publicProfilePromise = page.waitForResponse(response =>
-    response.url().startsWith(apiBase) &&
-    new URL(response.url()).pathname.endsWith("/api/v1/profiles/by-username/" + username) &&
-    response.status() === 200
-  );
-  const readbackResponse = await readbackPromise;
-  const readback = await readbackResponse.json();
-  assert.equal(readback.profile.displayName, displayName, "The profile must be read back from the live D1-backed API");
-  const publicResponse = await publicProfilePromise;
-  const publicProfile = await publicResponse.json();
-  assert.equal(publicProfile.profile?.userId, uid, "The saved profile must be publicly discoverable");
+  const readback = await (await readbackPromise).json();
+  assert.equal(readback.profile?.userId, uid, "The profile must be read back from the live D1-backed API");
+  assert.equal(readback.profile?.username, username);
+  assert.equal(readback.profile?.displayName, displayName, "The saved display name must persist.");
+  const publicProfile = await page.evaluate(async ({ base, name }) => {
+    const response = await fetch(base + "/api/v1/profiles/by-username/" + encodeURIComponent(name), { cache: "no-store" });
+    return { status: response.status, body: await response.json() };
+  }, { base: apiBase, name: username });
+  assert.equal(publicProfile.status, 200, "The saved profile must be publicly discoverable");
+  assert.equal(publicProfile.body.profile?.userId, uid);
   await page.getByRole("dialog").waitFor({ state: "hidden", timeout: 60000 });
   await page.getByRole("button", { name: /تسجيل الخروج/ }).waitFor();
   console.log("PASS: Chromium created a real Firebase identity; the staging Worker saved the profile and read it back from D1.");
