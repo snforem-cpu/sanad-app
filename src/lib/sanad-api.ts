@@ -1,3 +1,5 @@
+export type SanadListingInput = { kind: "request" | "offer"; postType?: "request" | "offer" | "question"; title: string; description: string; category: string; skills: string[]; city: string; remote: boolean; availability: string; terms: string };
+
 export type AccessTokenProvider = () => Promise<string | null | undefined>;
 export type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
@@ -77,5 +79,12 @@ export function createSanadApiClient(options: {
     checkUsername: (username: string) => request("/api/v1/profiles/username-availability?username=" + encodeURIComponent(username)),
     updateProfile: (profile: Record<string, unknown>, idempotencyKey?: string) =>
       request("/api/v1/me/profile", { method: "PUT", body: JSON.stringify(profile), idempotencyKey }),
+    listListings: (filters: { city?: string; status?: "open" | "completed"; postType?: "request" | "offer" | "question"; limit?: number; offset?: number } = {}) => {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== "") query.set(key, String(value));
+      return request("/api/v1/listings" + (query.size ? "?" + query.toString() : ""));
+    },
+    createListing: (listing: SanadListingInput, idempotencyKey?: string) => request("/api/v1/listings", { method: "POST", body: JSON.stringify(listing), idempotencyKey }),
+    updateListingStatus: (listingId: string, status: "open" | "completed", idempotencyKey?: string) => request("/api/v1/listings/" + encodeURIComponent(listingId) + "/status", { method: "PATCH", body: JSON.stringify({ status }), idempotencyKey }),
   };
 }
