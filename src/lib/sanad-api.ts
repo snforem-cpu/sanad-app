@@ -27,25 +27,19 @@ export function createSanadApiClient(options: {
   baseUrl: string;
   getAccessToken?: AccessTokenProvider;
   fetcher?: FetchLike;
+  fallbackBaseUrls?: string[];
 }) {
   const fetcher = options.fetcher || fetch;
+  // Safe reads may fall back to the direct Worker if the Pages gateway is unreachable.
+  let activeBaseUrl = options.baseUrl;
 
   async function request<T>(
     path: string,
     init: RequestInit & { idempotencyKey?: string; timeoutMs?: number } = {},
   ): Promise<T> {
     if (!options.baseUrl) throw new SanadApiError(0, "api_not_configured", "خدمة سند غير مهيأة بعد.");
-    let url: URL;
-    try {
-      url = new URL(path.replace(/^\/+/, ""), options.baseUrl.endsWith("/") ? options.baseUrl : options.baseUrl + "/");
-      if (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname))) throw new Error("insecure-api-url");
-    } catch {
-      throw new SanadApiError(0, "invalid_api_url", "عنوان خدمة سند غير صالح.");
-    }
     const headers = new Headers(init.headers || {});
     headers.set("Accept", "application/json");
-    // fetch(cache: "no-store") below controls caching without adding a non-safelisted
-    // request header that would trigger an unnecessary CORS preflight failure.
     if (typeof init.body === "string" && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
     if (init.idempotencyKey) headers.set("Idempotency-Key", init.idempotencyKey);
     if (options.getAccessToken) {
@@ -64,26 +58,38 @@ export function createSanadApiClient(options: {
     const fetchInit: RequestInit = { ...init };
     delete (fetchInit as RequestInit & { idempotencyKey?: string; timeoutMs?: number }).idempotencyKey;
     delete (fetchInit as RequestInit & { timeoutMs?: number }).timeoutMs;
-    const controller = new AbortController();
+    const method = (init.method || "GET").toUpperCase();
+    const canFailOver = method === "GET" || method === "HEAD";
+    const candidates = [...new Set([activeBaseUrl, ...(canFailOver ? options.fallbackBaseUrls || [] : [])].filter(Boolean))];
     const timeoutMs = init.timeoutMs ?? 35000;
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
-    let response: Response;
-    try {
-      response = await fetcher(url, {
-        ...fetchInit,
-        headers,
-        signal: controller.signal,
-        cache: "no-store",
-        credentials: "omit",
-      });
-    } catch (error) {
-      if (controller.signal.aborted) {
-        throw new SanadApiError(0, "request_timeout", `استغرق طلب خدمة سند (${init.method || "GET"} ${url.pathname}) وقتاً أطول من المتوقع. تحقق من الاتصال ثم حاول مجدداً.`);
+    let response: Response | undefined;
+    let lastNetworkError: SanadApiError | undefined;
+
+    for (const candidate of candidates) {
+      let url: URL;
+      try {
+        url = new URL(path.replace(/^\\/+/, ""), candidate.endsWith("/") ? candidate : candidate + "/");
+        if (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname))) throw new Error("insecure-api-url");
+      } catch {
+        throw new SanadApiError(0, "invalid_api_url", "عنوان خدمة سند غير صالح.");
       }
-      throw new SanadApiError(0, "network_error", `تعذر الاتصال بخدمة سند (${init.method || "GET"} ${url.pathname}). تحقق من اتصال الإنترنت.`);
-    } finally {
-      clearTimeout(timeout);
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        response = await fetcher(url, { ...fetchInit, headers, signal: controller.signal, cache: "no-store", credentials: "omit" });
+        if (canFailOver) activeBaseUrl = candidate;
+        lastNetworkError = undefined;
+        break;
+      } catch {
+        lastNetworkError = controller.signal.aborted
+          ? new SanadApiError(0, "request_timeout", `استغرق طلب خدمة سند (${method} ${url.pathname}) وقتاً أطول من المتوقع. تحقق من الاتصال ثم حاول مجدداً.`)
+          : new SanadApiError(0, "network_error", `تعذر الاتصال بخدمة سند (${method} ${url.pathname}). تحقق من اتصال الإنترنت.`);
+        if (!canFailOver || candidate === candidates[candidates.length - 1]) throw lastNetworkError;
+      } finally {
+        clearTimeout(timeout);
+      }
     }
+    if (!response) throw lastNetworkError || new SanadApiError(0, "network_error", "تعذر الاتصال بخدمة سند.");
 
     let data: unknown = null;
     try { data = await response.json(); } catch { /* handled as an empty response */ }
