@@ -53,7 +53,7 @@ export function createSanadApiClient(options: {
       try {
         token = await Promise.race([
           options.getAccessToken(),
-          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("token-timeout")), 12000)),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("token-timeout")), 20000)),
         ]);
       } catch {
         throw new SanadApiError(0, "auth_token_timeout", "تعذر تجهيز جلسة الدخول في الوقت المحدد. تحقق من اتصالك ثم حاول مجدداً.");
@@ -64,7 +64,7 @@ export function createSanadApiClient(options: {
     const fetchInit: RequestInit = { ...init };
     delete (fetchInit as RequestInit & { idempotencyKey?: string }).idempotencyKey;
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 18000);
+    const timeout = setTimeout(() => controller.abort(), 35000);
     let response: Response;
     try {
       response = await fetcher(url, {
