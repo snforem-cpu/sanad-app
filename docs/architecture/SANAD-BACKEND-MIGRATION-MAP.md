@@ -514,6 +514,7 @@ The migration branch source now contains:
 - Social posts now support text and verified B2 image intents, feed/profile listing, create/edit/delete, share, likes, comments, profile follow/unfollow, follower lists/state, counts and pinned posts.
 - B2 media source includes upload intents, Worker-proxied uploads, image signature/size checks, HEAD verification, avatar/cover attachment and one-hour signed reads restricted to attached resources. Limits are five images per post, 15 MiB each, 35 MiB total; JPEG/PNG/WebP/GIF only.
 - B2 remains fail-closed until Worker secrets `B2_KEY_ID` and `B2_APPLICATION_KEY` are configured. They have not been copied from GitHub secrets or provisioned here; `workers.dev` is disabled, the Worker source has not been deployed with these changes, and the frontend remains on its existing provider.
+- The Backblaze-maintained `@backblaze-labs/b2-sdk` 0.6.0 documentation marks Cloudflare Workers as compatible but not yet smoke-tested in its CI. The simulator test covers SDK operations; a real Worker/B2 private-bucket smoke test is still required before activation.
 - Matching client methods in `src/lib/sanad-api.ts` and expanded Worker API tests.
 
 **Important deployment boundary:** these latest listings/replies/interactions/question-follow changes are committed to the migration branch source, but have not yet been deployed to the Cloudflare Worker. The deployed staging version remains the earlier health/session/profile/username slice. No frontend screen has been switched to these endpoints yet.
