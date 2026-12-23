@@ -1,69 +1,14 @@
-name: Configure Appwrite Production Web Platform
+name: Retired — legacy Appwrite integration disabled
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - ".github/workflows/appwrite-production-platform.yml"
 
 permissions:
   contents: read
 
 jobs:
-  register-production-domain:
+  retired:
     runs-on: ubuntu-latest
     steps:
-      - name: Register production hostname
-        env:
-          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
-          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
-          APPWRITE_PROJECT_ID: 6b263b09001dc986c50a
-          APPWRITE_HOSTNAME: snforem-cpu.github.io
-        run: |
-          set -euo pipefail
-          if [ -z "${APPWRITE_API_KEY:-}" ]; then
-            echo "::error::APPWRITE_API_KEY secret is missing."
-            exit 1
-          fi
-
-          headers=(
-            -H "X-Appwrite-Project: ${APPWRITE_PROJECT_ID}"
-            -H "X-Appwrite-Key: ${APPWRITE_API_KEY}"
-            -H "Content-Type: application/json"
-          )
-
-          status=$(curl -sS -o /tmp/platforms.json -w "%{http_code}" \
-            "${APPWRITE_ENDPOINT}/project/platforms" \
-            "${headers[@]}")
-
-          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
-            echo "::error::Could not list Appwrite platforms (HTTP $status)."
-            cat /tmp/platforms.json
-            exit 1
-          fi
-
-          if jq -e --arg hostname "$APPWRITE_HOSTNAME" \
-            '.platforms[]? | select(.type == "web" and .hostname == $hostname)' \
-            /tmp/platforms.json >/dev/null; then
-            echo "Production hostname is already registered; no changes needed."
-            exit 0
-          fi
-
-          platform_id=$(python -c 'import uuid; print(uuid.uuid4().hex)')
-          payload=$(jq -n --arg id "$platform_id" \
-            --arg name "SANAD Production" \
-            --arg hostname "$APPWRITE_HOSTNAME" \
-            '{platformId:$id, name:$name, hostname:$hostname}')
-
-          status=$(curl -sS -o /tmp/create-platform.json -w "%{http_code}" \
-            -X POST "${APPWRITE_ENDPOINT}/project/platforms/web" \
-            "${headers[@]}" \
-            --data "$payload")
-
-          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
-            echo "::error::Appwrite platform creation failed (HTTP $status)."
-            cat /tmp/create-platform.json
-            exit 1
-          fi
-
-          echo "Registered SANAD Production for ${APPWRITE_HOSTNAME}."
+      - name: Confirm legacy integration is disabled
+        run: echo "Disabled: SANAD production now uses Firebase Authentication, the Cloudflare Worker API, D1 and Backblaze B2. This workflow intentionally performs no Appwrite requests or mutations."

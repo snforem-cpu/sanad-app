@@ -1,96 +1,14 @@
-name: Verify SANAD Appwrite Push Function and Project Access
+name: Retired — legacy Appwrite integration disabled
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/verify-appwrite-function.yml"
-      - "functions/message-push/**"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  inspect:
+  retired:
     runs-on: ubuntu-latest
     steps:
-      - name: Read Appwrite function configuration
-        env:
-          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
-          APPWRITE_PROJECT_ID: "6b263b09001dc986c50a"
-          APPWRITE_FUNCTION_ID: "6b26a094002b222b2ef7"
-          APPWRITE_ENDPOINT: "https://fra.cloud.appwrite.io/v1"
-        run: |
-          set -euo pipefail
-          if [ -z "$APPWRITE_API_KEY" ]; then
-            echo "::error::APPWRITE_API_KEY secret is missing."
-            exit 1
-          fi
-
-          headers=(
-            -H "X-Appwrite-Project: $APPWRITE_PROJECT_ID"
-            -H "X-Appwrite-Key: $APPWRITE_API_KEY"
-            -H "Content-Type: application/json"
-          )
-
-          response="$(curl --silent --show-error \
-            -H "X-Appwrite-Project: $APPWRITE_PROJECT_ID" \
-            -H "X-Appwrite-Key: $APPWRITE_API_KEY" \
-            -H "Content-Type: application/json" \
-            "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID")"
-          echo "$response" | jq '{
-            id, name, enabled, runtime, entrypoint, commands, path,
-            events, scopes, deploymentId, deploymentStatus,
-            providerRepositoryId, providerBranch, providerRootDirectory
-          }' | tee function-report.json
-
-          deployment_id="$(echo "$response" | jq -r '.deploymentId // empty')"
-          if [ -n "$deployment_id" ]; then
-            curl --silent --show-error --fail-with-body \
-              "${APPWRITE_ENDPOINT}/functions/$APPWRITE_FUNCTION_ID/deployments/$deployment_id" \
-              "${headers[@]}" \
-              | jq '{id, status, buildId, entrypoint, commands, path, createdAt, updatedAt}' \
-              | tee deployment-report.json
-          else
-            echo '{"error":"no-deployment-id"}' | tee deployment-report.json
-          fi
-
-      - name: Diagnose project API and database access (read-only)
-        env:
-          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
-          APPWRITE_PROJECT_ID: "6b263b09001dc986c50a"
-          APPWRITE_ENDPOINT: "https://fra.cloud.appwrite.io/v1"
-        run: |
-          set -euo pipefail
-          mkdir -p diagnostics
-          check_endpoint() {
-            local label="$1"
-            local path="$2"
-            local code
-            code="$(curl --silent --show-error -o "diagnostics/$label.json" -w "%{http_code}" \
-              -H "X-Appwrite-Project: $APPWRITE_PROJECT_ID" \
-              -H "X-Appwrite-Key: $APPWRITE_API_KEY" \
-              -H "Content-Type: application/json" \
-              "$APPWRITE_ENDPOINT$path" || true)"
-            local summary
-            summary="$(jq -c '{type,code,message}' "diagnostics/$label.json" 2>/dev/null || echo '{"message":"Non-JSON response"}')"
-            printf '%s | HTTP %s | %s\n' "$label" "$code" "$summary" | tee -a diagnostics/summary.txt
-          }
-          check_endpoint "health" "/health"
-          check_endpoint "database" "/databases/sanad"
-          check_endpoint "storage-bucket" "/storage/buckets/sanad-social-media"
-
-          # Test the actual TablesDB API used by SANAD, without printing records.
-          check_endpoint "tablesdb-listings" "/tablesdb/sanad/tables/listings/rows?queries%5B%5D=limit(1)"
-          check_endpoint "tablesdb-replies" "/tablesdb/sanad/tables/replies/rows?queries%5B%5D=limit(1)"
-          check_endpoint "tablesdb-tables" "/tablesdb/sanad/tables"
-          check_endpoint "account" "/account"
-
-          {
-            echo "## SANAD Appwrite diagnostics (read-only)"
-            echo
-            echo 'No user records or secret values are included in this report.'
-            echo
-            cat diagnostics/summary.txt
-          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Confirm legacy integration is disabled
+        run: echo "Disabled: SANAD production now uses Firebase Authentication, the Cloudflare Worker API, D1 and Backblaze B2. This workflow intentionally performs no Appwrite requests or mutations."

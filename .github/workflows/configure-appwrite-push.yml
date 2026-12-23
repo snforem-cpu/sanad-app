@@ -1,88 +1,14 @@
-name: Configure SANAD Push Function
+name: Retired — legacy Appwrite integration disabled
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/configure-appwrite-push.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  configure:
+  retired:
     runs-on: ubuntu-latest
     steps:
-      - name: Configure and verify SANAD message push trigger
-        env:
-          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
-          APPWRITE_PROJECT_ID: "6b263b09001dc986c50a"
-          APPWRITE_FUNCTION_ID: "6b26a094002b222b2ef7"
-          APPWRITE_ENDPOINT: "https://fra.cloud.appwrite.io/v1"
-        run: |
-          set -euo pipefail
-          test -n "$APPWRITE_API_KEY"
-          headers=(-H "X-Appwrite-Project: $APPWRITE_PROJECT_ID" -H "X-Appwrite-Key: $APPWRITE_API_KEY" -H "Content-Type: application/json")
-          current="$(curl --silent --show-error --fail-with-body "${headers[@]}" "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID")"
-          echo "$current" | jq '{name,enabled,runtime,entrypoint,commands,events,scopes,providerRepositoryId,providerBranch,providerRootDirectory}'
-          payload="$(echo "$current" | jq --argjson events '["tablesdb.sanad.tables.messages.rows.*.create","tablesdb.sanad.tables.replies.rows.*.create","tablesdb.sanad.tables.listings.rows.*.update","tablesdb.sanad.tables.notifications.rows.*.create","tablesdb.sanad.tables.collaborations.rows.*.create","tablesdb.sanad.tables.collaborations.rows.*.update"]' --argjson scopes '["rows.read","rows.write","messages.write"]' '
-            {
-              name: .name,
-              runtime: .runtime,
-              execute: ["any"],
-              events: $events,
-              timeout: (.timeout // 15),
-              enabled: true,
-              logging: true,
-              entrypoint: (.entrypoint // "index.js"),
-              commands: (.commands // "npm install"),
-              scopes: $scopes,
-              installationId: .installationId,
-              providerRepositoryId: .providerRepositoryId,
-              providerBranch: .providerBranch,
-              providerSilentMode: (.providerSilentMode // false),
-              providerRootDirectory: .providerRootDirectory,
-              providerBranches: (.providerBranches // []),
-              providerPaths: (.providerPaths // []),
-              buildSpecification: .buildSpecification,
-              runtimeSpecification: .runtimeSpecification,
-              deploymentRetention: (.deploymentRetention // 0),
-              interval: (.interval // 0),
-              description: (.description // ""),
-              providerComments: (.providerComments // false),
-              providerDeployments: (.providerDeployments // true),
-              providerStatuses: (.providerStatuses // true)
-            }
-            + (if (.schedule // "") == "" then {} else {schedule:.schedule} end)
-            | with_entries(select(.value != null))
-          ')"
-          http_code="$(curl --silent --show-error -o /tmp/appwrite-response.json -w "%{http_code}" -X PUT "${headers[@]}" --data "$payload" "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID")"
-          if [ "$http_code" -lt 200 ] || [ "$http_code" -ge 300 ]; then
-            echo "Appwrite update failed (HTTP $http_code):"
-            cat /tmp/appwrite-response.json
-            exit 1
-          fi
-          echo "Appwrite update response:"
-          cat /tmp/appwrite-response.json | jq '{name,enabled,runtime,entrypoint,events,scopes,providerRepositoryId,providerBranch,providerRootDirectory,live,latestDeploymentStatus}'
-          verified="$(curl --silent --show-error --fail-with-body "${headers[@]}" "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID")"
-          echo "Verified saved configuration:"
-          echo "$verified" | jq '{name,enabled,events,scopes,providerRepositoryId,providerBranch,providerRootDirectory,live,latestDeploymentStatus}'
-          echo "$verified" | jq -e '.enabled == true and (.execute | index("any")) != null and (.events | index("tablesdb.sanad.tables.messages.rows.*.create")) != null and (.events | index("tablesdb.sanad.tables.replies.rows.*.create")) != null and (.events | index("tablesdb.sanad.tables.listings.rows.*.update")) != null and (.events | index("tablesdb.sanad.tables.notifications.rows.*.create")) != null and (.events | index("tablesdb.sanad.tables.collaborations.rows.*.create")) != null and (.events | index("tablesdb.sanad.tables.collaborations.rows.*.update")) != null and (.scopes | index("rows.read")) != null and (.scopes | index("rows.write")) != null and (.scopes | index("messages.write")) != null'
-          echo "Checking Appwrite Push providers..."
-          providers="$(curl --silent --show-error --fail-with-body "${headers[@]}" "$APPWRITE_ENDPOINT/messaging/providers")"
-          echo "$providers" | jq '[.providers[]? | {id:."$id",name,provider,type,enabled}]'
-          appwrite_provider="$(echo "$providers" | jq -r '[.providers[]? | select(.provider == "appwrite" and .type == "push" and .enabled == true)] | length')"
-          if [ "$appwrite_provider" -eq 0 ]; then
-            echo "No enabled Appwrite Push provider found; creating SANAD provider."
-            provider_payload='{"providerId":"sanad-appwrite-push","name":"SANAD Appwrite Push","enabled":true,"qos":1,"expiry":604800}'
-            provider_response="$(curl --silent --show-error -o /tmp/appwrite-provider.json -w "%{http_code}" -X POST "${headers[@]}" --data "$provider_payload" "$APPWRITE_ENDPOINT/messaging/providers/appwrite")"
-            if [ "$provider_response" -lt 200 ] || [ "$provider_response" -ge 300 ]; then
-              echo "Provider creation failed (HTTP $provider_response):"
-              cat /tmp/appwrite-provider.json
-              exit 1
-            fi
-            cat /tmp/appwrite-provider.json | jq '{id:."$id",name,provider,type,enabled}'
-          else
-            echo "An enabled Appwrite Push provider already exists."
-          fi
+      - name: Confirm legacy integration is disabled
+        run: echo "Disabled: SANAD production now uses Firebase Authentication, the Cloudflare Worker API, D1 and Backblaze B2. This workflow intentionally performs no Appwrite requests or mutations."
