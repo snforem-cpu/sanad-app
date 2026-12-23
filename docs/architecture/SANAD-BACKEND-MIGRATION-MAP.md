@@ -545,4 +545,4 @@ The migration branch source now contains:
 
 ### Firebase Auth provisioning gate — resolved
 
-The earlier gate below is superseded: the user registered the SANAD Firebase Web App in the Console, then the GitHub Actions workflow successfully verified and enabled Email/Password sign-in. No Identity Platform upgrade or billing-plan change was performed. Browser SDK integration remains a separate unfinished task.
+The earlier gate below is superseded: the user registered the SANAD Firebase Web App in the Console, then the GitHub Actions workflow successfully verified and enabled Email/Password sign-in. No Identity Platform upgrade or billing-plan change was performed. A migration-only Firebase client adapter now exposes email/password registration/login, password reset, auth-state observation, logout and ID-token retrieval for the provider-neutral API client. The public Web App config generator has been added to the migration CI workflow but has not yet been observed running; the browser UI remains on Appwrite and is not switched.
