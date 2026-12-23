@@ -1,4 +1,5 @@
 name: SANAD Firebase email-password setup and verification
+# Re-run after Firebase Console initialization; only email/password provider is modified.
 
 on:
   push:
