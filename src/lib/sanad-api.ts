@@ -144,7 +144,7 @@ export function createSanadApiClient(options: {
     getProfileMatches: () => request("/api/v1/me/matches"),
     getListingMatches: (listingId: string) => request("/api/v1/listings/" + encodeURIComponent(listingId) + "/matches"),
     getFeedContext: () => request("/api/v1/me/feed-context"),
-    recordFeedEvent: (event: { eventType: "impression" | "like" | "comment" | "share" | "follow" | "open"; targetType: "listing" | "social_post" | "reply"; targetId: string }) => request("/api/v1/feed/events", { method: "POST", body: JSON.stringify(event) }),
+    recordFeedEvent: (event: { eventType: "impression" | "like" | "comment" | "share" | "follow" | "open"; targetType: "listing" | "social_post" | "reply"; targetId: string; ownerId?: string; city?: string; topics?: string[] }) => request("/api/v1/feed/events", { method: "POST", body: JSON.stringify(event) }),
     recordContentView: (view: { targetType: "social_post" | "listing"; targetId: string; ownerId: string; source?: "home_feed" | "community_feed" | "profile" | "listing_detail" | "search" | "other" }) => request("/api/v1/content-views", { method: "POST", body: JSON.stringify(view) }),
     getMemberInsights: () => request("/api/v1/me/insights"),
     createMediaUploadIntent: (input: { purpose: "post" | "avatar" | "cover"; contentType: string; sizeBytes: number }) => request("/api/v1/media/upload-intents", { method: "POST", body: JSON.stringify(input) }),
