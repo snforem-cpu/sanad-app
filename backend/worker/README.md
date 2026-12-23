@@ -79,6 +79,7 @@ Additional question and interaction routes are now implemented in the same stagi
 - `GET /api/v1/question-follows` and `POST /api/v1/question-follows/{listingId}`: return follower summaries and toggle subscriptions only for questions, with block checks and persistent notifications.
 - IP and/or per-user rate limits protect the new write and summary routes. The client adapter exposes corresponding methods.
 - Conversations now support listing-based and direct starts (with `direct` sentinel and unique participant pairs), participant-only message reads/sends, block enforcement, persisted message notifications, delivered/read timestamps, and presence heartbeat/lookup. Matching methods are exposed through the client adapter.
+- Private notification inbox, unread counts, recipient-only mark-read, and mark-all-read routes are implemented; notification rows remain server-written and read mutations are scoped to the authenticated recipient.
 - Regression tests cover question-only replies, notification creation, block enforcement, like toggling/summaries and question-follow toggling.
 
 This is not full listings parity: replies, interactions, question subscriptions, notifications, collaborations, reports, media, and the frontend migration remain outstanding. The staging Worker has not been made public.
