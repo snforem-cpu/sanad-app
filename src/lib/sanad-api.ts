@@ -140,6 +140,8 @@ export function createSanadApiClient(options: {
     getProfileMatches: () => request("/api/v1/me/matches"),
     getListingMatches: (listingId: string) => request("/api/v1/listings/" + encodeURIComponent(listingId) + "/matches"),
     recordFeedEvent: (event: { eventType: "impression" | "like" | "comment" | "share" | "follow" | "open"; targetType: "listing" | "social_post" | "reply"; targetId: string }) => request("/api/v1/feed/events", { method: "POST", body: JSON.stringify(event) }),
+    recordContentView: (view: { targetType: "social_post" | "listing"; targetId: string; ownerId: string; source?: "home_feed" | "community_feed" | "profile" | "listing_detail" | "search" | "other" }) => request("/api/v1/content-views", { method: "POST", body: JSON.stringify(view) }),
+    getMemberInsights: () => request("/api/v1/me/insights"),
     createMediaUploadIntent: (input: { purpose: "post" | "avatar" | "cover"; contentType: string; sizeBytes: number }) => request("/api/v1/media/upload-intents", { method: "POST", body: JSON.stringify(input) }),
     uploadMedia: (uploadUrl: string, file: Blob) => request(uploadUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file }),
     getMediaView: (key: string) => request("/api/v1/media/view?key=" + encodeURIComponent(key)),
