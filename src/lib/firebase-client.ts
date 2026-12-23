@@ -36,6 +36,19 @@ export function getFirebaseCurrentUser(): User | null {
   return getFirebaseAuth().currentUser;
 }
 
+export function waitForFirebaseUser(): Promise<User | null> {
+  return new Promise((resolve) => {
+    let unsubscribe: (() => void) | undefined;
+    unsubscribe = onAuthStateChanged(getFirebaseAuth(), (user) => {
+      unsubscribe?.();
+      resolve(user);
+    }, () => {
+      unsubscribe?.();
+      resolve(null);
+    });
+  });
+}
+
 export async function registerFirebaseUser(email: string, password: string, displayName?: string): Promise<User> {
   const auth = getFirebaseAuth();
   const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
