@@ -121,3 +121,26 @@ jobs:
           rm -f backend/worker/.dev.vars
       - name: Deploy complete Worker source to private staging endpoint
         run: npx --yes wrangler@4.176.2 deploy --config backend/worker/wrangler.staging.toml
+      - name: Verify deployed public staging endpoint and real CORS policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://sanad-api-staging.snforem.workers.dev"
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail "$base/health" > "${RUNNER_TEMP}/sanad-live-health.json"; then ready=1; break; fi
+            sleep 2
+          done
+          if [ "$ready" -ne 1 ]; then echo "Public staging Worker did not become reachable."; exit 1; fi
+          jq -e '.ok == true and .service == "sanad-api"' "${RUNNER_TEMP}/sanad-live-health.json" >/dev/null
+          curl --silent --show-error --fail "$base/api/v1/listings?limit=1" | jq -e '.ok == true and (.listings | type == "array")' >/dev/null
+          curl --silent --show-error --fail "$base/api/v1/feed/social?limit=1" | jq -e '.ok == true' >/dev/null
+          auth_code=$(curl --silent --output /dev/null --write-out '%{http_code}' "$base/api/v1/me/profile")
+          test "$auth_code" = "401"
+          allowed_response=$(curl --silent --show-error --include -X OPTIONS -H 'Origin: https://snforem-cpu.github.io' -H 'Access-Control-Request-Method: GET' "$base/api/v1/me/profile")
+          allowed_code=$(printf '%s' "$allowed_response" | head -n 1 | awk '{print $2}')
+          test "$allowed_code" = "204"
+          printf '%s' "$allowed_response" | grep -Fqi 'Access-Control-Allow-Origin: https://snforem-cpu.github.io'
+          blocked_code=$(curl --silent --output /dev/null --write-out '%{http_code}' -H 'Origin: https://example.invalid' "$base/health")
+          test "$blocked_code" = "403"
+          echo "Live staging Worker health, D1 feeds, auth guard, allowed Pages CORS, and blocked-origin CORS all passed."
