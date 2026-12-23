@@ -177,6 +177,25 @@ test("session endpoint returns the verified identity and own profile", async () 
   });
 });
 
+test("owner-only profile endpoint returns private contact details without exposing them publicly", async () => {
+  await withFirebaseKeys(async () => {
+    const db = new FakeD1Binding();
+    db.db.prepare("INSERT INTO user_profiles(id,user_id,username,display_name,email,phone) VALUES(?,?,?,?,?,?)")
+      .run("member-1","member-1","member_one","Member One","private@example.test","12345");
+    const jwt = await makeToken();
+    const response = await handleRequest(request("/api/v1/me/profile", {
+      headers: { Authorization: "Bearer " + jwt },
+    }), env(db));
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.profile.email, "private@example.test");
+    assert.equal(body.profile.phone, "12345");
+    const denied = await handleRequest(request("/api/v1/me/profile"), env(db));
+    assert.equal(denied.status, 401);
+    db.close();
+  });
+});
+
 test("public profile endpoint never exposes private email or phone", async () => {
   const db = new FakeD1Binding();
   db.db.prepare("INSERT INTO user_profiles(id,user_id,username,display_name,email,phone) VALUES(?,?,?,?,?,?)")
