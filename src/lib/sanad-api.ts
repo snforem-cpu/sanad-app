@@ -119,5 +119,9 @@ export function createSanadApiClient(options: {
     listMyBlocks: () => request("/api/v1/me/blocks"),
     blockMember: (userId: string) => request("/api/v1/blocks/" + encodeURIComponent(userId), { method: "POST" }),
     unblockMember: (userId: string) => request("/api/v1/blocks/" + encodeURIComponent(userId), { method: "DELETE" }),
+    createSupportTicket: (ticket: { category: "report" | "complaint" | "technical" | "suggestion"; subject: string; details: string; targetReference?: string }) => request("/api/v1/support/tickets", { method: "POST", body: JSON.stringify(ticket) }),
+    listMySupportTickets: () => request("/api/v1/support/tickets"),
+    getMySupportTicket: (ticketId: string) => request("/api/v1/support/tickets/" + encodeURIComponent(ticketId)),
+    replyToMySupportTicket: (ticketId: string, body: string) => request("/api/v1/support/tickets/" + encodeURIComponent(ticketId) + "/messages", { method: "POST", body: JSON.stringify({ body }) }),
   };
 }
