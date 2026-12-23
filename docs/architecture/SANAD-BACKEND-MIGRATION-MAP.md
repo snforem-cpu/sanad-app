@@ -497,6 +497,7 @@ The migration branch source now contains:
 
 - Health check and Firebase ID-token session verification.
 - Public-safe profile lookup, username availability and own-profile update.
+- Member profile content queries for owned listings and replies, with two-way block filtering.
 - Listings feed with bounded pagination and city/status/type filters; optional authenticated two-way block filtering.
 - Authenticated listing creation with server-derived owner identity, strict field validation and IP/per-user rate limits.
 - Owner-only listing status changes with rate limits.
