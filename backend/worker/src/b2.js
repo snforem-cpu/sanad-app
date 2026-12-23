@@ -1,4 +1,4 @@
-import { B2Client } from "@backblaze-labs/b2-sdk";
+import { B2Client, BufferSource } from "@backblaze-labs/b2-sdk";
 import { InMemoryAccountInfo } from "@backblaze-labs/b2-sdk/auth";
 import { presignS3GetObjectUrl, presignS3PutObjectUrl } from "@backblaze-labs/b2-sdk/s3";
 
@@ -50,19 +50,12 @@ export async function createB2DownloadUrl(context, fileName, expiresIn = 3600) {
 }
 
 export async function uploadB2Object(context, fileName, contentType, bytes) {
-  const url = await createB2UploadUrl(context, fileName, contentType, 900);
-  const response = await fetch(url, {
-    method: "PUT",
-    headers: { "Content-Type": contentType },
-    body: bytes,
+  const file = await context.bucket.upload({
+    fileName,
+    source: new BufferSource(bytes),
+    contentType,
   });
-  if (!response.ok) {
-    const error = new Error("B2 rejected the media upload.");
-    error.code = "b2_upload_failed";
-    error.status = response.status;
-    throw error;
-  }
-  return response;
+  return file;
 }
 
 export async function inspectB2Object(context, fileName) {
