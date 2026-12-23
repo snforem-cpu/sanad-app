@@ -71,6 +71,14 @@ The Worker now includes a first listings slice, still staging-only:
 - `src/lib/sanad-api.ts` exposes matching client methods, but application screens are not switched to them yet.
 - `tests/worker-api.test.mjs` now covers listing serialization/filtering, required fields, server-derived ownership, two-way block filtering, and owner-only status changes.
 
+Additional question and interaction routes are now implemented in the same staging Worker:
+
+- `GET/POST /api/v1/listings/{id}/replies`: read replies and create answers only on question posts; ownership identity is server-derived, blocked-member pairs are rejected/filtered, and a persistent notification is inserted with the answer.
+- `GET/POST /api/v1/interactions`: retrieve like/endorse summaries and toggle a member's own reaction; targets and ownership are validated, block rules apply, and like notifications are persisted.
+- `GET /api/v1/question-follows` and `POST /api/v1/question-follows/{listingId}`: return follower summaries and toggle subscriptions only for questions, with block checks and persistent notifications.
+- IP and/or per-user rate limits protect the new write and summary routes. The client adapter exposes corresponding methods.
+- Regression tests cover question-only replies, notification creation, block enforcement, like toggling/summaries and question-follow toggling.
+
 This is not full listings parity: replies, interactions, question subscriptions, notifications, collaborations, reports, media, and the frontend migration remain outstanding. The staging Worker has not been made public.
 
 ## Current completion boundary
