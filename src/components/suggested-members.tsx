@@ -1,15 +1,11 @@
 "use client";
 import { useEffect,useMemo,useState } from "react";
 import { ArrowLeft, MapPin, Sparkles, UserRound, UserPlus } from "lucide-react";
-import { Query, TablesDB } from "appwrite";
-import type { Models } from "appwrite";
-import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
-import { getMemberProfile, socialMediaUrl, toggleSocialFollow, type MemberProfile } from "@/lib/social";
+import { sanadApi } from "@/lib/sanad-runtime";
+import { socialMediaUrl, toggleSocialFollow, type MemberProfile } from "@/lib/social";
 
-const db=new TablesDB(appwriteClient);
 const normalize=(s:string)=>s.trim().toLocaleLowerCase("ar").replace(/[ًٌٍَُِّْـ]/g,"");
 const tokens=(s:string)=>normalize(s).split(/[،,;|\s]+/).filter(x=>x.length>1);
-type FollowRow=Models.Row & {ownerId:string;followerId:string};
 type Suggestion={profile:MemberProfile;score:number;reason:string};
 
 export default function SuggestedMembers({compact=false}:{compact?:boolean}){
@@ -20,30 +16,26 @@ export default function SuggestedMembers({compact=false}:{compact?:boolean}){
  useEffect(()=>{let alive=true;async function load(){
   setLoading(true);setError("");
   try{
-   const user=await appwriteAccount.get();
-   const me=await getMemberProfile(user.$id);
-   const [profiles,follows,events,outgoing,incoming]=await Promise.all([
-    db.listRows<MemberProfile>({databaseId:"sanad",tableId:"user_profiles",queries:[Query.limit(500)]}),
-    db.listRows<FollowRow>({databaseId:"sanad",tableId:"social_follows",queries:[Query.limit(500)]}),
-    db.listRows<Models.Row & {userId:string;topics:string;eventType:string}>({databaseId:"sanad",tableId:"feed_events",queries:[Query.equal("userId",[user.$id]),Query.limit(200)]}).catch(()=>({rows:[]})),
-    db.listRows<Models.Row & {blockedId:string}>({databaseId:"sanad",tableId:"user_blocks",queries:[Query.equal("blockerId",[user.$id]),Query.limit(500)]}).catch(()=>({rows:[]})),
-    db.listRows<Models.Row & {blockerId:string}>({databaseId:"sanad",tableId:"user_blocks",queries:[Query.equal("blockedId",[user.$id]),Query.limit(500)]}).catch(()=>({rows:[]})),
-   ]);
+   const data=await sanadApi.getMemberSuggestions() as {
+    userId:string;profile:MemberProfile|null;profiles:MemberProfile[];
+    follows:Array<{ownerId:string;followerId:string}>;
+    events:Array<{topics:string}>;
+   };
    if(!alive)return;
-   const followed=new Set(follows.rows.filter(x=>x.followerId===user.$id).map(x=>x.ownerId));
-   const blocked=new Set([...outgoing.rows.map(x=>x.blockedId),...incoming.rows.map(x=>x.blockerId)]);
-   const mutualSources=follows.rows.filter(x=>x.followerId===user.$id).map(x=>x.ownerId);
-   const followedByFollowed=new Set(follows.rows.filter(x=>mutualSources.includes(x.followerId)).map(x=>x.ownerId));
-   const myInterests=[...new Set([...tokens(me?.interests||""),...events.rows.flatMap(x=>tokens(x.topics||""))])];
+   const userId=data.userId,me=data.profile;
+   const followed=new Set(data.follows.filter(x=>x.followerId===userId).map(x=>x.ownerId));
+   const mutualSources=[...followed];
+   const followedByFollowed=new Set(data.follows.filter(x=>mutualSources.includes(x.followerId)).map(x=>x.ownerId));
+   const myInterests=[...new Set([...tokens(me?.interests||""),...(data.events||[]).flatMap(x=>tokens(x.topics||""))])];
    const myCity=normalize(me?.city||"");
-   const suggestions=profiles.rows.filter(p=>p.userId&&p.userId!==user.$id&&!followed.has(p.userId)&&!blocked.has(p.userId)&&p.username)
+   const suggestions=(data.profiles||[]).filter(p=>p.userId&&p.userId!==userId&&!followed.has(p.userId)&&p.username)
     .map(profile=>{
      const interests=tokens(profile.interests||"");
      const shared=interests.filter(x=>myInterests.some(y=>x===y||x.includes(y)||y.includes(x)));
      const sameCity=!!myCity&&normalize(profile.city||"")===myCity;
      const network=followedByFollowed.has(profile.userId);
      const score=shared.length*5+(sameCity?4:0)+(network?3:0)+(profile.bio?1:0);
-     const reason=shared.length? "اهتمامات مشتركة":sameCity?"من مدينتك":network?"ضمن شبكة متابعاتك":"قد يناسب اهتماماتك";
+     const reason=shared.length?"اهتمامات مشتركة":sameCity?"من مدينتك":network?"ضمن شبكة متابعاتك":"قد يناسب اهتماماتك";
      return {profile,score,reason};
     }).sort((a,b)=>b.score-a.score||a.profile.displayName.localeCompare(b.profile.displayName,"ar")).slice(0,compact?4:40);
    setRows(suggestions);
