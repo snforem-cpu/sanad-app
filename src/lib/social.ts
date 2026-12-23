@@ -165,7 +165,7 @@ export async function saveMemberProfile(input: {
 }): Promise<MemberProfile> {
   const username = normalizeUsername(input.username || "");
   if (!validateUsername(username)) throw new Error("اسم المستخدم يجب أن يبدأ بحرف إنجليزي، ويحتوي على 3 إلى 24 حرفاً أو رقماً أو شرطة سفلية فقط.");
-  await sanadApi.updateProfile({
+  const saved = await sanadApi.updateProfile({
     username,
     displayName: input.displayName.trim().slice(0, 80),
     bio: input.bio.trim().slice(0, 500),
@@ -174,8 +174,7 @@ export async function saveMemberProfile(input: {
     website: input.website.trim().slice(0, 200),
     phone: (input.phone || "").trim().slice(0, 30),
     email: (input.email || "").trim().slice(0, 254),
-  });
-  const saved = await sanadApi.getMyProfile() as ApiProfile;
+  }) as ApiProfile;
   if (!saved.profile) throw new Error("تعذر حفظ الملف الشخصي.");
   return saved.profile;
 }
