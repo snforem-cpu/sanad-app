@@ -18,6 +18,7 @@ export async function getPublicPostImageUrl(_postId: string, key: string): Promi
 
 // Uploaded, unattached objects are private and removed by the server's orphan cleanup.
 // Deletion of attached post media is performed atomically by the social-post API.
-export async function deletePostImage(_key: string): Promise<void> {
+export async function deletePostImage(key: string): Promise<void> {
+  void key;
   throw new Error("لا يمكن حذف وسيط منفصل دون معرّف طلب الرفع؛ ستزيله عملية التنظيف الآمن إذا بقي غير مرتبط.");
 }
