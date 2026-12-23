@@ -166,7 +166,7 @@ export default function AuthPanel() {
       const detail = error instanceof Error ? error.message : "تعذر إكمال العملية. تحقق من البيانات وحاول مرة أخرى.";
       setMessage(cleanupFailed
         ? "لم يكتمل حفظ الحساب في سند، وتعذر حذف هوية Firebase تلقائياً بسبب انقطاع الاتصال. تم تسجيل الخروج؛ ستُعاد محاولة التنظيف لاحقاً."
-        : detail + (mode === "signup" ? " لم يُعتمد الحساب، وتم التراجع عن إنشائه في Firebase." : ""));
+        : detail + (newlyCreatedUser ? " لم يُعتمد الحساب، وتم التراجع عن إنشائه في Firebase." : ""));
     } finally {
       signupInProgress.current = false;
       setBusy(false);
