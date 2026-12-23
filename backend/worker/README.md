@@ -70,7 +70,7 @@ The Worker now includes a first listings slice, still staging-only:
 - `PATCH /api/v1/listings/{id}/status`: authenticated owner-only status changes, with IP and per-user rate limits.
 - `src/lib/sanad-api.ts` exposes matching client methods, but application screens are not switched to them yet.
 - These new routes are currently in the migration-branch source only. They have **not** been deployed to the staging Worker; the deployed version remains the earlier health/session/profile/username slice.
-- `tests/worker-api.test.mjs` now covers listing serialization/filtering, required fields, server-derived ownership, two-way block filtering, and owner-only status changes.
+- The expanded source suite contains 63 tests across Worker API and B2 simulator flows, including listing/reply ownership, blocks, messages, support/admin, notifications, search, feed ranking, matching, content views/insights, and private B2 upload/attach/view/delete. The latest expanded suite has not yet been observed passing in GitHub Actions.
 
 Additional question and interaction routes are now implemented in the same staging Worker:
 
