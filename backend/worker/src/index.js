@@ -1,4 +1,5 @@
 import { verifyFirebaseIdToken } from "./auth.js";
+import { createFirebaseJwksFetcher, refreshFirebaseJwks } from "./firebase-jwks-cache.js";
 import { createD1Store } from "./d1.js";
 import { bearerToken, buildCorsHeaders, errorResponse, jsonResponse, parseAllowedOrigins } from "./http.js";
 import { normalizeUsername, validateUsername } from "./username.js";
@@ -48,7 +49,9 @@ async function authenticate(request, env) {
   const token = bearerToken(request);
   if (!token) return { ok: false, unavailable: false };
   if (!env.FIREBASE_PROJECT_ID) return { ok: false, unavailable: true };
-  const result = await verifyFirebaseIdToken(token, env.FIREBASE_PROJECT_ID);
+  const result = await verifyFirebaseIdToken(token, env.FIREBASE_PROJECT_ID, {
+    fetcher: createFirebaseJwksFetcher(env.DB),
+  });
   if (!result.ok) return { ok: false, unavailable: result.reason === "provider_unavailable" };
   return { ok: true, identity: result.identity };
 }
@@ -708,6 +711,7 @@ export default {
     return handleRequest(request, env);
   },
   scheduled(controller, env, ctx) {
-    ctx.waitUntil(runMediaCleanup(env));
+    ctx.waitUntil(refreshFirebaseJwks(env));
+    if (controller.cron === "17 3 * * SUN") ctx.waitUntil(runMediaCleanup(env));
   },
 };
