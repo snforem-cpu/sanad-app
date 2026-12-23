@@ -552,3 +552,7 @@ The migration branch source now contains:
 ### Firebase Auth provisioning gate — resolved
 
 The earlier gate below is superseded: the user registered the SANAD Firebase Web App in the Console, then the GitHub Actions workflow successfully verified and enabled Email/Password sign-in. No Identity Platform upgrade or billing-plan change was performed. A migration-only Firebase client adapter exposes email/password registration/login, password reset, auth-state observation, logout and ID-token retrieval for the provider-neutral API client. Migration CI successfully fetched and committed the browser-public Firebase Web App configuration on 2026-12-23 (commit `4660a876ffbd39ab1204858ff7fd2b02a4e505be`); no service-account credential was committed. The browser UI remains on Appwrite and is not switched.
+
+## Verified Pages API wiring
+
+The GitHub Pages build injects `NEXT_PUBLIC_SANAD_API_URL=https://sanad-api-staging.snforem.workers.dev`. The same origin is used by migration regression builds so the static export is tested with the backend URL configured. The staging Worker is the verified live API endpoint for the initial cutover; the separate production D1/Worker resources remain isolated until their secret provisioning path is completed.
