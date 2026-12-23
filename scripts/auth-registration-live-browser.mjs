@@ -187,15 +187,16 @@ try {
   assert.equal(rows[0].username, username);
   assert.equal(rows[0].display_name, displayName);
 
+  const restoredSessionResponse = page.waitForResponse(response =>
+    response.url().startsWith(apiBase) &&
+    new URL(response.url()).pathname.endsWith("/api/v1/session") &&
+    response.status() === 200
+  );
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: /تسجيل الخروج/ }).waitFor({ timeout: 60000 });
-  const restored = await page.evaluate(async base => {
-    const response = await fetch(base + "/api/v1/session", { cache: "no-store" });
-    return { status: response.status, body: await response.json() };
-  }, apiBase);
-  assert.equal(restored.status, 200, "Reload must restore the persisted Firebase session");
-  assert.equal(restored.body.identity?.$id, uid);
-  assert.equal(restored.body.profile?.userId, uid);
+  const restored = await (await restoredSessionResponse).json();
+  assert.equal(restored.identity?.$id, uid, "Reload must restore the same Firebase identity");
+  assert.equal(restored.profile?.userId, uid, "Reload must restore the saved SANAD profile");
   console.log("PASS: page reload restored the signed-in session and saved profile without re-registering.");
   console.log("LIVE BROWSER AUTH ROUNDTRIP PASSED");
 } finally {
