@@ -2,14 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import type { Models } from "appwrite";
-import { ID } from "appwrite";
 import { ArrowLeft, Eye, EyeOff, HeartHandshake, LockKeyhole, LogOut, Mail, ShieldCheck, UserRound, X } from "lucide-react";
-import { appwriteAccount } from "@/lib/appwrite";
+import { getFirebaseCurrentUser, observeFirebaseUser, registerFirebaseUser, loginFirebaseUser, logoutFirebaseUser } from "@/lib/firebase-client";
 import { getMemberProfile, saveMemberProfile } from "@/lib/social";
+import { sanadApi } from "@/lib/sanad-runtime";
 
 export default function AuthPanel() {
-  const [user, setUser] = useState<Models.User<Models.Preferences> | null>(null);
+  const [user, setUser] = useState<{ $id: string; name: string; email: string } | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -38,15 +37,12 @@ export default function AuthPanel() {
   }, [open]);
 
   useEffect(() => {
-    let mounted = true;
-    appwriteAccount.get()
-      .then((currentUser) => {
-        if (mounted) setUser(currentUser);
-      })
-      .catch(() => {
-        if (mounted) setUser(null);
-      });
-    return () => { mounted = false; };
+    const sync = (firebaseUser: ReturnType<typeof getFirebaseCurrentUser>) => {
+      setUser(firebaseUser ? { $id: firebaseUser.uid, name: firebaseUser.displayName || "عضو سند", email: firebaseUser.email || "" } : null);
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("sanad-auth-changed"));
+    };
+    sync(getFirebaseCurrentUser());
+    return observeFirebaseUser(sync);
   }, []);
 
   function changeMode(nextMode: "signin" | "signup") {
@@ -71,18 +67,16 @@ export default function AuthPanel() {
     setBusy(true);
     setMessage("");
     try {
-      if (mode === "signup") {
-        await appwriteAccount.create({
-          userId: ID.unique(),
-          email: email.trim(),
-          password,
-          name: displayName.trim() || "عضو سند",
-        });
-      }
-      await appwriteAccount.createEmailPasswordSession({ email: email.trim(), password });
-      const currentUser = await appwriteAccount.get();
+      const firebaseUser = mode === "signup"
+        ? await registerFirebaseUser(email.trim(), password, displayName.trim() || "عضو سند")
+        : await loginFirebaseUser(email.trim(), password);
+      const currentUser = { $id: firebaseUser.uid, name: firebaseUser.displayName || displayName.trim() || "عضو سند", email: firebaseUser.email || email.trim() };
       setUser(currentUser);
-      void getMemberProfile(currentUser.$id).then(existing => existing || saveMemberProfile({displayName:currentUser.name||"عضو سند",bio:"",city:"",interests:"",website:""})).catch(() => {});
+      const session = await sanadApi.session() as { profile?: unknown };
+      if (!session.profile) {
+        await saveMemberProfile({ username: "member_" + firebaseUser.uid.slice(0, 8), displayName: currentUser.name, bio: "", city: "", interests: "", website: "" });
+      }
+      void getMemberProfile(currentUser.$id);
       window.dispatchEvent(new Event("sanad-auth-changed"));
       setMessage(mode === "signup" ? "تم إنشاء حسابك وتسجيل الدخول بنجاح." : "تم تسجيل الدخول بنجاح.");
       setPassword("");
@@ -98,7 +92,7 @@ export default function AuthPanel() {
   async function signOut() {
     setBusy(true);
     try {
-      await appwriteAccount.deleteSession({ sessionId: "current" });
+      await logoutFirebaseUser();
       setUser(null);
       window.dispatchEvent(new Event("sanad-auth-changed"));
       setMessage("تم تسجيل الخروج.");
@@ -109,7 +103,7 @@ export default function AuthPanel() {
     }
   }
 
-  if (user) {
+  if (user && !open) {
     return <div className="flex items-center gap-2">
       <button type="button" onClick={signOut} disabled={busy} title="تسجيل الخروج" className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 text-[11px] font-extrabold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50 sm:px-3 sm:text-xs"><LogOut size={15}/><span>{busy ? "جارٍ الخروج..." : "تسجيل الخروج"}</span></button>
     </div>;

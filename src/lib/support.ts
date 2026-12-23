@@ -1,9 +1,6 @@
 "use client";
-import { Functions } from "appwrite";
-import { appwriteClient } from "@/lib/appwrite";
-
-const functions = new Functions(appwriteClient);
-export const SUPPORT_FUNCTION_ID = "6b26a094002b222b2ef7";
+import { sanadApi } from "@/lib/sanad-runtime";
+export const SUPPORT_FUNCTION_ID = "sanad-api";
 export type SupportStatus = "new" | "in_progress" | "waiting_user" | "resolved" | "closed";
 export type SupportTicket = {
   $id: string; ticketNumber: string; requesterId: string; requesterName?: string;
@@ -14,28 +11,49 @@ export type SupportMessage = { $id: string; ticketId: string; senderType: "user"
 export type SupportEvent = { $id: string; ticketId: string; actorType: "user" | "admin" | "system"; eventType: string; details?: string; createdAt: string };
 
 export async function supportAction<T = unknown>(payload: Record<string, unknown>): Promise<T> {
-  const execution = await functions.createExecution({
-    functionId: SUPPORT_FUNCTION_ID,
-    body: JSON.stringify(payload),
-    async: false,
-  });
-  let result: Record<string, unknown>;
-  try { result = JSON.parse(execution.responseBody || "{}"); }
-  catch { throw new Error("تعذر قراءة استجابة خدمة الدعم."); }
-  if (execution.responseStatusCode < 200 || execution.responseStatusCode >= 300 || !result.ok) {
-    const messages: Record<string,string> = {
-      "authentication-required": "يرجى تسجيل الدخول إلى سند أولاً.",
-      "admin-not-configured": "بوابة الإدارة لم تُفعّل بعد. يرجى إكمال إعدادات الحماية.",
-      "invalid-admin-credentials": "بيانات الدخول غير صحيحة.",
-      "admin-session-invalid": "انتهت جلسة الإدارة. سجّل الدخول مجدداً.",
-      "ticket-not-found": "لم نعثر على التذكرة المطلوبة.",
-      "not-ticket-owner": "لا تملك صلاحية الوصول إلى هذه التذكرة.",
-      "invalid-ticket": "يرجى إدخال عنوان وتفاصيل صحيحة.",
-      "invalid-status": "حالة التذكرة غير صحيحة.",
-      "duplicate-report": "سبق أن أرسلت بلاغاً عن هذا المحتوى وما زال قيد المتابعة.",
-    };
-    const errorCode = typeof result.error === "string" ? result.error : "";
-    throw new Error(messages[errorCode] || errorCode || "تعذر تنفيذ العملية.");
+  const action = String(payload.action || "");
+  let result: unknown;
+  switch (action) {
+    case "support-create":
+      result = await sanadApi.createSupportTicket({
+        category: payload.category as "report" | "complaint" | "technical" | "suggestion",
+        subject: String(payload.subject || ""),
+        details: String(payload.details || ""),
+        targetReference: payload.targetReference ? String(payload.targetReference) : undefined,
+      });
+      break;
+    case "support-my-list":
+      result = await sanadApi.listMySupportTickets();
+      break;
+    case "support-my-get":
+      result = await sanadApi.getMySupportTicket(String(payload.ticketId || ""));
+      break;
+    case "support-user-reply":
+      result = await sanadApi.replyToMySupportTicket(String(payload.ticketId || ""), String(payload.body || ""));
+      break;
+    case "admin-login":
+      result = await sanadApi.adminLogin(String(payload.password || ""));
+      break;
+    case "admin-list":
+      result = await sanadApi.adminListTickets(String(payload.adminToken || ""));
+      break;
+    case "admin-get":
+      result = await sanadApi.adminGetTicket(String(payload.adminToken || ""), String(payload.ticketId || ""));
+      break;
+    case "admin-status":
+      result = await sanadApi.adminUpdateTicketStatus(
+        String(payload.adminToken || ""), String(payload.ticketId || ""),
+        payload.status as SupportStatus,
+      );
+      break;
+    case "admin-reply":
+      result = await sanadApi.adminReplyTicket(String(payload.adminToken || ""), String(payload.ticketId || ""), String(payload.body || ""));
+      break;
+    case "admin-users":
+      result = await sanadApi.adminListUsers(String(payload.adminToken || ""));
+      break;
+    default:
+      throw new Error("عملية الدعم المطلوبة غير مدعومة.");
   }
   return result as T;
 }

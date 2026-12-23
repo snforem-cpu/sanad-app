@@ -1,9 +1,8 @@
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { randomUUID } from "node:crypto";
+import { validatePostUpload, validatePublicPostMediaReference, canDeletePostMedia } from "./rules.js";
 
-const MAX_POST_IMAGE = 35 * 1024 * 1024;
-const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"]);
 const SIGNED_METADATA_HEADERS = new Set(["x-amz-meta-owner", "x-amz-meta-purpose"]);
 
 function json(res, status, payload) {
@@ -41,15 +40,9 @@ export default async ({ req, res, log, error }) => {
       if (!userId) return json(res, 401, { ok: false, error: "authentication-required" });
       const contentType = String(body.contentType || "").toLowerCase();
       const size = Number(body.size || 0);
-      if (body.purpose !== "post") return json(res, 400, { ok: false, error: "unsupported-media-purpose" });
+      const validationError = validatePostUpload({ purpose: body.purpose, contentType, size });
+      if (validationError) return json(res, 400, { ok: false, error: validationError });
       const purpose = "post";
-      const limit = MAX_POST_IMAGE;
-      if (!ALLOWED_IMAGE_TYPES.has(contentType)) {
-        return json(res, 400, { ok: false, error: "unsupported-image-type" });
-      }
-      if (!Number.isSafeInteger(size) || size < 1 || size > limit) {
-        return json(res, 400, { ok: false, error: "image-size-limit-exceeded" });
-      }
       const key = `${userId}/${purpose}/${randomUUID()}`;
       const command = new PutObjectCommand({
         Bucket: bucket,
@@ -74,10 +67,9 @@ export default async ({ req, res, log, error }) => {
       stage = "create-view-validate";
       const key = String(body.key || "");
       const postId = String(body.postId || "");
-      if (!key || key.length > 700 || key.startsWith("/") || key.includes("..") || !postId || postId.length > 128) {
-        return json(res, 400, { ok: false, error: "invalid-media-reference" });
-      }
-      if (!key.includes("/post/")) return json(res, 403, { ok: false, error: "invalid-post-media-key" });
+      const referenceError = validatePublicPostMediaReference(key, postId);
+      if (referenceError === "invalid-media-reference") return json(res, 400, { ok: false, error: referenceError });
+      if (referenceError) return json(res, 403, { ok: false, error: referenceError });
       const apiKey = process.env.SANAD_API_KEY || "";
       const projectId = process.env.SANAD_PROJECT_ID || "";
       const endpoint = (process.env.SANAD_ENDPOINT || "https://fra.cloud.appwrite.io/v1").replace(/\/$/, "");
@@ -103,7 +95,7 @@ export default async ({ req, res, log, error }) => {
       stage = "delete";
       if (!userId) return json(res, 401, { ok: false, error: "authentication-required" });
       const key = String(body.key || "");
-      if (!key || !key.startsWith(userId + "/post/") || key.includes("..")) {
+      if (!canDeletePostMedia(userId, key)) {
         return json(res, 403, { ok: false, error: "media-owner-mismatch" });
       }
       await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));

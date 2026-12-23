@@ -1,0 +1,71 @@
+name: Provision existing B2 credentials to SANAD staging Worker
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - migration/architecture-map-2026-12-22
+    paths:
+      - '.github/workflows/provision-b2-staging.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sanad-b2-staging-secrets
+  cancel-in-progress: false
+
+jobs:
+  provision:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate required repository secrets without displaying values
+        shell: bash
+        env:
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          missing=()
+          [ -n "${B2_KEY_ID}" ] || missing+=("B2_KEY_ID")
+          [ -n "${B2_APPLICATION_KEY}" ] || missing+=("B2_APPLICATION_KEY")
+          [ -n "${CLOUDFLARE_API_TOKEN}" ] || missing+=("CLOUDFLARE_API_TOKEN")
+          if [ "${#missing[@]}" -gt 0 ]; then
+            printf 'Required GitHub Actions secrets unavailable: %s\n' "${missing[*]}"
+            exit 1
+          fi
+          echo "All required secrets are present; values remain masked."
+
+      - name: Install existing B2 credentials as private Worker secrets
+        shell: bash
+        env:
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          set +x
+          ACCOUNT_ID="ff804f3607317308e194d642c5a6caf9"
+          WORKER="sanad-api-staging"
+          API="https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/workers/scripts/${WORKER}/secrets"
+          for NAME in B2_KEY_ID B2_APPLICATION_KEY; do
+            VALUE="${!NAME}"
+            BODY="$(jq -n --arg name "${NAME}" --arg text "${VALUE}" '{name:$name,type:"secret_text",text:$text}')"
+            RESPONSE="$(mktemp)"
+            HTTP_CODE="$(curl --silent --show-error --output "${RESPONSE}" --write-out '%{http_code}' \
+              --request PUT "${API}" \
+              --header "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+              --header 'Content-Type: application/json' \
+              --data-binary "${BODY}")"
+            if { [ "${HTTP_CODE}" != "200" ] && [ "${HTTP_CODE}" != "201" ]; } || ! jq -e '.success == true' "${RESPONSE}" >/dev/null; then
+              echo "Cloudflare rejected secret binding ${NAME} (HTTP ${HTTP_CODE}); response details withheld."
+              rm -f "${RESPONSE}"
+              exit 1
+            fi
+            rm -f "${RESPONSE}"
+            unset VALUE BODY
+            echo "Installed Worker secret binding: ${NAME}"
+          done
+          unset B2_KEY_ID B2_APPLICATION_KEY CLOUDFLARE_API_TOKEN
+          echo "Both existing B2 credentials were provisioned to the staging Worker. No credential values were logged."

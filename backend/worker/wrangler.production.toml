@@ -1,0 +1,19 @@
+name = "sanad-api"
+main = "src/index.js"
+compatibility_date = "2026-12-23"
+workers_dev = false
+
+[vars]
+FIREBASE_PROJECT_ID = "sanad-cb730"
+ALLOWED_ORIGINS = "https://snforem-cpu.github.io"
+B2_BUCKET_NAME = "sanad-community-media"
+B2_REGION = "eu-central-003"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sanad-app-production"
+database_id = "0e38b43b-9245-4769-878f-0c7523b007cd"
+migrations_dir = "../migrations"
+
+[triggers]
+crons = ["17 3 * * SUN"]
