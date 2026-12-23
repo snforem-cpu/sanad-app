@@ -65,6 +65,7 @@ test("social and listing adapters use shared block filtering and follow rules", 
   const listings = readFileSync(fileURLToPath(new URL("../src/lib/listings.ts", import.meta.url)), "utf8");
   assert.match(social, /filterBlockedContent\(r\.rows,blockedIds\)/);
   assert.match(social, /assertCanFollow\(user\.\$id,ownerId/);
-  assert.match(interactions, /sanadApi\.toggleInteraction/);\n  assert.match(interactions, /sanadApi\.toggleQuestionFollow/);
+  assert.match(interactions, /sanadApi\.toggleInteraction/);
+  assert.match(interactions, /sanadApi\.toggleQuestionFollow/);
   assert.match(listings, /filterBlockedContent\(rows,blockedIds\)/);
 });
