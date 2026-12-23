@@ -33,8 +33,14 @@ export async function currentSocialUser() {
 }
 
 export async function listSocialPosts(): Promise<SocialPost[]> {
-  const result = await sanadApi.listSocialPosts({ limit: 50, offset: 0 }) as ApiPostList;
-  return result.posts || [];
+  const rows: SocialPost[] = [];
+  for (let offset = 0; offset < 5000; offset += 50) {
+    const result = await sanadApi.listSocialPosts({ limit: 50, offset }) as ApiPostList;
+    const page = result.posts || [];
+    rows.push(...page);
+    if (page.length < 50) break;
+  }
+  return rows;
 }
 
 async function uploadMediaFiles(files: File[], purpose: "post" | "avatar" | "cover"): Promise<string[]> {
@@ -159,6 +165,10 @@ export async function saveMemberProfile(input: {
 }
 export async function uploadProfileImage(kind: "avatar" | "cover", file: File): Promise<string> {
   validateProfileImage(file);
+  const identity = await currentIdentity();
+  if (!(await getMemberProfile(identity.$id))) {
+    await saveMemberProfile({ username: "member_" + identity.$id.slice(0, 8), displayName: identity.name || "عضو سند", bio: "", city: "", interests: "", website: "" });
+  }
   const [intentId] = await uploadMediaFiles([file], kind);
   if (kind === "avatar") await sanadApi.attachAvatar(intentId);
   else await sanadApi.attachCover(intentId);
@@ -167,12 +177,24 @@ export async function uploadProfileImage(kind: "avatar" | "cover", file: File): 
   return kind === "avatar" ? saved?.avatarId || "" : saved?.coverId || "";
 }
 export async function listMemberPosts(userId: string): Promise<SocialPost[]> {
-  const result = await sanadApi.listSocialPosts({ ownerId: userId, limit: 50, offset: 0 }) as ApiPostList;
-  return result.posts || [];
+  const rows: SocialPost[] = [];
+  for (let offset = 0; offset < 5000; offset += 50) {
+    const result = await sanadApi.listSocialPosts({ ownerId: userId, limit: 50, offset }) as ApiPostList;
+    const page = result.posts || [];
+    rows.push(...page);
+    if (page.length < 50) break;
+  }
+  return rows;
 }
 export async function listMemberListings(userId: string) {
-  const result = await sanadApi.listListings({ ownerId: userId, limit: 50, offset: 0 }) as { listings?: Array<Record<string, unknown>> };
-  return result.listings || [];
+  const rows: Array<Record<string, unknown>> = [];
+  for (let offset = 0; offset < 5000; offset += 50) {
+    const result = await sanadApi.listListings({ ownerId: userId, limit: 50, offset }) as { listings?: Array<Record<string, unknown>> };
+    const page = result.listings || [];
+    rows.push(...page);
+    if (page.length < 50) break;
+  }
+  return rows;
 }
 export async function listMemberReplies(userId: string) {
   const result = await sanadApi.listMemberReplies(userId) as { replies?: Array<Record<string, unknown>> };
@@ -181,6 +203,6 @@ export async function listMemberReplies(userId: string) {
 export async function searchMemberProfiles(term: string): Promise<SearchMember[]> {
   const needle = term.trim();
   if (!needle) return [];
-  const result = await sanadApi.search(needle, "users") as { users?: SearchMember[] };
-  return result.users || [];
+  const result = await sanadApi.search(needle, "users") as { users?: Array<Omit<SearchMember, "$id">> };
+  return (result.users || []).map(member => ({ ...member, $id: member.userId }));
 }
