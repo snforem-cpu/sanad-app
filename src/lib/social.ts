@@ -126,7 +126,14 @@ export async function addSocialComment(postId: string, body: string) {
 
 export async function getMemberProfile(userId: string): Promise<MemberProfile | null> {
   try {
-    const result = await sanadApi.getProfile(userId) as ApiProfile;
+    let currentId = "";
+    try {
+      const session = await sanadApi.session() as { identity?: { $id?: string } };
+      currentId = session.identity?.$id || "";
+    } catch { /* public profile lookup remains available while signed out */ }
+    const result = (currentId && currentId === userId
+      ? await sanadApi.getMyProfile()
+      : await sanadApi.getProfile(userId)) as ApiProfile;
     return result.profile || null;
   } catch { return null; }
 }
@@ -135,7 +142,8 @@ export async function getMemberProfileByUsername(username: string): Promise<Memb
   if (!validateUsername(normalized)) return null;
   try {
     const result = await sanadApi.getProfileByUsername(normalized) as ApiProfile;
-    return result.profile || null;
+    const profile = result.profile;
+    return profile?.userId ? await getMemberProfile(profile.userId) : null;
   } catch { return null; }
 }
 export async function checkMemberUsernameAvailability(username: string, currentUserId: string): Promise<boolean> {
@@ -153,7 +161,7 @@ export async function saveMemberProfile(input: {
 }): Promise<MemberProfile> {
   const username = normalizeUsername(input.username || "");
   if (!validateUsername(username)) throw new Error("اسم المستخدم يجب أن يبدأ بحرف إنجليزي، ويحتوي على 3 إلى 24 حرفاً أو رقماً أو شرطة سفلية فقط.");
-  const result = await sanadApi.updateProfile({
+  await sanadApi.updateProfile({
     username,
     displayName: input.displayName.trim().slice(0, 80),
     bio: input.bio.trim().slice(0, 500),
@@ -162,9 +170,10 @@ export async function saveMemberProfile(input: {
     website: input.website.trim().slice(0, 200),
     phone: (input.phone || "").trim().slice(0, 30),
     email: (input.email || "").trim().slice(0, 254),
-  }) as ApiProfile;
-  if (!result.profile) throw new Error("تعذر حفظ الملف الشخصي.");
-  return result.profile;
+  });
+  const saved = await sanadApi.getMyProfile() as ApiProfile;
+  if (!saved.profile) throw new Error("تعذر حفظ الملف الشخصي.");
+  return saved.profile;
 }
 export async function uploadProfileImage(kind: "avatar" | "cover", file: File): Promise<string> {
   validateProfileImage(file);
