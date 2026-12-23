@@ -58,6 +58,11 @@ jobs:
           fi
       - run: npm install --no-audit --no-fund
       - run: npm test
+      - name: Run real Firebase signup and staging profile integration
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[auth-integration]')
+        env:
+          SANAD_STAGING_API_URL: https://sanad-api-staging.snforem.workers.dev
+        run: node scripts/auth-registration-integration.mjs
       - run: npm run build
         env:
           GITHUB_PAGES: "true"
@@ -68,7 +73,7 @@ jobs:
           set -euo pipefail
           API_BASE="https://sanad-api-gateway.pages.dev"
           RESPONSE="$(curl --fail --silent --show-error --max-time 25 "$API_BASE/health")"
-          printf '%s\n' "$RESPONSE" | jq -e '.ok == true and .service == "sanad-api" and .version == "v1"'
+          printf '%s\\n' "$RESPONSE" | jq -e '.ok == true and .service == "sanad-api" and .version == "v1"'
 
           # Verify browser-origin CORS preflight from the actual GitHub Pages origin.
           PREFLIGHT_STATUS="$(curl --silent --show-error --max-time 25 -D /tmp/sanad-preflight.headers -o /tmp/sanad-preflight.body -w "%{http_code}" \
