@@ -5,6 +5,10 @@ import { validateSocialPostFiles } from "@/lib/social-post-rules";
 import { validateProfileImage } from "@/lib/profile-media-rules";
 export { normalizeUsername, validateUsername } from "@/lib/username-rules";
 
+export type SocialComment = {
+  $id: string; postId: string; ownerId: string; ownerName: string;
+  ownerType: string; body: string; createdAt: string;
+};
 export type SocialPost = {
   $id: string; $createdAt?: string; $updatedAt?: string | null;
   ownerId: string; ownerName: string; ownerType: string; body: string;
@@ -114,12 +118,12 @@ export async function listSocialFollowMembers(ownerId: string, kind: "followers"
   const result = await sanadApi.listSocialFollowMembers(ownerId, kind) as { members?: Array<{ userId: string; username: string; displayName: string; bio: string; city: string; avatarId: string }> };
   return (result.members || []).map(profile => ({ userId: profile.userId, profile: { ...profile, $id: profile.userId } }));
 }
-export async function listSocialComments(postId: string) {
-  const result = await sanadApi.listSocialComments(postId) as { comments?: Array<Record<string, unknown>> };
+export async function listSocialComments(postId: string): Promise<SocialComment[]> {
+  const result = await sanadApi.listSocialComments(postId) as { comments?: SocialComment[] };
   return result.comments || [];
 }
-export async function addSocialComment(postId: string, body: string) {
-  const result = await sanadApi.addSocialComment(postId, body.trim()) as { comment?: Record<string, unknown> };
+export async function addSocialComment(postId: string, body: string): Promise<SocialComment> {
+  const result = await sanadApi.addSocialComment(postId, body.trim()) as { comment?: SocialComment };
   if (!result.comment) throw new Error("تعذر إضافة التعليق.");
   return result.comment;
 }
