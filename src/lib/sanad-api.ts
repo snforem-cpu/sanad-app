@@ -123,5 +123,11 @@ export function createSanadApiClient(options: {
     listMySupportTickets: () => request("/api/v1/support/tickets"),
     getMySupportTicket: (ticketId: string) => request("/api/v1/support/tickets/" + encodeURIComponent(ticketId)),
     replyToMySupportTicket: (ticketId: string, body: string) => request("/api/v1/support/tickets/" + encodeURIComponent(ticketId) + "/messages", { method: "POST", body: JSON.stringify({ body }) }),
+    adminLogin: (password: string) => request("/api/v1/admin/login", { method: "POST", body: JSON.stringify({ password }) }),
+    adminListTickets: (adminToken: string) => request("/api/v1/admin/tickets/list", { method: "POST", body: JSON.stringify({ adminToken }) }),
+    adminGetTicket: (adminToken: string, ticketId: string) => request("/api/v1/admin/tickets/get", { method: "POST", body: JSON.stringify({ adminToken, ticketId }) }),
+    adminUpdateTicketStatus: (adminToken: string, ticketId: string, status: "new" | "in_progress" | "waiting_user" | "resolved" | "closed") => request("/api/v1/admin/tickets/status", { method: "POST", body: JSON.stringify({ adminToken, ticketId, status }) }),
+    adminReplyTicket: (adminToken: string, ticketId: string, body: string) => request("/api/v1/admin/tickets/reply", { method: "POST", body: JSON.stringify({ adminToken, ticketId, body }) }),
+    adminListUsers: (adminToken: string) => request("/api/v1/admin/users", { method: "POST", body: JSON.stringify({ adminToken }) }),
   };
 }
