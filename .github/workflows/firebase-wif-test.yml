@@ -1,4 +1,4 @@
-name: SANAD Firebase service-account connection test
+name: SANAD Firebase email-password setup and verification
 
 on:
   push:
@@ -30,45 +30,48 @@ jobs:
         with:
           project_id: sanad-cb730
 
-      - name: Enable Firebase email-password authentication
-        shell: bash
-        run: |
-          set -euo pipefail
-          npx --yes firebase-tools@latest deploy --only auth --project sanad-cb730 --non-interactive
-
-      - name: Verify service-account authentication
-        shell: bash
-        run: |
-          set -euo pipefail
-          gcloud auth print-access-token >/dev/null
-          echo "Service-account authentication succeeded."
-
-      - name: Read Firebase project metadata
+      - name: Verify Firebase Web App registration
         shell: bash
         run: |
           set -euo pipefail
           ACCESS_TOKEN="$(gcloud auth print-access-token)"
           response="$(curl --fail-with-body --silent --show-error \
             -H "Authorization: Bearer ${ACCESS_TOKEN}" \
-            "https://firebase.googleapis.com/v1beta1/projects/sanad-cb730")"
-          echo "$response" | python -c 'import json,sys; d=json.load(sys.stdin); print("Firebase project read succeeded."); print("Project ID:", d.get("projectId", "not returned")); print("Display name:", d.get("displayName", "not returned"))'
+            "https://firebase.googleapis.com/v1beta1/projects/sanad-cb730/webApps?pageSize=30")"
+          echo "$response" | python -c 'import json,sys; d=json.load(sys.stdin); apps=d.get("apps", []); print("Firebase Web Apps found:", len(apps)); [print("Registered app:", a.get("displayName", "unnamed"), "| appId:", a.get("appId", "not returned")) for a in apps]; sys.exit(0 if apps else "No Firebase Web App is registered.")'
 
-      - name: Inspect Firebase email-password authentication configuration
+      - name: Enable only Email and Password sign-in
         shell: bash
         run: |
           set -euo pipefail
           ACCESS_TOKEN="$(gcloud auth print-access-token)"
+          URL="https://identitytoolkit.googleapis.com/admin/v2/projects/sanad-cb730/config"
           response="$(curl --silent --show-error -w '\nHTTP_STATUS:%{http_code}' \
             -H "Authorization: Bearer ${ACCESS_TOKEN}" \
-            "https://identitytoolkit.googleapis.com/admin/v2/projects/sanad-cb730/config")"
+            "$URL")"
           status="$(printf '%s' "$response" | sed -n 's/^HTTP_STATUS://p')"
           config="$(printf '%s' "$response" | sed '/^HTTP_STATUS:/d')"
           if [ "$status" != "200" ]; then
-            echo "Firebase Auth configuration endpoint returned HTTP $status."
-            printf '%s' "$config" | python -c 'import json,sys; d=json.load(sys.stdin); print("API error:", d.get("error", {}).get("message", "No error details returned."))' || true
+            echo "Auth configuration is not initialized (HTTP $status)."
+            printf '%s' "$config" | python -c 'import json,sys; d=json.load(sys.stdin); print("API response:", d.get("error", {}).get("message", "No details returned."))' || true
+            echo "Stopped safely. The workflow will not call Identity Platform initializeAuth or change the billing plan."
             exit 1
           fi
-          echo "$config" | python -c 'import json,sys; d=json.load(sys.stdin); email=(d.get("signIn") or {}).get("email") or {}; domains=d.get("authorizedDomains") or []; print("Firebase Auth config read succeeded."); print("Project auth subtype:", d.get("subtype", "not returned")); print("Email sign-in enabled:", bool(email.get("enabled", False))); print("Password required:", bool(email.get("passwordRequired", False))); print("GitHub Pages domain authorized:", "snforem-cpu.github.io" in domains)'
 
-# Trigger a fresh verification after the repository secret was corrected.
-# Recheck the Identity Toolkit API and provider configuration.
+          printf '%s' "$config" | python -c 'import json,sys; d=json.load(sys.stdin); print("Current email sign-in enabled:", bool((d.get("signIn") or {}).get("email", {}).get("enabled", False)))'
+
+          curl --fail-with-body --silent --show-error -X PATCH \
+            -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '{"signIn":{"email":{"enabled":true,"passwordRequired":true}}}' \
+            "${URL}?updateMask=signIn.email.enabled,signIn.email.passwordRequired" \
+            -o /tmp/sanad-auth-config.json
+
+          python -c 'import json; d=json.load(open("/tmp/sanad-auth-config.json")); e=(d.get("signIn") or {}).get("email") or {}; assert e.get("enabled") is True and e.get("passwordRequired") is True, "Email/password settings did not verify"; print("Verified: Email/Password sign-in is enabled and passwords are required.")'
+
+      - name: Verify service-account authentication
+        shell: bash
+        run: |
+          set -euo pipefail
+          gcloud auth print-access-token >/dev/null
+          echo "Google service-account authentication succeeded."
