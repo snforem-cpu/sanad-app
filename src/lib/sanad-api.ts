@@ -32,7 +32,7 @@ export function createSanadApiClient(options: {
 
   async function request<T>(
     path: string,
-    init: RequestInit & { idempotencyKey?: string } = {},
+    init: RequestInit & { idempotencyKey?: string; timeoutMs?: number } = {},
   ): Promise<T> {
     if (!options.baseUrl) throw new SanadApiError(0, "api_not_configured", "خدمة سند غير مهيأة بعد.");
     let url: URL;
@@ -62,9 +62,11 @@ export function createSanadApiClient(options: {
     }
 
     const fetchInit: RequestInit = { ...init };
-    delete (fetchInit as RequestInit & { idempotencyKey?: string }).idempotencyKey;
+    delete (fetchInit as RequestInit & { idempotencyKey?: string; timeoutMs?: number }).idempotencyKey;
+    delete (fetchInit as RequestInit & { timeoutMs?: number }).timeoutMs;
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 35000);
+    const timeoutMs = init.timeoutMs ?? 35000;
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     let response: Response;
     try {
       response = await fetcher(url, {
@@ -76,9 +78,9 @@ export function createSanadApiClient(options: {
       });
     } catch (error) {
       if (controller.signal.aborted) {
-        throw new SanadApiError(0, "request_timeout", "استغرق الاتصال بخدمة سند وقتاً أطول من المتوقع. حاول مجدداً بعد التأكد من اتصال الإنترنت.");
+        throw new SanadApiError(0, "request_timeout", `استغرق طلب خدمة سند (${init.method || "GET"} ${url.pathname}) وقتاً أطول من المتوقع. تحقق من الاتصال ثم حاول مجدداً.`);
       }
-      throw new SanadApiError(0, "network_error", "تعذر الاتصال بخدمة سند. تحقق من اتصال الإنترنت.");
+      throw new SanadApiError(0, "network_error", `تعذر الاتصال بخدمة سند (${init.method || "GET"} ${url.pathname}). تحقق من اتصال الإنترنت.`);
     } finally {
       clearTimeout(timeout);
     }
@@ -98,6 +100,7 @@ export function createSanadApiClient(options: {
 
   return {
     request,
+    health: () => request("/health", { timeoutMs: 10000 }),
     session: () => request("/api/v1/session"),
     getMyProfile: () => request("/api/v1/me/profile"),
     getProfile: (userId: string) => request("/api/v1/profiles/" + encodeURIComponent(userId)),
