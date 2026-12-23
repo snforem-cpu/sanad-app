@@ -88,8 +88,8 @@ export function createSanadApiClient(options: {
       for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== "") query.set(key, String(value));
       return request("/api/v1/listings" + (query.size ? "?" + query.toString() : ""));
     },
-    createListing: (listing: SanadListingInput, idempotencyKey?: string) => request("/api/v1/listings", { method: "POST", body: JSON.stringify(listing), idempotencyKey }),
-    updateListingStatus: (listingId: string, status: "open" | "completed", idempotencyKey?: string) => request("/api/v1/listings/" + encodeURIComponent(listingId) + "/status", { method: "PATCH", body: JSON.stringify({ status }), idempotencyKey }),
+    createListing: (listing: SanadListingInput) => request("/api/v1/listings", { method: "POST", body: JSON.stringify(listing) }),
+    updateListingStatus: (listingId: string, status: "open" | "completed") => request("/api/v1/listings/" + encodeURIComponent(listingId) + "/status", { method: "PATCH", body: JSON.stringify({ status }) }),
     listReplies: (listingId: string) => request("/api/v1/listings/" + encodeURIComponent(listingId) + "/replies"),
     createReply: (listingId: string, reply: SanadReplyInput) => request("/api/v1/listings/" + encodeURIComponent(listingId) + "/replies", { method: "POST", body: JSON.stringify(reply) }),
     getInteractionSummaries: (targetType: SanadInteractionTarget, targetIds: string[]) => request("/api/v1/interactions?targetType=" + encodeURIComponent(targetType) + "&targetIds=" + encodeURIComponent(targetIds.join(","))),
