@@ -62,3 +62,9 @@ jobs:
         env:
           GITHUB_PAGES: "true"
           NEXT_PUBLIC_SANAD_API_URL: "https://sanad-api-staging.snforem.workers.dev"
+      - name: Verify production SANAD API gateway and database
+        shell: bash
+        run: |
+          set -euo pipefail
+          RESPONSE="$(curl --fail --silent --show-error --max-time 25 https://sanad-api-gateway.pages.dev/health)"
+          printf '%s\n' "$RESPONSE" | jq -e '.ok == true and .service == "sanad-api" and .version == "v1"'
