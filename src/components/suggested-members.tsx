@@ -2,6 +2,7 @@
 import { useEffect,useMemo,useState } from "react";
 import { ArrowLeft, MapPin, Sparkles, UserRound, UserPlus } from "lucide-react";
 import { sanadApi } from "@/lib/sanad-runtime";
+import { waitForFirebaseUser } from "@/lib/firebase-client";
 import { socialMediaUrl, toggleSocialFollow, type MemberProfile } from "@/lib/social";
 
 const normalize=(s:string)=>s.trim().toLocaleLowerCase("ar").replace(/[ًٌٍَُِّْـ]/g,"");
@@ -16,6 +17,7 @@ export default function SuggestedMembers({compact=false}:{compact?:boolean}){
  useEffect(()=>{let alive=true;async function load(){
   setLoading(true);setError("");
   try{
+   if(!(await waitForFirebaseUser()))throw new Error("authentication-required");
    const data=await sanadApi.getMemberSuggestions() as {
     userId:string;profile:MemberProfile|null;profiles:MemberProfile[];
     follows:Array<{ownerId:string;followerId:string}>;
