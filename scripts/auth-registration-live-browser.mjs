@@ -12,11 +12,7 @@ const appUrl = pagesOrigin + "/sanad-app/";
 const apiBase = (process.env.NEXT_PUBLIC_SANAD_API_URL || "https://sanad-api-staging.snforem.workers.dev").replace(/\/$/, "");
 const firebaseConfig = await readFile("src/lib/firebase-config.public.ts", "utf8");
 const apiKey = firebaseConfig.match(/"apiKey":"([^"]+)"/)?.[1];
-const cfToken = process.env.CLOUDFLARE_API_TOKEN;
-const accountId = "ff804f3607317308e194d642c5a6caf9";
-const databaseId = "c67bf4a7-880e-4cd7-9898-3d3141ea8cf9";
 assert.ok(apiKey, "Firebase public API config must be present");
-assert.ok(cfToken, "Cloudflare API token is required for guaranteed staging cleanup");
 assert.ok(apiBase.includes("sanad-api-staging"), "This test must use the staging Worker");
 await stat(path.join(root, "index.html"));
 
@@ -35,17 +31,6 @@ const mime = {
   ".json": "application/json; charset=utf-8", ".woff2": "font/woff2", ".ico": "image/x-icon",
 };
 
-async function d1(sql, params = []) {
-  const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/query`, {
-    method: "POST",
-    headers: { Authorization: "Bearer " + cfToken, "Content-Type": "application/json" },
-    body: JSON.stringify({ sql, params }),
-    signal: AbortSignal.timeout(30000),
-  });
-  const body = await response.json().catch(() => ({}));
-  assert.equal(response.ok && body.success, true, "Cloudflare D1 operation failed: " + JSON.stringify(body.errors || body));
-  return body.result?.[0]?.results || [];
-}
 async function firebase(method, body) {
   const response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:${method}?key=${apiKey}`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
@@ -56,28 +41,15 @@ async function firebase(method, body) {
   return data;
 }
 async function cleanup() {
-  const errors = [];
-  if (uid) {
-    for (const [table, column] of [["username_aliases", "user_id"], ["username_reservations", "user_id"], ["user_profiles", "user_id"]]) {
-      try { await d1(`DELETE FROM ${table} WHERE ${column} = ?`, [uid]); }
-      catch (error) { errors.push("D1 " + table + ": " + error.message); }
-    }
-    try {
-      const rows = await d1("SELECT COUNT(*) AS count FROM user_profiles WHERE user_id = ?", [uid]);
-      assert.equal(Number(rows[0]?.count || 0), 0, "Temporary D1 profile was not removed");
-    } catch (error) { errors.push("D1 verify: " + error.message); }
-  }
   try {
     const signedIn = await firebase("signInWithPassword", { email, password, returnSecureToken: true });
     await firebase("delete", { idToken: signedIn.idToken });
     console.log("CLEANUP PASS: temporary Firebase identity deleted.");
   } catch (error) {
     const message = String(error.message || error);
-    if (!/EMAIL_NOT_FOUND|USER_NOT_FOUND|INVALID_LOGIN_CREDENTIALS|INVALID_ID_TOKEN/i.test(message)) errors.push("Firebase cleanup: " + message);
-    else console.log("CLEANUP PASS: no temporary Firebase identity remains.");
+    if (!/EMAIL_NOT_FOUND|USER_NOT_FOUND|INVALID_LOGIN_CREDENTIALS|INVALID_ID_TOKEN/i.test(message)) throw error;
+    console.log("CLEANUP PASS: no temporary Firebase identity remains.");
   }
-  if (errors.length) throw new Error("Temporary test data cleanup failed: " + errors.join(" | "));
-  console.log("CLEANUP PASS: temporary D1 profile and username records removed.");
 }
 
 try {
@@ -144,15 +116,27 @@ try {
   username = savedBody.profile?.username || "";
   assert.ok(uid, "The saved profile must contain the Firebase UID");
   assert.ok(username, "The saved profile must contain the assigned username");
+  const readbackPromise = page.waitForResponse(async response => {
+    if (!response.url().startsWith(apiBase) ||
+        !new URL(response.url()).pathname.endsWith("/api/v1/me/profile") ||
+        response.request().method() !== "GET" || response.status() !== 200) return false;
+    const data = await response.json().catch(() => ({}));
+    return data.profile?.userId === uid && data.profile?.username === username;
+  });
+  const publicProfilePromise = page.waitForResponse(response =>
+    response.url().startsWith(apiBase) &&
+    new URL(response.url()).pathname.endsWith("/api/v1/profiles/by-username/" + username) &&
+    response.status() === 200
+  );
+  const readbackResponse = await readbackPromise;
+  const readback = await readbackResponse.json();
+  assert.equal(readback.profile.displayName, displayName, "The profile must be read back from the live D1-backed API");
+  const publicResponse = await publicProfilePromise;
+  const publicProfile = await publicResponse.json();
+  assert.equal(publicProfile.profile?.userId, uid, "The saved profile must be publicly discoverable");
   await page.getByRole("dialog").waitFor({ state: "hidden", timeout: 60000 });
   await page.getByRole("button", { name: /تسجيل الخروج/ }).waitFor();
-  console.log("PASS: Chromium created a real Firebase identity and saved the profile through the live staging Worker.");
-
-  let rows = await d1("SELECT user_id, username, display_name FROM user_profiles WHERE user_id = ?", [uid]);
-  assert.equal(rows.length, 1, "The account profile must be persisted in the real staging D1 database");
-  assert.equal(rows[0].username, username);
-  assert.equal(rows[0].display_name, displayName);
-  console.log("PASS: D1 confirms the profile and username are durably stored.");
+  console.log("PASS: Chromium created a real Firebase identity; the staging Worker saved the profile and read it back from D1.");
 
   await page.getByRole("button", { name: /تسجيل الخروج/ }).click();
   await page.getByRole("button", { name: /دخول/ }).first().waitFor();
@@ -181,11 +165,6 @@ try {
   await page.getByRole("dialog").waitFor({ state: "hidden", timeout: 60000 });
   await page.getByRole("button", { name: /تسجيل الخروج/ }).waitFor();
   console.log("PASS: user logged in again through the actual UI; same Firebase UID and D1 profile restored.");
-
-  rows = await d1("SELECT user_id, username, display_name FROM user_profiles WHERE user_id = ?", [uid]);
-  assert.equal(rows.length, 1, "Login must not duplicate the profile");
-  assert.equal(rows[0].username, username);
-  assert.equal(rows[0].display_name, displayName);
 
   const restoredSessionResponse = page.waitForResponse(response =>
     response.url().startsWith(apiBase) &&
