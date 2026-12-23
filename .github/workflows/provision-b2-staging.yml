@@ -58,7 +58,7 @@ jobs:
               --header "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
               --header 'Content-Type: application/json' \
               --data-binary "${BODY}")"
-            if [ "${HTTP_CODE}" != "200" ] || ! jq -e '.success == true' "${RESPONSE}" >/dev/null; then
+            if { [ "${HTTP_CODE}" != "200" ] && [ "${HTTP_CODE}" != "201" ]; } || ! jq -e '.success == true' "${RESPONSE}" >/dev/null; then
               echo "Cloudflare rejected secret binding ${NAME} (HTTP ${HTTP_CODE}); response details withheld."
               rm -f "${RESPONSE}"
               exit 1
