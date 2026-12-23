@@ -22,7 +22,7 @@ The staging database has the two migrations applied and recorded in `schema_migr
 - `GET /api/v1/profiles/username-availability?username=` — authenticated live availability check, allowing the current account to keep its own name.
 - `PUT /api/v1/me/profile` — updates only the authenticated member's profile; reserves usernames atomically and preserves historical aliases.
 
-This is a partial API slice, not full SANAD backend parity. Listings, social posts, replies, reactions, messaging, notifications, support, moderation, matching/feed context, presence, collaboration/reviews and media endpoints still require implementation and tests.
+These are the only routes currently deployed to the staging Worker. The migration branch contains a much broader source-only API implementation described below; it has not yet been deployed or wired into the frontend.
 
 ## Security behavior
 
@@ -49,7 +49,7 @@ The D1 binding remains a provisional launch choice subject to measured workload 
 
 ## Secrets
 
-The Worker currently needs only public configuration for Firebase project ID and the explicit CORS allowlist. Future media and push routes will require server-side B2 and FCM secrets. Never place B2 application keys, service-account private keys or admin secrets in frontend variables or committed files.
+The deployed staging Worker currently needs only the public Firebase project ID and explicit CORS allowlist. The source-only media and admin routes additionally require server-side Worker secrets `B2_KEY_ID`, `B2_APPLICATION_KEY`, `ADMIN_PASSWORD_HASH` and `ADMIN_SESSION_SECRET`; these have not been provisioned. Push delivery secrets/configuration are also not set. Never place B2 application keys, service-account private keys or admin secrets in frontend variables or committed files.
 
 
 ## Firebase Authentication provisioning status — verified 2026-12-23
@@ -100,6 +100,6 @@ This is not full listings parity: replies, interactions, question subscriptions,
 
 ## Current completion boundary
 
-The Worker is intentionally a small staging slice, not a complete backend. The existing tests in `tests/worker-api.test.mjs` exercise the current session/profile/username routes and security properties. The remaining work is to implement and test the complete domain API and authorization layer, B2 signing and ownership, event/outbox and realtime fallback, then migrate the frontend behind a provider-neutral adapter. Only after parity, backup/restore, security and browser tests pass may a separate production cutover be considered.
+The deployed Worker is still a small staging slice; the migration branch contains the expanded source described above. The expanded tests are not yet verified by CI. Remaining work includes a fresh successful CI run, real Worker/private-B2 smoke tests, secret provisioning, completing push/outbox and remaining moderation behavior, migrating all Appwrite-backed frontend modules behind the provider-neutral adapter, and browser/backup/restore/security acceptance tests. Only after all gates pass may a separate production cutover be considered.
 
 Do not enable the `workers.dev` hostname, attach the frontend, alter `main`, merge the migration branch, or enable paid Cloudflare/Firebase services as part of this staging work.
