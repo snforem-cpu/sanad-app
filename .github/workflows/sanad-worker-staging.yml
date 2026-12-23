@@ -126,21 +126,27 @@ jobs:
         run: |
           set -euo pipefail
           base="https://sanad-api-staging.snforem.workers.dev"
-          ready=0
-          for attempt in $(seq 1 30); do
-            if curl --silent --fail "$base/health" > "${RUNNER_TEMP}/sanad-live-health.json"; then ready=1; break; fi
-            sleep 2
-          done
-          if [ "$ready" -ne 1 ]; then echo "Public staging Worker did not become reachable."; exit 1; fi
+          health_code=$(curl --silent --show-error --output "${RUNNER_TEMP}/sanad-live-health.json" --write-out '%{http_code}' "$base/health")
+          if [ "$health_code" != "200" ]; then echo "Health HTTP $health_code"; cat "${RUNNER_TEMP}/sanad-live-health.json"; exit 1; fi
           jq -e '.ok == true and .service == "sanad-api"' "${RUNNER_TEMP}/sanad-live-health.json" >/dev/null
-          curl --silent --show-error --fail "$base/api/v1/listings?limit=1" | jq -e '.ok == true and (.listings | type == "array")' >/dev/null
-          curl --silent --show-error --fail "$base/api/v1/feed/social?limit=1" | jq -e '.ok == true' >/dev/null
-          auth_code=$(curl --silent --output /dev/null --write-out '%{http_code}' "$base/api/v1/me/profile")
-          test "$auth_code" = "401"
+          echo "Live health endpoint passed."
+          listings_code=$(curl --silent --show-error --output "${RUNNER_TEMP}/sanad-live-listings.json" --write-out '%{http_code}' "$base/api/v1/listings?limit=1")
+          if [ "$listings_code" != "200" ]; then echo "Listings HTTP $listings_code"; cat "${RUNNER_TEMP}/sanad-live-listings.json"; exit 1; fi
+          jq -e '.ok == true and (.listings | type == "array")' "${RUNNER_TEMP}/sanad-live-listings.json" >/dev/null
+          echo "Live D1 listings endpoint passed."
+          feed_code=$(curl --silent --show-error --output "${RUNNER_TEMP}/sanad-live-feed.json" --write-out '%{http_code}' "$base/api/v1/feed/social?limit=1")
+          if [ "$feed_code" != "200" ]; then echo "Social feed HTTP $feed_code"; cat "${RUNNER_TEMP}/sanad-live-feed.json"; exit 1; fi
+          jq -e '.ok == true' "${RUNNER_TEMP}/sanad-live-feed.json" >/dev/null
+          echo "Live social feed endpoint passed."
+          auth_code=$(curl --silent --output "${RUNNER_TEMP}/sanad-live-auth.json" --write-out '%{http_code}' "$base/api/v1/me/profile")
+          if [ "$auth_code" != "401" ]; then echo "Unauthenticated profile returned $auth_code"; cat "${RUNNER_TEMP}/sanad-live-auth.json"; exit 1; fi
+          echo "Live authentication guard passed."
           allowed_response=$(curl --silent --show-error --include -X OPTIONS -H 'Origin: https://snforem-cpu.github.io' -H 'Access-Control-Request-Method: GET' "$base/api/v1/me/profile")
           allowed_code=$(printf '%s' "$allowed_response" | head -n 1 | awk '{print $2}')
-          test "$allowed_code" = "204"
+          if [ "$allowed_code" != "204" ]; then echo "Allowed-origin preflight HTTP $allowed_code"; printf '%s\\n' "$allowed_response" | head -n 20; exit 1; fi
           printf '%s' "$allowed_response" | grep -Fqi 'Access-Control-Allow-Origin: https://snforem-cpu.github.io'
+          echo "Allowed Pages origin CORS passed."
           blocked_code=$(curl --silent --output /dev/null --write-out '%{http_code}' -H 'Origin: https://example.invalid' "$base/health")
-          test "$blocked_code" = "403"
-          echo "Live staging Worker health, D1 feeds, auth guard, allowed Pages CORS, and blocked-origin CORS all passed."
+          if [ "$blocked_code" != "403" ]; then echo "Disallowed-origin request returned $blocked_code"; exit 1; fi
+          echo "Disallowed-origin CORS guard passed."
+          echo "Live staging Worker health, D1 feeds, auth guard, and CORS all passed."
