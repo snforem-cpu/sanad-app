@@ -6,6 +6,7 @@ import { enforceIpRateLimit, enforceUserRateLimit } from "./rate-limit.js";
 import { createB2Context, createB2DownloadUrl, hideB2Object, inspectB2Object, uploadB2Object } from "./b2.js";
 import { buildFeedContext } from "../../../src/lib/feed-context.ts";
 import { rankCommunityFeed, rankListingFeed, rankSocialFeed, splitTopics } from "../../../src/lib/feed-ranking.ts";
+import { rankMatches, rankProfileMatches } from "../../../src/lib/matching.ts";
 
 const DEFAULT_ALLOWED_ORIGINS = ["https://snforem-cpu.github.io"];
 const MAX_PROFILE_BODY_BYTES = 16 * 1024;
