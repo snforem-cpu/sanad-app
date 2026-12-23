@@ -63,7 +63,6 @@ jobs:
         env:
           GITHUB_PAGES: "true"
           NEXT_PUBLIC_SANAD_API_URL: https://sanad-api-staging.snforem.workers.dev
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
           npm install --no-save --no-package-lock playwright
