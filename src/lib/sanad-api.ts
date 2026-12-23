@@ -90,7 +90,8 @@ export function createSanadApiClient(options: {
     listListings: (filters: { city?: string; status?: "open" | "completed"; postType?: "request" | "offer" | "question"; limit?: number; offset?: number } = {}) => {
       const query = new URLSearchParams();
       for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== "") query.set(key, String(value));
-      return request("/api/v1/listings" + (query.size ? "?" + query.toString() : ""));
+      const encoded = query.toString();
+      return request("/api/v1/listings" + (encoded ? "?" + encoded : ""));
     },
     createListing: (listing: SanadListingInput) => request("/api/v1/listings", { method: "POST", body: JSON.stringify(listing) }),
     updateListingStatus: (listingId: string, status: "open" | "completed") => request("/api/v1/listings/" + encodeURIComponent(listingId) + "/status", { method: "PATCH", body: JSON.stringify({ status }) }),
@@ -130,7 +131,7 @@ export function createSanadApiClient(options: {
     adminUpdateTicketStatus: (adminToken: string, ticketId: string, status: "new" | "in_progress" | "waiting_user" | "resolved" | "closed") => request("/api/v1/admin/tickets/status", { method: "POST", body: JSON.stringify({ adminToken, ticketId, status }) }),
     adminReplyTicket: (adminToken: string, ticketId: string, body: string) => request("/api/v1/admin/tickets/reply", { method: "POST", body: JSON.stringify({ adminToken, ticketId, body }) }),
     adminListUsers: (adminToken: string) => request("/api/v1/admin/users", { method: "POST", body: JSON.stringify({ adminToken }) }),
-    listSocialPosts: (filters: { ownerId?: string; limit?: number; offset?: number } = {}) => { const query = new URLSearchParams(); for (const [key,value] of Object.entries(filters)) if(value!==undefined&&value!=="") query.set(key,String(value)); return request("/api/v1/social/posts"+(query.size?"?"+query.toString():"")); },
+    listSocialPosts: (filters: { ownerId?: string; limit?: number; offset?: number } = {}) => { const query = new URLSearchParams(); for (const [key,value] of Object.entries(filters)) if(value!==undefined&&value!=="") query.set(key,String(value)); const encoded=query.toString(); return request("/api/v1/social/posts"+(encoded?"?"+encoded:"")); },
     search: (query: string, type: "all" | "users" | "listings" | "posts" = "all") => request("/api/v1/search?q=" + encodeURIComponent(query) + "&type=" + type),
     getSocialFeed: (limit = 30, offset = 0) => request("/api/v1/feed/social?limit=" + limit + "&offset=" + offset),
     getListingFeed: (limit = 30, offset = 0) => request("/api/v1/feed/listings?limit=" + limit + "&offset=" + offset),
