@@ -15,7 +15,9 @@ export async function createB2Context(env) {
   }
 
   const accountInfo = new InMemoryAccountInfo();
-  const client = new B2Client({ applicationKeyId, applicationKey, accountInfo });
+  const clientOptions = { applicationKeyId, applicationKey, accountInfo };
+  if (env.B2_TRANSPORT) clientOptions.transport = env.B2_TRANSPORT;
+  const client = new B2Client(clientOptions);
   await client.authorize();
   const bucket = await client.getBucket(bucketName);
   if (!bucket) {
