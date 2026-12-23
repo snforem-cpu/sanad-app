@@ -1,0 +1,51 @@
+name: SANAD production Worker deployment
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/worker/**"
+      - "backend/migrations/**"
+      - ".github/workflows/sanad-worker-production.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sanad-worker-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[production-worker]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ff804f3607317308e194d642c5a6caf9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run full test suite
+        run: npm test
+      - name: Validate production Worker bundle
+        run: npx --yes wrangler@4.176.2 deploy --config backend/worker/wrangler.production.toml --dry-run
+      - name: Deploy SANAD production API Worker
+        run: npx --yes wrangler@4.176.2 deploy --config backend/worker/wrangler.production.toml
+      - name: Verify production Worker health
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 12); do
+            if curl --silent --show-error --max-time 10 https://sanad-api-gateway.pages.dev/health | jq -e '.ok == true and .service == "sanad-api"' >/dev/null; then
+              echo "Production API gateway health passed."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Production API gateway health check failed."
+          exit 1
