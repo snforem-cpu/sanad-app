@@ -3,12 +3,13 @@ import { InMemoryAccountInfo } from "@backblaze-labs/b2-sdk/auth";
 import { presignS3GetObjectUrl, presignS3PutObjectUrl } from "@backblaze-labs/b2-sdk/s3";
 
 export const DEFAULT_B2_BUCKET = "sanad-community-media";
+export const DEFAULT_B2_REGION = "eu-central-003";
 
 export async function createB2Context(env) {
   const applicationKeyId = String(env.B2_KEY_ID || "");
   const applicationKey = String(env.B2_APPLICATION_KEY || "");
   const bucketName = String(env.B2_BUCKET_NAME || DEFAULT_B2_BUCKET);
-  const region = String(env.B2_REGION || "eu-central-003");
+  const region = String(env.B2_REGION || DEFAULT_B2_REGION);
   if (!applicationKeyId || !applicationKey) {
     const error = new Error("B2 storage credentials are not configured.");
     error.code = "b2_not_configured";
@@ -35,7 +36,7 @@ export async function createB2UploadUrl(context, fileName, contentType, expiresI
     applicationKeyId: context.applicationKeyId,
     applicationKey: context.applicationKey,
     bucketName: context.bucketName,
-    region: context.region || "eu-central-003",
+    region: context.region || DEFAULT_B2_REGION,
     fileName,
     contentType,
     expiresIn,
