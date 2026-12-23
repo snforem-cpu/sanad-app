@@ -97,8 +97,8 @@ async function deleteListing(store,identity,listingId){
     {sql:"DELETE FROM interactions WHERE (target_type='listing' AND target_id=?) OR (target_type='reply' AND target_id IN (SELECT id FROM replies WHERE listing_id=?))",params:[listingId,listingId]},
     {sql:"DELETE FROM replies WHERE listing_id=?",params:[listingId]},
     {sql:"DELETE FROM question_followers WHERE listing_id=?",params:[listingId]},
-    {sql:"DELETE FROM notifications WHERE target_id=?",params:[listingId]},
-    {sql:"DELETE FROM feed_events WHERE target_id=?",params:[listingId]},
+    {sql:"DELETE FROM notifications WHERE target_type='listing' AND target_id=?",params:[listingId]},
+    {sql:"DELETE FROM feed_events WHERE target_type='listing' AND target_id=?",params:[listingId]},
     {sql:"DELETE FROM listings WHERE id=? AND owner_id=?",params:[listingId,identity.uid]}
   ];
   await store.batch(operations);
