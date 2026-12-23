@@ -128,7 +128,7 @@ try {
   created.push(success);
   await page.getByLabel("الاسم المعروض").fill("عضو اختبار المتصفح");
   await page.getByLabel("البريد الإلكتروني").fill(success.email);
-  await page.getByLabel("كلمة المرور").fill(success.password);
+  await page.locator('input[autocomplete="new-password"]').fill(success.password);
   await page.locator("#sanad-policy-acceptance").check();
   await page.getByRole("button", { name: "إنشاء حسابي في سند" }).click();
   await page.getByRole("dialog").waitFor({ state: "hidden", timeout: 45000 });
@@ -149,7 +149,7 @@ try {
   await page.getByRole("dialog").waitFor();
   await page.getByLabel("الاسم المعروض").fill("عضو اختبار فشل الحفظ");
   await page.getByLabel("البريد الإلكتروني").fill(failed.email);
-  await page.getByLabel("كلمة المرور").fill(failed.password);
+  await page.locator('input[autocomplete="new-password"]').fill(failed.password);
   await page.locator("#sanad-policy-acceptance").check();
   await page.getByRole("button", { name: "إنشاء حسابي في سند" }).click();
   await page.getByRole("status").filter({ hasText: "لم يُعتمد الحساب" }).waitFor({ timeout: 45000 });
