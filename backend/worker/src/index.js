@@ -548,8 +548,14 @@ export async function handleRequest(request, env = {}) {
   }
 }
 
+
+export async function runMediaCleanup(env){if(!env.DB||!env.B2_KEY_ID||!env.B2_APPLICATION_KEY)return{processed:0,reason:"storage_not_configured"};const store=createD1Store(env.DB),cutoff=new Date(Date.now()-7*24*60*60*1000).toISOString();const rows=await store.all("SELECT id,user_id,object_key,status,attached_resource_type,attached_resource_id FROM media_upload_intents WHERE status IN ('issued','attached','deleted') AND created_at < ? ORDER BY created_at ASC LIMIT 200",[cutoff]);if(!rows.length)return{processed:0};const context=await createB2Context(env);let processed=0;for(const row of rows){let referenced=false;if(row.status==="attached"&&row.attached_resource_type==="social_post"){const post=await store.first("SELECT media_keys_json FROM social_posts WHERE id=? LIMIT 1",[row.attached_resource_id]);referenced=Boolean(post&&safeJsonArray(post.media_keys_json).includes(row.object_key));}else if(row.status==="attached"&&row.attached_resource_type==="profile_avatar"){const profile=await store.first("SELECT user_id FROM user_profiles WHERE user_id=? AND avatar_id=? LIMIT 1",[row.attached_resource_id,row.object_key]);referenced=Boolean(profile);}else if(row.status==="attached"&&row.attached_resource_type==="profile_cover"){const profile=await store.first("SELECT user_id FROM user_profiles WHERE user_id=? AND cover_id=? LIMIT 1",[row.attached_resource_id,row.object_key]);referenced=Boolean(profile);}if(referenced)continue;try{await hideB2Object(context,row.object_key);}catch(error){const message=String(error?.message||error);if(!message.includes("404")&&!message.toLowerCase().includes("not_found")&&!message.toLowerCase().includes("not found"))continue;}await store.run("UPDATE media_upload_intents SET status='deleted',updated_at=? WHERE id=? AND status IN ('issued','attached','deleted')",[new Date().toISOString(),row.id]);processed++;}return{processed};}
+
 export default {
   fetch(request, env) {
     return handleRequest(request, env);
+  },
+  scheduled(controller, env, ctx) {
+    ctx.waitUntil(runMediaCleanup(env));
   },
 };
