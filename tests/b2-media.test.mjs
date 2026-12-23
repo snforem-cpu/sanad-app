@@ -28,9 +28,9 @@ test("B2 SDK simulator verifies private object metadata, signed URLs and soft de
   assert.equal(info.contentType, "image/png");
   const putUrl = await createB2UploadUrl(context, "media/test-user/post/another.png", "image/png", 900);
   const getUrl = await createB2DownloadUrl(context, key, 3600);
-  assert.match(putUrl, /^https:\/\//);
-  assert.match(getUrl, /^https:\/\//);
-  assert.ok(getUrl.includes("X-Amz-Expires=3600"));
+  assert.match(String(putUrl), /^https:\/\//);
+  assert.match(String(getUrl), /^https:\/\//);
+  assert.ok(String(getUrl).includes("X-Amz-Expires=3600"));
   await hideB2Object(context, key);
   await assert.rejects(() => inspectB2Object(context, key));
 });
