@@ -114,6 +114,7 @@ export function createSanadApiClient(options: {
     heartbeatPresence: () => request("/api/v1/me/presence", { method: "PUT" }),
     getPresence: (userIds: string[]) => request("/api/v1/presence?userIds=" + encodeURIComponent(userIds.join(","))),
     listNotifications: () => request("/api/v1/notifications"),
+    createNotification: (notification: { recipientId: string; type: "profile_follow" | "social_like" | "social_comment" | "social_share" | "listing_like" | "reply_like" | "question_follow" | "question_answer" | "message"; targetType: "profile" | "social_post" | "listing" | "reply" | "conversation"; targetId: string; title: string; body: string }) => request("/api/v1/notifications", { method: "POST", body: JSON.stringify(notification) }),
     markNotificationRead: (notificationId: string) => request("/api/v1/notifications/" + encodeURIComponent(notificationId) + "/read", { method: "PATCH" }),
     markAllNotificationsRead: () => request("/api/v1/notifications/read-all", { method: "POST" }),
     listCollaborations: () => request("/api/v1/collaborations"),
