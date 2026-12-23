@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   verify-firebase-access:
@@ -40,6 +40,43 @@ jobs:
             -H "Authorization: Bearer ${ACCESS_TOKEN}" \
             "https://firebase.googleapis.com/v1beta1/projects/sanad-cb730/webApps?pageSize=30")"
           echo "$response" | python -c 'import json,sys; d=json.load(sys.stdin); apps=d.get("apps", []); print("Firebase Web Apps found:", len(apps)); [print("Registered app:", a.get("displayName", "unnamed"), "| appId:", a.get("appId", "not returned")) for a in apps]; sys.exit(0 if apps else "No Firebase Web App is registered.")'
+
+      - name: Generate and commit the public Firebase Web App config
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          ACCESS_TOKEN="$(gcloud auth print-access-token)"
+          APPS_JSON="$(curl --fail-with-body --silent --show-error \
+            -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+            "https://firebase.googleapis.com/v1beta1/projects/sanad-cb730/webApps?pageSize=30")"
+          APP_ID="$(printf '%s' "${APPS_JSON}" | python -c 'import json,sys; d=json.load(sys.stdin); apps=d.get("apps",[]); print(next((a.get("appId","") for a in apps if a.get("displayName")=="SANAD"), ""))')"
+          if [ -z "${APP_ID}" ]; then
+            echo "Registered SANAD Web App not found; refusing to write incomplete browser config."
+            exit 1
+          fi
+          CONFIG_JSON="$(curl --fail-with-body --silent --show-error \
+            -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+            "https://firebase.googleapis.com/v1beta1/projects/sanad-cb730/webApps/${APP_ID}/config")"
+          PUBLIC_CONFIG="$(printf '%s' "${CONFIG_JSON}" | python -c 'import json,sys; d=json.load(sys.stdin); required=("apiKey","authDomain","projectId","appId","messagingSenderId"); assert all(isinstance(d.get(k),str) and d[k] for k in required), "Firebase public config is incomplete"; print(json.dumps({k:d.get(k,"") for k in (*required,"storageBucket")},separators=(",",":")) )')"
+          python - "${PUBLIC_CONFIG}" <<'PY'
+          import json, sys
+          config = json.loads(sys.argv[1])
+          assert config["projectId"] == "sanad-cb730"
+          with open("src/lib/firebase-config.public.ts", "w", encoding="utf-8") as output:
+              output.write("// Public Firebase Web App configuration. Browser-visible values only.\n")
+              output.write("export const firebaseConfig = Object.freeze(" + json.dumps(config, separators=(",", ":")) + ");\n")
+          PY
+          unset ACCESS_TOKEN APPS_JSON CONFIG_JSON PUBLIC_CONFIG
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/lib/firebase-config.public.ts
+          if git diff --cached --quiet; then
+            echo "Firebase public browser config is already current."
+          else
+            git commit -m "chore(auth): sync public Firebase Web App config"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
 
       - name: Enable only Email and Password sign-in
         shell: bash
