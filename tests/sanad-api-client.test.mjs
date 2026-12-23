@@ -115,3 +115,38 @@ test("API client preserves a caller-supplied content type and custom headers", a
   assert.equal(captured.headers.get("Content-Type"), "image/png");
   assert.equal(captured.headers.get("X-Upload-Mode"), "signed");
 });
+
+
+test("signed B2 uploads never receive the Firebase bearer token", async () => {
+  let captured;
+  let tokenCalls = 0;
+  const file = new Blob(["image-bytes"], { type: "image/png" });
+  const signedUrl = "https://s3.eu-central-003.backblazeb2.com/sanad-community-media/test.png?X-Amz-Signature=example";
+  const client = createSanadApiClient({
+    baseUrl: "https://api.example",
+    getAccessToken: async () => { tokenCalls += 1; return "firebase-id-token"; },
+    fetcher: async (url, init) => {
+      captured = { url: String(url), init };
+      return new Response(null, { status: 200 });
+    },
+  });
+  await client.uploadMedia(signedUrl, file);
+  assert.equal(captured.url, signedUrl);
+  assert.equal(captured.init.method, "PUT");
+  assert.equal(captured.init.headers.get("Content-Type"), "image/png");
+  assert.equal(captured.init.headers.get("Authorization"), null);
+  assert.equal(captured.init.credentials, "omit");
+  assert.equal(captured.init.body, file);
+  assert.equal(tokenCalls, 0);
+});
+
+test("signed B2 uploads reject insecure or malformed URLs", async () => {
+  let called = false;
+  const client = createSanadApiClient({
+    baseUrl: "https://api.example",
+    fetcher: async () => { called = true; return new Response(null, { status: 200 }); },
+  });
+  await assert.rejects(() => client.uploadMedia("http://example.com/upload", new Blob(["x"])), error => error.code === "invalid_upload_url");
+  await assert.rejects(() => client.uploadMedia("/relative-upload", new Blob(["x"])), error => error.code === "invalid_upload_url");
+  assert.equal(called, false);
+});
