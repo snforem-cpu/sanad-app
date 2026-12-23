@@ -151,7 +151,31 @@ export function createSanadApiClient(options: {
     listOwnedContentViews: () => request("/api/v1/me/content-views"),
     getMemberInsights: () => request("/api/v1/me/insights"),
     createMediaUploadIntent: (input: { purpose: "post" | "avatar" | "cover"; contentType: string; sizeBytes: number }) => request("/api/v1/media/upload-intents", { method: "POST", body: JSON.stringify(input) }),
-    uploadMedia: (uploadUrl: string, file: Blob) => request(uploadUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file }),
+    uploadMedia: async (uploadUrl: string, file: Blob): Promise<void> => {
+      let signedUrl: URL;
+      try {
+        signedUrl = new URL(uploadUrl);
+        if (signedUrl.protocol !== "https:") throw new Error("insecure-upload-url");
+      } catch {
+        throw new SanadApiError(0, "invalid_upload_url", "عنوان رفع الملف غير صالح.");
+      }
+      let response: Response;
+      try {
+        // B2 presigned URLs are self-authenticating; never attach the Firebase bearer token.
+        response = await fetcher(signedUrl, {
+          method: "PUT",
+          headers: { "Content-Type": file.type },
+          body: file,
+          cache: "no-store",
+          credentials: "omit",
+        });
+      } catch {
+        throw new SanadApiError(0, "media_upload_network_error", "تعذر الاتصال بمخزن الصور.");
+      }
+      if (!response.ok) {
+        throw new SanadApiError(response.status, "media_upload_failed", "تعذر رفع الملف إلى مخزن الصور.");
+      }
+    },
     getMediaView: (key: string) => request("/api/v1/media/view?key=" + encodeURIComponent(key)),
     attachAvatar: (intentId: string) => request("/api/v1/me/media/avatar", { method: "POST", body: JSON.stringify({ intentId }) }),
     attachCover: (intentId: string) => request("/api/v1/me/media/cover", { method: "POST", body: JSON.stringify({ intentId }) }),
