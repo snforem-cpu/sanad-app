@@ -29,6 +29,8 @@ function serializePublicProfile(row) {
     avatarId: row.avatar_id || "",
     coverId: row.cover_id || "",
     pinnedPostId: row.pinned_post_id || "",
+    phone: row.phone || "",
+    email: row.email || "",
   };
 }
 
@@ -288,6 +290,7 @@ async function updateOwnProfile(store, identity, body) {
   const city = boundedText(body.city, 100, existing?.city || "");
   const interests = boundedText(body.interests, 500, existing?.interests || "");
   const website = boundedText(body.website, 200, existing?.website || "");
+  const phone = boundedText(body.phone, 30, existing?.phone || "");
   if (!displayName) {
     return { status: 400, body: { ok: false, error: { code: "invalid_display_name", message: "يرجى إدخال الاسم المعروض." } } };
   }
@@ -295,7 +298,8 @@ async function updateOwnProfile(store, identity, body) {
       String(body.bio ?? existing?.bio ?? "").length > 500 ||
       String(body.city ?? existing?.city ?? "").length > 100 ||
       String(body.interests ?? existing?.interests ?? "").length > 500 ||
-      String(body.website ?? existing?.website ?? "").length > 200) {
+      String(body.website ?? existing?.website ?? "").length > 200 ||
+      String(body.phone ?? existing?.phone ?? "").length > 30) {
     return { status: 400, body: { ok: false, error: { code: "profile_field_too_long", message: "أحد حقول الملف الشخصي تجاوز الحد المسموح." } } };
   }
 
@@ -344,7 +348,7 @@ async function updateOwnProfile(store, identity, body) {
     "ON CONFLICT(user_id) DO UPDATE SET " +
     "username=excluded.username,display_name=excluded.display_name,bio=excluded.bio," +
     "city=excluded.city,interests=excluded.interests,website=excluded.website," +
-    "email=excluded.email,updated_at=excluded.updated_at";
+    "email=excluded.email,phone=excluded.phone,updated_at=excluded.updated_at";
   operations.push({
     sql: upsertProfileSql,
     params: [
@@ -359,7 +363,7 @@ async function updateOwnProfile(store, identity, body) {
       existing?.avatar_id || "",
       existing?.cover_id || "",
       identity.email || existing?.email || "",
-      existing?.phone || null,
+      phone || null,
       existing?.pinned_post_id || null,
       now,
     ],
