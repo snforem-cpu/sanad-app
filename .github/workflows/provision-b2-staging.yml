@@ -2,6 +2,11 @@ name: Provision existing B2 credentials to SANAD staging Worker
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - migration/architecture-map-2026-12-22
+    paths:
+      - '.github/workflows/provision-b2-staging.yml'
 
 permissions:
   contents: read
