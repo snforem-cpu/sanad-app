@@ -1,26 +1,14 @@
-name: Configure SANAD Community Safety and Collaboration
+name: Retired — legacy Appwrite integration disabled
+
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "scripts/setup-community-schema.cjs"
-      - ".github/workflows/community-schema.yml"
+
 permissions:
   contents: read
+
 jobs:
-  configure:
+  retired:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Install Appwrite server SDK
-        run: npm install --no-save --no-package-lock node-appwrite
-      - name: Configure SANAD community tables
-        env:
-          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
-          APPWRITE_PROJECT_ID: 6b263b09001dc986c50a
-          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
-        run: node scripts/setup-community-schema.cjs
+      - name: Confirm legacy integration is disabled
+        run: echo "Disabled: SANAD production now uses Firebase Authentication, the Cloudflare Worker API, D1 and Backblaze B2. This workflow intentionally performs no Appwrite requests or mutations."
