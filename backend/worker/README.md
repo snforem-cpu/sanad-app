@@ -52,6 +52,17 @@ The D1 binding remains a provisional launch choice subject to measured workload 
 The Worker currently needs only public configuration for Firebase project ID and the explicit CORS allowlist. Future media and push routes will require server-side B2 and FCM secrets. Never place B2 application keys, service-account private keys or admin secrets in frontend variables or committed files.
 
 
-## Firebase Authentication provisioning status
+## Firebase Authentication provisioning status — verified 2026-12-23
 
-The migration branch contains `firebase.json` with only the email/password provider selected. GitHub Actions authenticates to Google Cloud successfully, but the automated `firebase deploy --only auth` step is currently blocked because the Firebase project has no registered Web App and the deployment identity is not allowed to create one. Create a Web App named SANAD in Firebase Console (Project settings → General → Your apps → Add app → Web); do not enable Firebase Hosting. Then rerun the Firebase connection workflow. The existing service account's Firebase Authentication Admin role can then manage the Auth provider configuration. Email/password is not yet verified as enabled, and the browser frontend remains unconnected.
+- Firebase project: `sanad-cb730`.
+- A Firebase Web App named SANAD has been registered in the Firebase Console; Firebase Hosting was not enabled.
+- Email/Password sign-in is enabled and requires passwords. The GitHub Actions run `51278322634` completed successfully and verified the provider configuration through the Identity Toolkit Admin API.
+- The workflow uses the repository secret `FIREBASE_SERVICE_ACCOUNT_JSON`; its value must never be printed, copied into source, or exposed to the browser.
+- The browser application is **not yet connected** to Firebase Authentication. The current auth panel and multiple domain modules still call Appwrite directly. Do not replace only the auth panel: doing so would leave listings, social features, messaging, notifications, support, realtime and profile-media paths broken.
+- The separate quality run `51278322551` passed the algorithm regression tests, repository lint and static Pages build.
+
+## Current completion boundary
+
+The Worker is intentionally a small staging slice, not a complete backend. The existing tests in `tests/worker-api.test.mjs` exercise the current session/profile/username routes and security properties. The remaining work is to implement and test the complete domain API and authorization layer, B2 signing and ownership, event/outbox and realtime fallback, then migrate the frontend behind a provider-neutral adapter. Only after parity, backup/restore, security and browser tests pass may a separate production cutover be considered.
+
+Do not enable the `workers.dev` hostname, attach the frontend, alter `main`, merge the migration branch, or enable paid Cloudflare/Firebase services as part of this staging work.
