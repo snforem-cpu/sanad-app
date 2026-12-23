@@ -505,6 +505,7 @@ The migration branch source now contains:
 - Like/endorse interaction summaries and toggles, with block checks and persisted like notifications.
 - Question-follow summaries and toggles, question-only validation, block checks and persisted follow notifications.
 - Listing-based and direct conversations with unique participant pairs, participant-only message access, block enforcement, send/read/delivery timestamps, latest-message summaries, unread counts, and persisted new-message notifications.
+- Authenticated polling fallback for recent participant-scoped messages and recipient-scoped notifications; push/WebSocket delivery remains outstanding.
 - Presence heartbeat upsert and public presence lookup for bounded user-ID lists.
 - Private notification inbox, unread counts, recipient-only read updates and mark-all-read.
 - Collaboration proposals, owner acceptance, dual-party completion confirmation, cancellation, participant-scoped lists, and reviews restricted to completed offers and the requester; one review per collaboration.
