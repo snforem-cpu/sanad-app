@@ -34,22 +34,22 @@ export async function supportAction<T = unknown>(payload: Record<string, unknown
     case "admin-login":
       result = await sanadApi.adminLogin(String(payload.password || ""));
       break;
-    case "admin-list-tickets":
+    case "admin-list":
       result = await sanadApi.adminListTickets(String(payload.adminToken || ""));
       break;
-    case "admin-get-ticket":
+    case "admin-get":
       result = await sanadApi.adminGetTicket(String(payload.adminToken || ""), String(payload.ticketId || ""));
       break;
-    case "admin-update-ticket-status":
+    case "admin-status":
       result = await sanadApi.adminUpdateTicketStatus(
         String(payload.adminToken || ""), String(payload.ticketId || ""),
         payload.status as SupportStatus,
       );
       break;
-    case "admin-reply-ticket":
+    case "admin-reply":
       result = await sanadApi.adminReplyTicket(String(payload.adminToken || ""), String(payload.ticketId || ""), String(payload.body || ""));
       break;
-    case "admin-list-users":
+    case "admin-users":
       result = await sanadApi.adminListUsers(String(payload.adminToken || ""));
       break;
     default:
