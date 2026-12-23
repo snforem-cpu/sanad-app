@@ -1,3 +1,4 @@
+// [browser-auth-test] Real Chromium UI flow; SANAD API is isolated to in-memory test responses.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
