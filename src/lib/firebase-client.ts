@@ -6,7 +6,6 @@ import {
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
-  updateProfile,
   type Auth,
   type User,
 } from "firebase/auth";
@@ -50,8 +49,9 @@ export function waitForFirebaseUser(): Promise<User | null> {
 export async function registerFirebaseUser(email: string, password: string, displayName?: string): Promise<User> {
   const auth = getFirebaseAuth();
   const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
-  const name = String(displayName || "").trim().slice(0, 80);
-  if (name) await updateProfile(credential.user, { displayName: name });
+  // Keep signup to one Firebase round-trip. The display name is saved to the
+  // SANAD profile immediately after the authenticated API session is verified.
+  void displayName;
   return credential.user;
 }
 
