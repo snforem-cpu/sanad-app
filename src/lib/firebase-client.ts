@@ -38,12 +38,11 @@ export function getFirebaseCurrentUser(): User | null {
 
 export function waitForFirebaseUser(): Promise<User | null> {
   return new Promise((resolve) => {
-    let unsubscribe: (() => void) | undefined;
-    unsubscribe = onAuthStateChanged(getFirebaseAuth(), (user) => {
-      unsubscribe?.();
+    const unsubscribe = onAuthStateChanged(getFirebaseAuth(), (user) => {
+      unsubscribe();
       resolve(user);
     }, () => {
-      unsubscribe?.();
+      unsubscribe();
       resolve(null);
     });
   });
