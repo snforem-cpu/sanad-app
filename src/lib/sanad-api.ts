@@ -129,5 +129,18 @@ export function createSanadApiClient(options: {
     adminUpdateTicketStatus: (adminToken: string, ticketId: string, status: "new" | "in_progress" | "waiting_user" | "resolved" | "closed") => request("/api/v1/admin/tickets/status", { method: "POST", body: JSON.stringify({ adminToken, ticketId, status }) }),
     adminReplyTicket: (adminToken: string, ticketId: string, body: string) => request("/api/v1/admin/tickets/reply", { method: "POST", body: JSON.stringify({ adminToken, ticketId, body }) }),
     adminListUsers: (adminToken: string) => request("/api/v1/admin/users", { method: "POST", body: JSON.stringify({ adminToken }) }),
+    listSocialPosts: (filters: { ownerId?: string; limit?: number; offset?: number } = {}) => { const query = new URLSearchParams(); for (const [key,value] of Object.entries(filters)) if(value!==undefined&&value!=="") query.set(key,String(value)); return request("/api/v1/social/posts"+(query.size?"?"+query.toString():"")); },
+    createSocialPost: (body: string) => request("/api/v1/social/posts", { method: "POST", body: JSON.stringify({ body }) }),
+    updateSocialPost: (postId: string, body: string) => request("/api/v1/social/posts/" + encodeURIComponent(postId), { method: "PATCH", body: JSON.stringify({ body }) }),
+    deleteSocialPost: (postId: string) => request("/api/v1/social/posts/" + encodeURIComponent(postId), { method: "DELETE" }),
+    shareSocialPost: (postId: string, caption = "") => request("/api/v1/social/posts/" + encodeURIComponent(postId) + "/share", { method: "POST", body: JSON.stringify({ caption }) }),
+    toggleSocialLike: (postId: string) => request("/api/v1/social/posts/" + encodeURIComponent(postId) + "/like", { method: "POST" }),
+    getSocialCounts: (postIds: string[]) => request("/api/v1/social/counts?postIds=" + encodeURIComponent(postIds.join(","))),
+    listSocialComments: (postId: string) => request("/api/v1/social/posts/" + encodeURIComponent(postId) + "/comments"),
+    addSocialComment: (postId: string, body: string) => request("/api/v1/social/posts/" + encodeURIComponent(postId) + "/comments", { method: "POST", body: JSON.stringify({ body }) }),
+    toggleSocialFollow: (ownerId: string) => request("/api/v1/social/follows/" + encodeURIComponent(ownerId), { method: "POST" }),
+    getSocialFollowState: (ownerId: string) => request("/api/v1/social/profiles/" + encodeURIComponent(ownerId) + "/follow-state"),
+    listSocialFollowMembers: (ownerId: string, kind: "followers" | "following" = "followers") => request("/api/v1/social/profiles/" + encodeURIComponent(ownerId) + "/members?kind=" + kind),
+    setPinnedSocialPost: (postId: string) => request("/api/v1/me/pinned-post", { method: "PUT", body: JSON.stringify({ postId }) }),
   };
 }
