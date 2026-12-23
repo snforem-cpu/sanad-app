@@ -1,0 +1,67 @@
+name: SANAD Firebase Auth clean slate
+
+on:
+  push:
+    branches: [fix/auth-session-stability]
+    paths:
+      - ".github/workflows/clean-firebase-auth.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  clean-auth-users:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Authenticate to SANAD Firebase project
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          project_id: sanad-cb730
+      - name: Install Firebase Admin SDK
+        run: npm install --no-save --no-package-lock firebase-admin
+      - name: Delete existing Firebase Auth identities and verify empty
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { applicationDefault, initializeApp } from "firebase-admin/app";
+          import { getAuth } from "firebase-admin/auth";
+
+          const app = initializeApp({
+            credential: applicationDefault(),
+            projectId: "sanad-cb730",
+          });
+          const auth = getAuth(app);
+          let deleted = 0;
+          let pageToken;
+
+          do {
+            const page = await auth.listUsers(1000, pageToken);
+            const ids = page.users.map(user => user.uid);
+            if (ids.length) {
+              const result = await auth.deleteUsers(ids);
+              deleted += result.successCount;
+              if (result.failureCount) {
+                throw new Error("Firebase Auth deletion incomplete: " + result.failureCount + " account(s) could not be deleted.");
+              }
+            }
+            pageToken = page.pageToken;
+          } while (pageToken);
+
+          const verification = await auth.listUsers(1);
+          if (verification.users.length !== 0) {
+            throw new Error("Firebase Auth is not empty after cleanup.");
+          }
+          console.log(JSON.stringify({
+            project: "sanad-cb730",
+            deletedAccounts: deleted,
+            remainingAccounts: verification.users.length,
+            verifiedEmpty: true
+          }));
+          await app.delete();
+          NODE
