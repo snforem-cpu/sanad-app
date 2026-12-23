@@ -82,6 +82,7 @@ export function createSanadApiClient(options: {
   return {
     request,
     session: () => request("/api/v1/session"),
+    getMyProfile: () => request("/api/v1/me/profile"),
     getProfile: (userId: string) => request("/api/v1/profiles/" + encodeURIComponent(userId)),
     getProfileByUsername: (username: string) => request("/api/v1/profiles/by-username/" + encodeURIComponent(username)),
     checkUsername: (username: string) => request("/api/v1/profiles/username-availability?username=" + encodeURIComponent(username)),
