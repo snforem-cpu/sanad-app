@@ -4,6 +4,7 @@ import {
   verifyFirebaseIdToken,
   resetFirebaseJwksCacheForTests,
 } from "../backend/worker/src/auth.js";
+import { createFirebaseJwksFetcher } from "../backend/worker/src/firebase-jwks-cache.js";
 
 const PROJECT = "sanad-test-project";
 const NOW = 1_800_000_000_000;
@@ -112,6 +113,35 @@ test("Firebase JWKS network failure is reported as provider unavailable", async 
   resetFirebaseJwksCacheForTests();
   const result = await verify(await token(), { fetcher: async () => { throw new Error("offline"); } });
   assert.equal(result.reason, "provider_unavailable");
+});
+
+
+test("Firebase ID token verifies from shared D1 JWKS cache when Google is unreachable", async () => {
+  resetFirebaseJwksCacheForTests();
+  const dbRow = {
+    cache_key: "firebase-securetoken",
+    keys_json: JSON.stringify([publicJwk]),
+    fetched_at: new Date().toISOString(),
+    expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+  };
+  const db = {
+    prepare() {
+      return {
+        bind() {
+          return { first: async () => dbRow };
+        },
+      };
+    },
+  };
+  let upstreamCalls = 0;
+  const fetcher = createFirebaseJwksFetcher(db, async () => {
+    upstreamCalls += 1;
+    throw new Error("Google JWKS endpoint unavailable");
+  });
+  const result = await verifyFirebaseIdToken(await token(), PROJECT, { now: NOW, fetcher });
+  assert.equal(result.ok, true);
+  assert.equal(result.identity.uid, "firebase-user-1");
+  assert.equal(upstreamCalls, 0);
 });
 
 test("Firebase JWKS is cached until its advertised max-age expires", async () => {
