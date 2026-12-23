@@ -503,7 +503,7 @@ The migration branch source now contains:
 - Question replies with question-only validation, block enforcement, and persistent answer notifications.
 - Like/endorse interaction summaries and toggles, with block checks and persisted like notifications.
 - Question-follow summaries and toggles, question-only validation, block checks and persisted follow notifications.
-- Listing-based and direct conversations with unique participant pairs, participant-only message access, block enforcement, send/read/delivery timestamps, and persisted new-message notifications.
+- Listing-based and direct conversations with unique participant pairs, participant-only message access, block enforcement, send/read/delivery timestamps, latest-message summaries, unread counts, and persisted new-message notifications.
 - Presence heartbeat upsert and public presence lookup for bounded user-ID lists.
 - Private notification inbox, unread counts, recipient-only read updates and mark-all-read.
 - Collaboration proposals, owner acceptance, dual-party completion confirmation, cancellation, participant-scoped lists, and reviews restricted to completed offers and the requester; one review per collaboration.
@@ -521,21 +521,22 @@ The migration branch source now contains:
 - The Backblaze-maintained `@backblaze-labs/b2-sdk` 0.6.0 documentation marks Cloudflare Workers as compatible but not yet smoke-tested in its CI. The simulator test covers SDK operations; a real Worker/B2 private-bucket smoke test is still required before activation.
 - Matching client methods in `src/lib/sanad-api.ts` and expanded Worker API tests.
 
-**Important deployment boundary:** these latest listings/replies/interactions/question-follow changes are committed to the migration branch source, but have not yet been deployed to the Cloudflare Worker. The deployed staging version remains the earlier health/session/profile/username slice. No frontend screen has been switched to these endpoints yet.
+**Important deployment boundary:** all the API, matching, feed, support, admin, social and media changes listed above are committed to migration-branch source only. They have not yet been deployed to the Cloudflare Worker. The deployed staging version remains the earlier health/session/profile/username slice. No frontend screen has been switched to these endpoints yet.
 
 ### Verification status
 
 - Earlier completed workflow run `51279018774` passed algorithm regression tests, repository lint and the GitHub Pages static export build. That run predates the new listings/replies/interactions routes and does not validate them.
-- New Worker tests have been added to `tests/worker-api.test.mjs`; the expanded suite has not yet been observed passing in a workflow run. Do not claim the new endpoints are tested until a fresh run completes.
+- The expanded suite now contains 55 Worker/API/B2 simulator tests across `tests/worker-api.test.mjs` and `tests/b2-media.test.mjs`. It has not yet been observed passing in a workflow run; the most recent successful quality run predates these additions.
 - A draft, non-mergeable migration tracking PR is open: https://github.com/snforem-cpu/sanad-app/pull/7. It is a review checkpoint only; do not merge it.
 - The preservation branch remains identical to `main`; neither has been modified by this work.
 
 ### Remaining blockers before any production cutover
 
-- Replies, interactions and question follows need fresh automated test confirmation and staging deployment/HTTP verification.
-- Implement the remaining social posts/follows/comments, direct messaging, presence, notifications lifecycle/read state, reports/blocks management, collaborations/reviews, support/admin workflows and complete feed/matching endpoints.
-- Implement B2 signed upload/read/delete with ownership, migrate avatar/cover/legacy media, and test private-bucket delivery.
-- Complete Firebase browser signup/login/session integration and migrate all frontend modules through the provider-neutral adapter; do not switch authentication alone.
+- Run the expanded automated suite and targeted lint successfully; then deploy the complete source to staging only and verify every route over HTTP.
+- Provision B2 Worker secrets without exposing them, run real Worker/private-bucket upload/read/delete smoke tests, and migrate existing avatar/cover/legacy media safely.
+- Provision the two admin Worker secrets securely and verify admin login, moderation, support reply and expiry behavior.
+- Migrate Firebase browser signup/login/session and every Appwrite-backed frontend module through the provider-neutral adapter; do not switch authentication alone.
+- Complete push/realtime fallback, support/admin analytics and moderation details, event/outbox delivery and any remaining feature-specific edge cases.
 - Run full feature parity, security, browser end-to-end, quota, backup/restore and two-fresh-account acceptance tests.
 - Keep `main`, the immutable preservation branch and the live GitHub Pages site unchanged until every blocker is closed and a separate production-cutover review is completed.
 
