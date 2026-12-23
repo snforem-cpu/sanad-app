@@ -1,5 +1,11 @@
 # SANAD Backend Migration Map — Baseline 2026-12-22
 
+## Migration implementation status — 2026-12-23
+
+The baseline below documents the original Appwrite application and remains the preservation reference. Since that baseline was recorded, the migration branch has replaced the frontend Appwrite service layer with Firebase-authenticated SANAD API adapters and removed the Appwrite SDK dependency. Existing route composition and visual components are retained. CI on commit `a67b52c335cb1c5a2a4253dac06462afd6c434ab` passed: 242 tests, zero failures, and a successful Next.js static build; migration quality checks also passed.
+
+The frontend source now calls the new API for listings, replies, interactions, community actions, collaborations, messaging/presence, notifications, social posts/comments/follows, profiles, suggestions, feed context, content views, insights, media and support/admin actions. The migration branch is not connected to a live API origin: `NEXT_PUBLIC_SANAD_API_URL` remains unset, and the deployed staging Worker still contains only the initial session/profile/username slice. B2/admin secrets and real staging end-to-end tests remain outstanding. Do not merge, enable a public Worker endpoint, or switch production traffic based on source-level CI alone.
+
 ## Purpose and preservation rules
 
 This document maps the existing SANAD application to a replaceable backend. It is not permission to redesign, simplify, remove, or rewrite existing product behavior.
@@ -7,7 +13,7 @@ This document maps the existing SANAD application to a replaceable backend. It i
 - Immutable reference commit: `0441801924e13fc14f4e48fa61a1546764c43a1f`.
 - Immutable reference branch: `preserve/sanad-final-appwrite-baseline-2026-12-22`.
 - This planning branch starts from the same commit: `migration/architecture-map-2026-12-22`.
-- No application source, visual design, routes, workflows, assets, or current production branch were changed as part of this map.
+- The original baseline map itself did not change application source. Subsequent migration implementation is isolated to this branch; the visual design, route composition and assets are preserved.
 - User records and trial content may start empty on the new backend. Product behavior and schema semantics must not be dropped.
 
 ## 1. Existing application inventory
@@ -16,7 +22,7 @@ This document maps the existing SANAD application to a replaceable backend. It i
 
 - Next.js 15.1.6, React 19, TypeScript 5.7, Tailwind CSS 3.4.
 - Static export / GitHub Pages deployment.
-- Current browser SDK dependency: `appwrite@^30.1.0`.
+- Baseline browser SDK dependency: `appwrite@^30.1.0`; this dependency has since been removed from the migration branch.
 - Current Appwrite project endpoint is configured in `src/lib/appwrite.ts`; database ID is `sanad`.
 - Client-side modules instantiate Appwrite Account, TablesDB, Functions, Storage and Realtime subscriptions.
 
