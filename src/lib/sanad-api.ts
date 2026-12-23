@@ -135,6 +135,8 @@ export function createSanadApiClient(options: {
     getMediaView: (key: string) => request("/api/v1/media/view?key=" + encodeURIComponent(key)),
     attachAvatar: (intentId: string) => request("/api/v1/me/media/avatar", { method: "POST", body: JSON.stringify({ intentId }) }),
     attachCover: (intentId: string) => request("/api/v1/me/media/cover", { method: "POST", body: JSON.stringify({ intentId }) }),
+    removeAvatar: () => request("/api/v1/me/media/avatar", { method: "DELETE" }),
+    removeCover: () => request("/api/v1/me/media/cover", { method: "DELETE" }),
     createSocialPost: (body: string, mediaIntentIds: string[] = []) => request("/api/v1/social/posts", { method: "POST", body: JSON.stringify({ body, mediaIntentIds }) }),
     updateSocialPost: (postId: string, body: string) => request("/api/v1/social/posts/" + encodeURIComponent(postId), { method: "PATCH", body: JSON.stringify({ body }) }),
     deleteSocialPost: (postId: string) => request("/api/v1/social/posts/" + encodeURIComponent(postId), { method: "DELETE" }),
