@@ -35,7 +35,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[auth-production-browser-live]')
         env:
           GITHUB_PAGES: "true"
-          NEXT_PUBLIC_SANAD_API_URL: https://sanad-api-gateway.pages.dev
+          NEXT_PUBLIC_SANAD_API_URL: https://lucky-kelpie-daa2e8.netlify.app
         run: |
           set -euo pipefail
           npm install --no-save --no-package-lock playwright
@@ -46,7 +46,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          API_BASE="https://sanad-api-gateway.pages.dev"
+          API_BASE="https://lucky-kelpie-daa2e8.netlify.app"
           RESPONSE="$(curl --fail --silent --show-error --max-time 25 "$API_BASE/health")"
           printf '%s\n' "$RESPONSE" | jq -e '.ok == true and .service == "sanad-api" and .version == "v1"'
 
