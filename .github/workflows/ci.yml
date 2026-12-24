@@ -35,7 +35,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[auth-production-browser-live]')
         env:
           GITHUB_PAGES: "true"
-          NEXT_PUBLIC_SANAD_API_URL: https://lucky-kelpie-daa2e8.netlify.app
+          NEXT_PUBLIC_SANAD_API_URL: https://sanad-api.snforem.workers.dev
         run: |
           set -euo pipefail
           npm install --no-save --no-package-lock playwright
@@ -47,7 +47,7 @@ jobs:
         run: |
           set -euo pipefail
           node --input-type=module <<'NODE'
-          const base = "https://lucky-kelpie-daa2e8.netlify.app";
+          const base = "https://sanad-api.snforem.workers.dev";
           const origin = "https://snforem-cpu.github.io";
           const health = await fetch(base + "/health", { headers: { Origin: origin }, signal: AbortSignal.timeout(25000) });
           const healthBody = await health.json().catch(() => ({}));
@@ -94,7 +94,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          API_BASE="https://lucky-kelpie-daa2e8.netlify.app"
+          API_BASE="https://sanad-api.snforem.workers.dev"
           STATUS="$(curl --silent --show-error --max-time 25 -D /tmp/sanad-register.headers -o /tmp/sanad-register.json -w "%{http_code}" \
             -X POST "$API_BASE/api/v1/auth/register" \
             -H "Origin: https://snforem-cpu.github.io" \
