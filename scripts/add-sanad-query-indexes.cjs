@@ -14,6 +14,7 @@ const definitions = [
   { tableId: "user_blocks", key: "blocker_by_index", columns: ["blockerId"], type: "key" },
   { tableId: "social_posts", key: "sharedPostId_index", columns: ["sharedPostId"], type: "key" },
   { tableId: "social_posts", key: "owner_sharedPostId_index", columns: ["ownerId", "sharedPostId"], type: "key" },
+  { tableId: "messages", key: "conversationId_createdAt_index", columns: ["conversationId", "createdAt"], type: "key" },
 ];
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
