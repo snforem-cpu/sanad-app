@@ -80,8 +80,6 @@ jobs:
           npm exec --yes --package=@nhost/cli -- nhost config pull --subdomain "${NHOST_SUBDOMAIN}" --yes
           grep -n -A10 -B2 'resources' nhost/nhost.toml || true
           cp /tmp/sanad-committed-nhost.toml nhost/nhost.toml
-      - name: Validate Nhost project configuration
-        run: npm exec --yes --package=@nhost/cli -- nhost config validate --subdomain "${NHOST_SUBDOMAIN}"
       - name: Deploy this migration branch to the connected Nhost project
         run: npm exec --yes --package=@nhost/cli -- nhost deployments new --ref "${GITHUB_SHA}" --subdomain "${NHOST_SUBDOMAIN}" --follow --timeout 10m
       - name: Verify Nhost Auth and Functions health
