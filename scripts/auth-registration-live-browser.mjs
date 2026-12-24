@@ -10,7 +10,7 @@ const root = path.resolve("out");
 const pagesOrigin = "https://snforem-cpu.github.io";
 const appUrl = pagesOrigin + "/sanad-app/";
 const apiBase = (process.env.NEXT_PUBLIC_SANAD_API_URL || "https://sanad-api-staging.snforem.workers.dev").replace(/\/$/, "");
-assert.ok(apiBase.includes("sanad-api-staging") || apiBase.includes("sanad-api-gateway.pages.dev"), "Use only the known staging Worker or production Pages gateway");
+assert.ok(apiBase.includes("sanad-api-staging") || apiBase === "https://sanad-api.snforem.workers.dev" || apiBase === "https://sanad-api-gateway.pages.dev", "Use only the known staging Worker or production SANAD API");
 await stat(path.join(root, "index.html"));
 
 const unique = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
