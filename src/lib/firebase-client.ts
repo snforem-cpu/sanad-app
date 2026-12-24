@@ -76,8 +76,13 @@ export async function logoutFirebaseUser(): Promise<void> {
 
 export async function getFirebaseAccessToken(forceRefresh = false): Promise<string | null> {
   try {
-    const user = getFirebaseAuth().currentUser;
-    return user ? await user.getIdToken(forceRefresh) : null;
+    const auth = getFirebaseAuth();
+    // Firebase may still be restoring its persisted auth state immediately after
+    // account creation or a page load. Wait for the authoritative observer result
+    // rather than sending an unauthenticated SANAD request while currentUser is null.
+    const user = auth.currentUser || await waitForFirebaseUser();
+    if (!user) return null;
+    return await user.getIdToken(forceRefresh);
   } catch {
     return null;
   }
