@@ -1,3 +1,4 @@
+// SANAD identity and sessions are owned by Cloudflare D1; no third-party auth provider.
 const PASSWORD_ITERATIONS = 310_000;
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
