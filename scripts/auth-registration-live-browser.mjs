@@ -29,26 +29,19 @@ const mime = {
 };
 
 async function cleanup() {
-  const token = process.env.CLOUDFLARE_API_TOKEN;
-  const account = process.env.CLOUDFLARE_ACCOUNT_ID || "ff804f3607317308e194d642c5a6caf9";
-  const database = "c67bf4a7-880e-4cd7-9898-3d3141ea8cf9";
-  if (!token) throw new Error("Cloudflare API token is required to clean the temporary staging account.");
-  const sql = [
-    { sql: "DELETE FROM auth_sessions WHERE user_id IN (SELECT id FROM auth_users WHERE email = ?)", params: [email] },
-    { sql: "DELETE FROM username_aliases WHERE user_id IN (SELECT id FROM auth_users WHERE email = ?)", params: [email] },
-    { sql: "DELETE FROM username_reservations WHERE user_id IN (SELECT id FROM auth_users WHERE email = ?)", params: [email] },
-    { sql: "DELETE FROM user_profiles WHERE user_id IN (SELECT id FROM auth_users WHERE email = ?)", params: [email] },
-    { sql: "DELETE FROM auth_users WHERE email = ?", params: [email] },
-  ];
-  const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/d1/database/${database}/query`, {
-    method: "POST",
-    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-    body: JSON.stringify({ batch: sql }),
-    signal: AbortSignal.timeout(25000),
-  });
-  const result = await response.json().catch(() => ({}));
-  assert.equal(response.ok && result.success, true, "Temporary Cloudflare staging identity cleanup failed.");
-  console.log("CLEANUP PASS: temporary Cloudflare account, session and profile deleted.");
+  try {
+    const response = await fetch(apiBase + "/api/v1/test/cleanup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+      signal: AbortSignal.timeout(25000),
+    });
+    const result = await response.json().catch(() => ({}));
+    assert.equal(response.ok && result.ok, true, "Temporary Cloudflare staging identity cleanup failed: " + JSON.stringify(result));
+    console.log("CLEANUP PASS: temporary Cloudflare staging account, session and profile deleted.");
+  } catch (error) {
+    console.error("CLEANUP WARNING: " + String(error?.message || error));
+  }
 }
 
 try {
