@@ -147,15 +147,27 @@ try {
 
   await page.getByRole("button", { name: /دخول/ }).first().click();
   await page.getByRole("dialog").waitFor();
-  await page.getByRole("button", { name: "تسجيل الدخول" }).first().click();
+  const loginModeTab = page.locator('form button[aria-pressed]').filter({ hasText: "تسجيل الدخول" });
+  await loginModeTab.click();
+  await page.locator('form button[aria-pressed="true"]').filter({ hasText: "تسجيل الدخول" }).waitFor();
   await page.getByLabel("البريد الإلكتروني").fill(email);
+  await page.locator('input[autocomplete="current-password"]').waitFor();
   await page.locator('input[autocomplete="current-password"]').fill(password);
+  const loginResponsePromise = page.waitForResponse(response =>
+    response.url().startsWith(apiBase) &&
+    new URL(response.url()).pathname.endsWith("/api/v1/auth/login") &&
+    response.request().method() === "POST",
+    { timeout: 20000 }
+  );
   const loginSessionResponse = page.waitForResponse(response =>
     response.url().startsWith(apiBase) &&
     new URL(response.url()).pathname.endsWith("/api/v1/session") &&
     response.status() === 200
-  );
-  await page.getByRole("button", { name: "تسجيل الدخول" }).last().click();
+  , { timeout: 20000 });
+  await page.locator("form button").last().click();
+  const loginHttp = await loginResponsePromise;
+  const loginBody = await loginHttp.json();
+  assert.equal(loginHttp.status(), 200, "Cloudflare login failed: " + JSON.stringify(loginBody));
   const sessionResponse = await loginSessionResponse;
   const sessionBody = await sessionResponse.json();
   assert.equal(sessionBody.identity?.$id, uid, "Login must restore the same Cloudflare identity");
