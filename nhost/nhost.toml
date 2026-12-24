@@ -14,3 +14,7 @@ version = 22
 [auth.signUp]
 enabled = true
 
+[auth.redirections]
+clientUrl = "https://snforem-cpu.github.io/sanad-app/"
+allowedUrls = ["https://snforem-cpu.github.io/sanad-app/"]
+
