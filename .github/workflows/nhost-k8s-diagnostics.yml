@@ -1,0 +1,24 @@
+name: Read SANAD Nhost Kubernetes deployment diagnostics
+on:
+  push:
+    branches: [migration/nhost-backend]
+    paths:
+      - ".github/workflows/nhost-k8s-diagnostics.yml"
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      NHOST_PAT: ${{ secrets.NHOST_PAT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read Nhost deployment log records
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm exec --yes --package=@nhost/cli -- nhost cloud graphql request 'query { deploymentLogs(limit: 100, order_by: {createdAt: desc}, where: {deploymentId: {_eq: "3dc2fbac-2f1c-46be-a9b8-05c41032af9b"}}) { id deploymentId message createdAt } }'
