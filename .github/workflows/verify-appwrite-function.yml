@@ -7,7 +7,7 @@ on:
       - ".github/workflows/verify-appwrite-function.yml"
   workflow_dispatch:
   workflow_run:
-    workflows: ["Deploy SANAD Message Push Function"]
+    workflows: ["Deploy SANAD Message Push Function", "Configure Appwrite TablesDB"]
     types: [completed]
     branches: [main]
 
