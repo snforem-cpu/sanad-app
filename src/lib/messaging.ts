@@ -121,7 +121,7 @@ export async function listMyConversations(): Promise<Conversation[]> {
 export async function listMessages(conversationId: string): Promise<DirectMessage[]> {
   await appwriteAccount.get();
   await runMessagingAction({ action: "mark-read", conversationId });
-  const refreshed = await db.listRows<MessageRow>({ databaseId: DATABASE_ID, tableId: MESSAGES, queries: [Query.equal("conversationId", [conversationId]), Query.limit(100)] });
+  const refreshed = await db.listRows<MessageRow>({ databaseId: DATABASE_ID, tableId: MESSAGES, queries: [Query.equal("conversationId", [conversationId]), Query.orderDesc("createdAt"), Query.limit(100)] });
   return refreshed.rows.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)).map(toMessage);
 }
 
@@ -166,5 +166,5 @@ export async function getConversationPresence(userIds:string[]):Promise<Record<s
  try {const r=await db.listRows<Models.Row & PresenceRecord>({databaseId:DATABASE_ID,tableId:PRESENCE_TABLE,queries:[Query.equal("userId",ids),Query.limit(100)]});return Object.fromEntries(r.rows.map(x=>[x.userId,{userId:x.userId,lastSeenAt:x.lastSeenAt}]));}catch{return {};}
 }
 export async function listLatestMessages(conversationIds:string[]):Promise<Record<string,DirectMessage>> {
- const ids=[...new Set(conversationIds.filter(Boolean))];const rows=await Promise.all(ids.map(async id=>{try{const r=await db.listRows<MessageRow>({databaseId:DATABASE_ID,tableId:MESSAGES,queries:[Query.equal("conversationId",[id]),Query.limit(100)]});const latest=[...r.rows].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt))[0];return latest?[id,toMessage(latest)] as const:null;}catch{return null;}}));return Object.fromEntries(rows.filter((x):x is readonly [string,DirectMessage]=>Boolean(x)));
+ const ids=[...new Set(conversationIds.filter(Boolean))];const rows=await Promise.all(ids.map(async id=>{try{const r=await db.listRows<MessageRow>({databaseId:DATABASE_ID,tableId:MESSAGES,queries:[Query.equal("conversationId",[id]),Query.orderDesc("createdAt"),Query.limit(1)]});const latest=r.rows[0];return latest?[id,toMessage(latest)] as const:null;}catch{return null;}}));return Object.fromEntries(rows.filter((x):x is readonly [string,DirectMessage]=>Boolean(x)));
 }
