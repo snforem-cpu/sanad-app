@@ -30,7 +30,7 @@ test("different cities match remotely only when both sides allow remote work", (
   assert.equal(rankMatches(source, [incompatible]).length, 0);
 });
 
-test("followed creators and followed listings improve match ranking", () => {
+test("followed creators and viewed listings improve match ranking", () => {
   const source = listing();
   const ordinary = listing({ id: "b", kind: "offer", postType: "offer", ownerId: "other" });
   const followed = listing({ id: "c", kind: "offer", postType: "offer", ownerId: "followed" });
