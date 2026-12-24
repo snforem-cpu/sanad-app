@@ -16,8 +16,8 @@ test("API client attaches the Nhost bearer token without exposing it in the URL"
   assert.equal(result.ok, true);
   assert.equal(new URL(captured.url).pathname, "/api");
   assert.equal(new URL(captured.url).searchParams.get("path"), "/api/v1/session");
-  assert.equal(captured.init.headers.get("Authorization"), "Bearer firebase-id-token");
-  assert.equal(captured.url.includes("firebase-id-token"), false);
+  assert.equal(captured.init.headers.get("Authorization"), "Bearer nhost-access-token");
+  assert.equal(captured.url.includes("nhost-access-token"), false);
 });
 
 test("API client uses no-store and omits cookie credentials", async () => {
