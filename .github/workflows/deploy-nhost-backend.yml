@@ -91,7 +91,7 @@ jobs:
         run: |
           set -euo pipefail
           value="$(openssl rand -hex 32)"
-          printf "GRAFANA_ADMIN_PASSWORD = '%s'\\n" "$value" > .secrets
+          printf '%s\n' "GRAFANA_ADMIN_PASSWORD = '$value'" > .secrets
           npm exec --yes --package=@nhost/cli -- nhost secrets update GRAFANA_ADMIN_PASSWORD "$value" --subdomain "${NHOST_SUBDOMAIN}"
           unset value
           test -s .secrets
