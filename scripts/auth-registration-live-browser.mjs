@@ -14,9 +14,10 @@ assert.ok(apiBase.includes("sanad-api-staging") || apiBase.includes("sanad-api-g
 await stat(path.join(root, "index.html"));
 
 const unique = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-const email = "sanad-live-browser-" + unique + "@example.com";
+const email = process.env.SANAD_AUTH_TEST_EMAIL || ("sanad-live-browser-" + unique + "@example.com");
 const password = "S4nAd!" + unique + "Aa";
 const displayName = "عضو اختبار المتصفح الحقيقي";
+console.log("BROWSER TEST EMAIL: " + email);
 let uid = "";
 let username = "";
 let browser;
