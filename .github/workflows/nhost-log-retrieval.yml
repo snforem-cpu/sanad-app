@@ -1,0 +1,26 @@
+name: SANAD Nhost failed deployment log retrieval
+on:
+  push:
+    branches: [migration/nhost-backend]
+    paths:
+      - ".github/workflows/nhost-log-retrieval.yml"
+permissions:
+  contents: read
+jobs:
+  retrieve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      NHOST_PAT: ${{ secrets.NHOST_PAT }}
+      NHOST_SUBDOMAIN: ayjmwnbhraxfkiujqlxk
+      FAILED_DEPLOYMENT_ID: 3dc2fbac-2f1c-46be-a9b8-05c41032af9b
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Retrieve Nhost deployment logs
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm exec --yes --package=@nhost/cli -- nhost deployments logs "${FAILED_DEPLOYMENT_ID}" --subdomain "${NHOST_SUBDOMAIN}" --timeout 45s
