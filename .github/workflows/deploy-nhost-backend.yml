@@ -25,6 +25,8 @@ jobs:
     env:
       NHOST_PAT: ${{ secrets.NHOST_PAT }}
       NHOST_SUBDOMAIN: ayjmwnbhraxfkiujqlxk
+      B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+      B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,19 +46,34 @@ jobs:
           npm exec --yes --package=@nhost/cli -- nhost cloud graphql schema > /tmp/cloud-schema.json
           node -e "const s=require('/tmp/cloud-schema.json'); console.log(JSON.stringify({queries:s.query?.filter(x=>/secret/i.test(x.name)),mutations:s.mutation?.filter(x=>/secret/i.test(x.name))},null,2))"
           npm exec --yes --package=@nhost/cli -- nhost secrets create --help
-      - name: Ensure Nhost Hasura JWT signing secret exists
+      - name: Ensure required Nhost service secrets exist
         shell: bash
         run: |
           set -euo pipefail
           npm exec --yes --package=@nhost/cli -- nhost secrets list --subdomain "${NHOST_SUBDOMAIN}" > /tmp/nhost-secret-names.txt
-          if grep -q "HASURA_GRAPHQL_JWT_SECRET" /tmp/nhost-secret-names.txt; then
-            echo "Nhost JWT signing secret is already configured; keeping the existing value."
-          else
-            JWT_SECRET="$(openssl rand -hex 32)"
-            npm exec --yes --package=@nhost/cli -- nhost secrets create HASURA_GRAPHQL_JWT_SECRET "${JWT_SECRET}" --subdomain "${NHOST_SUBDOMAIN}"
-            unset JWT_SECRET
-            echo "Created the missing Nhost JWT signing secret without exposing its value."
-          fi
+          ensure_random_secret() {
+            local name="$1"
+            if ! grep -q "$name" /tmp/nhost-secret-names.txt; then
+              local value
+              value="$(openssl rand -hex 32)"
+              npm exec --yes --package=@nhost/cli -- nhost secrets create "$name" "$value" --subdomain "${NHOST_SUBDOMAIN}"
+              unset value
+              echo "Created missing Nhost secret: $name"
+            fi
+          }
+          ensure_value_secret() {
+            local name="$1"
+            local value="$2"
+            if [[ -n "$value" ]] && ! grep -q "$name" /tmp/nhost-secret-names.txt; then
+              npm exec --yes --package=@nhost/cli -- nhost secrets create "$name" "$value" --subdomain "${NHOST_SUBDOMAIN}"
+              echo "Copied configured private storage credential into Nhost secret storage: $name"
+            fi
+          }
+          ensure_random_secret HASURA_GRAPHQL_JWT_SECRET
+          ensure_random_secret HASURA_GRAPHQL_ADMIN_SECRET
+          ensure_random_secret GRAFANA_ADMIN_PASSWORD
+          ensure_value_secret B2_KEY_ID "${B2_KEY_ID}"
+          ensure_value_secret B2_APPLICATION_KEY "${B2_APPLICATION_KEY}"
       - name: Inspect the linked cloud resource profile without changing the committed config
         run: |
           cp nhost/nhost.toml /tmp/sanad-committed-nhost.toml
