@@ -47,7 +47,7 @@ jobs:
           curl -fsS "${headers[@]}" "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID/variables" > /tmp/variables.json
           put_variable() {
             key="$1"; value="$2"
-            id="$(jq -r --arg key "$key" '.variables[]? | select(.key == $key) | .id' /tmp/variables.json | head -n1)"
+            id="$(jq -r --arg key "$key" '.variables[]? | select(.key == $key) | (."$id" // .id)' /tmp/variables.json | head -n1)"
             if [ -z "$id" ] || [ "$id" = "null" ]; then
               id="$(printf '%s' "$key" | tr '[:upper:]' '[:lower:]')"
               method="POST"
