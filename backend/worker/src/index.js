@@ -8,7 +8,7 @@ import { buildFeedContext } from "../../../src/lib/feed-context.ts";
 import { rankCommunityFeed, rankListingFeed, rankSocialFeed, splitTopics } from "../../../src/lib/feed-ranking.ts";
 import { rankMatches, rankProfileMatches } from "../../../src/lib/matching.ts";
 import { buildContentViewIds, isOwnerContentView, isValidContentViewInput, normalizeContentViewSource } from "../../../src/lib/content-view-rules.ts";
-import { normalizeMemberNotification } from "../../../functions/message-push/notification-rules.js";
+import { normalizeMemberNotification } from "../../../functions/_shared/message-push/notification-rules.js";
 
 const DEFAULT_ALLOWED_ORIGINS = ["https://snforem-cpu.github.io"];
 const MAX_PROFILE_BODY_BYTES = 16 * 1024;
