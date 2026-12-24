@@ -30,7 +30,7 @@ jobs:
         run: npm run build
         env:
           GITHUB_PAGES: "true"
-          NEXT_PUBLIC_SANAD_API_URL: "https://sanad-api-gateway.pages.dev"
+          NEXT_PUBLIC_SANAD_API_URL: "https://sanad-api.snforem.workers.dev"
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
