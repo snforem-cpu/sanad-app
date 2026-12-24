@@ -16,7 +16,7 @@ enabled = true
 
 [auth.redirections]
 clientUrl = "https://snforem-cpu.github.io/sanad-app/"
-allowedUrls = ["https://snforem-cpu.github.io/sanad-app/"]
+allowedUrls = ["https://snforem-cpu.github.io/sanad-app/", "https://snforem-cpu.github.io/sanad-app/verify/"]
 
 [observability.grafana]
 adminPassword = "{{ secrets.GRAFANA_ADMIN_PASSWORD }}"
