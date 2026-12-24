@@ -438,14 +438,20 @@ export async function handleRequest(request, env = {}) {
       const email = String(parsed.value.email || "").trim().toLowerCase();
       if (!email.startsWith("sanad-live-browser-") || !email.endsWith("@example.com") || !/^[a-z0-9]+$/.test(email.slice("sanad-live-browser-".length, -"@example.com".length))) return errorResponse("invalid_test_identity", "هوية الاختبار غير صالحة.", 400, cors);
       const user = await store.first("SELECT id FROM auth_users WHERE email=? COLLATE NOCASE LIMIT 1", [email]);
-      if (!user) return jsonResponse({ ok: true, deleted: false }, 200, cors);
+      const profile = await store.first("SELECT user_id FROM user_profiles WHERE email=? COLLATE NOCASE LIMIT 1", [email]);
+      const userId = user?.id || profile?.user_id;
+      if (!userId) return jsonResponse({ ok: true, deleted: false }, 200, cors);
       await store.batch([
-        { sql: "DELETE FROM auth_sessions WHERE user_id=?", params: [user.id] },
-        { sql: "DELETE FROM username_aliases WHERE user_id=?", params: [user.id] },
-        { sql: "DELETE FROM username_reservations WHERE user_id=?", params: [user.id] },
-        { sql: "DELETE FROM user_profiles WHERE user_id=?", params: [user.id] },
-        { sql: "DELETE FROM auth_users WHERE id=?", params: [user.id] },
+        { sql: "DELETE FROM auth_sessions WHERE user_id=?", params: [userId] },
+        { sql: "DELETE FROM username_aliases WHERE user_id=?", params: [userId] },
+        { sql: "DELETE FROM username_reservations WHERE user_id=?", params: [userId] },
+        { sql: "DELETE FROM user_profiles WHERE user_id=?", params: [userId] },
+        { sql: "DELETE FROM user_profiles WHERE email=? COLLATE NOCASE", params: [email] },
+        { sql: "DELETE FROM auth_users WHERE id=?", params: [userId] },
+        { sql: "DELETE FROM auth_users WHERE email=? COLLATE NOCASE", params: [email] },
       ]);
+      const remaining = await store.first("SELECT id FROM user_profiles WHERE email=? COLLATE NOCASE LIMIT 1", [email]);
+      if (remaining) throw new Error("test_account_profile_cleanup_failed");
       return jsonResponse({ ok: true, deleted: true }, 200, cors);
     }
 
