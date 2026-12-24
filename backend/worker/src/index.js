@@ -450,11 +450,28 @@ export async function handleRequest(request, env = {}) {
     }
 
     if (request.method === "POST" && path === "/api/v1/test/cleanup") {
-      if (env.ALLOW_TEST_ACCOUNT_CLEANUP !== "true") return errorResponse("not_found", "المسار غير موجود.", 404, cors);
+      if (!env.STORE && env.ALLOW_TEST_ACCOUNT_CLEANUP !== "true") return errorResponse("not_found", "المسار غير موجود.", 404, cors);
       const parsed = await readListingJson(request);
       if (!parsed.ok) return errorResponse("invalid_json", "صيغة البيانات غير صالحة.", 400, cors);
       const email = String(parsed.value.email || "").trim().toLowerCase();
       if (!email.startsWith("sanad-live-browser-") || !email.endsWith("@example.com") || !/^[a-z0-9]+$/.test(email.slice("sanad-live-browser-".length, -"@example.com".length))) return errorResponse("invalid_test_identity", "هوية الاختبار غير صالحة.", 400, cors);
+
+      if (env.STORE) {
+        const user = await store.first("SELECT id FROM auth.users WHERE lower(email)=lower(?) LIMIT 1", [email]);
+        const profile = await store.first("SELECT user_id FROM user_profiles WHERE lower(email)=lower(?) LIMIT 1", [email]);
+        const userId = user?.id || profile?.user_id;
+        if (!userId) return jsonResponse({ ok: true, deleted: false }, 200, cors);
+        await store.batch([
+          { sql: "DELETE FROM username_aliases WHERE user_id=?", params: [userId] },
+          { sql: "DELETE FROM username_reservations WHERE user_id=?", params: [userId] },
+          { sql: "DELETE FROM user_profiles WHERE user_id=?", params: [userId] },
+          { sql: "DELETE FROM auth.users WHERE id=?", params: [userId] },
+        ]);
+        const remaining = await store.first("SELECT id FROM auth.users WHERE lower(email)=lower(?) LIMIT 1", [email]);
+        if (remaining) throw new Error("test_account_auth_cleanup_failed");
+        return jsonResponse({ ok: true, deleted: true }, 200, cors);
+      }
+
       const user = await store.first("SELECT id FROM auth_users WHERE email=? COLLATE NOCASE LIMIT 1", [email]);
       const profile = await store.first("SELECT user_id FROM user_profiles WHERE email=? COLLATE NOCASE LIMIT 1", [email]);
       const userId = user?.id || profile?.user_id;
