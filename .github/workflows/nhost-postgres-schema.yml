@@ -74,11 +74,11 @@ jobs:
             END IF;
           END $$;
           INSERT INTO auth.users(id,email,display_name) VALUES ('00000000-0000-4000-8000-000000000001','smoke@sanad.invalid','SANAD Smoke Test');
-          DO $ BEGIN
+          DO $block$ BEGIN
             IF NOT EXISTS (SELECT 1 FROM public.user_profiles WHERE user_id='00000000-0000-4000-8000-000000000001') THEN
               RAISE EXCEPTION 'Nhost Auth signup did not create a SANAD profile';
             END IF;
-          END $;
+          END $block$;
           SELECT count(*) AS sanad_domain_tables
           FROM information_schema.tables
           WHERE table_schema = 'public' AND table_type = 'BASE TABLE';
