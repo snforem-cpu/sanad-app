@@ -43,8 +43,8 @@ export function bindSqlParameters(sql, params = []) {
   if (index !== params.length) throw new Error("sql-parameter-mismatch");
   // SQLite's NOCASE collation has no PostgreSQL equivalent. Convert the
   // common equality form into an explicit case-insensitive comparison.
-  output = output.replace(/([a-zA-Z_][a-zA-Z0-9_.]*)\\s*=\\s*('[^']*(?:''[^']*)*')\\s+COLLATE\\s+NOCASE/gi, "LOWER($1) = LOWER($2)");
-  output = output.replace(/\\s+COLLATE\\s+NOCASE/gi, "");
+  output = output.replace(/([a-zA-Z_][a-zA-Z0-9_.]*)\s*=\s*('[^']*(?:''[^']*)*')\s+COLLATE\s+NOCASE/gi, "LOWER($1) = LOWER($2)");
+  output = output.replace(/\s+COLLATE\s+NOCASE/gi, "");
   return output;
 }
 
