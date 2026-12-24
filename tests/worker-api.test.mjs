@@ -60,7 +60,7 @@ function env(db, extra = {}) {
     const token = Buffer.from(("sanad-test-session:" + uid).padEnd(56, "x")).toString("base64url");
     const tokenHash = createHash("sha256").update(token).digest("hex");
     db.db.prepare("INSERT OR IGNORE INTO auth_users(id,email,password_salt,password_hash,password_iterations,display_name,status,created_at,updated_at) VALUES(?,?,?,?,? ,?,'active',?,?)")
-      .run(uid, uid + "@example.test", "dGVzdA", "dGVzdA", 310000, "عضو سند", now, now);
+      .run(uid, uid + "@example.test", "dGVzdA", "dGVzdA", 100000, "عضو سند", now, now);
     db.db.prepare("INSERT OR IGNORE INTO auth_sessions(token_hash,user_id,created_at,expires_at,last_seen_at) VALUES(?,?,?,?,?)")
       .run(tokenHash, uid, now, expiry, now);
   }
