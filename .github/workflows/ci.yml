@@ -78,6 +78,22 @@ jobs:
           console.log("Production unauthenticated session check passed (HTTP 401).");
           NODE
 
+          # Safely verify production cleanup is enabled without creating or deleting an account.
+          node --input-type=module <<'NODE'
+          const base = "https://lucky-kelpie-daa2e8.netlify.app";
+          const response = await fetch(`${base}/api/v1/test/cleanup`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Origin: "https://snforem-cpu.github.io" },
+            body: JSON.stringify({ email: "sanad-live-browser-cleanup-probe@example.com" }),
+            signal: AbortSignal.timeout(25000),
+          });
+          const body = await response.json();
+          if (!response.ok || body?.ok !== true || body?.deleted !== false) {
+            throw new Error(`Production test-account cleanup is not safely enabled: HTTP ${response.status} ${JSON.stringify(body)}`);
+          }
+          console.log("Production cleanup safety probe passed; no account was created or deleted.");
+          NODE
+
       - name: Probe production registration POST relay without creating an account
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[auth-route-probe]')
         shell: bash
