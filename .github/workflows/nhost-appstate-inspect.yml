@@ -1,0 +1,24 @@
+name: Inspect SANAD Nhost app state history
+on:
+  push:
+    branches: [migration/nhost-backend]
+    paths:
+      - ".github/workflows/nhost-appstate-inspect.yml"
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      NHOST_PAT: ${{ secrets.NHOST_PAT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read SANAD app lifecycle history
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm exec --yes --package=@nhost/cli -- nhost cloud graphql request 'query { app(id: "e88903a4-fb68-4386-ac00-6062ed1c5885") { id name subdomain desiredState appStates(limit: 20, order_by: {createdAt: desc}) { id stateId message createdAt } } }'
