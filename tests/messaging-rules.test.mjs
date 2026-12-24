@@ -11,7 +11,7 @@ import {
   validateDirectTarget,
   validateListingConversationTarget,
   canMarkDelivered,
-} from "../functions/message-push/rules.js";
+} from "../functions/_shared/message-push/rules.js";
 
 test("message body normalization trims surrounding whitespace", () => {
   assert.equal(normalizeMessageBody("  مرحباً  "), "مرحباً");
@@ -72,7 +72,7 @@ test("delivery receipts reject malformed participant lists", () => {
 });
 
 test("message-push dispatcher routes mark-read and mark-delivered into the authenticated action handler", () => {
-  const source = readFileSync(fileURLToPath(new URL("../functions/message-push/index.js", import.meta.url)), "utf8");
+  const source = readFileSync(fileURLToPath(new URL("../legacy/appwrite-functions/message-push/index.js", import.meta.url)), "utf8");
   assert.match(source, /\["start-conversation", "start-direct-conversation", "send-message", "mark-delivered", "mark-read"\]\.includes\(message\?\.action\)/);
 });
 
