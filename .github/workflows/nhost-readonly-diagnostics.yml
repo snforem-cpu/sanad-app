@@ -13,27 +13,18 @@ jobs:
     env:
       NHOST_PAT: ${{ secrets.NHOST_PAT }}
       NHOST_SUBDOMAIN: ayjmwnbhraxfkiujqlxk
+      FAILED_DEPLOYMENT_ID: 3dc2fbac-2f1c-46be-a9b8-05c41032af9b
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: List Nhost deployments and extract deployment logs
+      - name: Inspect Nhost CLI log command and retrieve failed deployment logs
         shell: bash
         run: |
           set -euo pipefail
-          echo "=== DEPLOYMENT HISTORY ==="
-          npm exec --yes --package=@nhost/cli -- nhost deployments list --subdomain "${NHOST_SUBDOMAIN}"
+          echo "=== NHOST CLI LOG COMMAND HELP ==="
+          npm exec --yes --package=@nhost/cli -- nhost deployments logs --help
           echo
-          echo "=== NHOST DEPLOYMENT LOG STREAM ==="
-          npm exec --yes --package=@nhost/cli -- nhost deployments logs --subdomain "${NHOST_SUBDOMAIN}" --timeout 45s
-          echo
-          echo "=== CLOUD GRAPHQL OPERATIONS RELATED TO DEPLOYMENTS ==="
-          npm exec --yes --package=@nhost/cli -- nhost cloud graphql schema > /tmp/nhost-cloud-schema.json
-          node <<'NODE'
-          const s = require('/tmp/nhost-cloud-schema.json');
-          for (const k of ['query', 'mutation']) {
-            console.log(k.toUpperCase());
-            console.log(JSON.stringify((s[k] || []).filter(x => /deployment|appstate|app state/i.test(x.name + ' ' + (x.description || ''))), null, 2));
-          }
-          NODE
+          echo "=== FAILED DEPLOYMENT DETAILS ==="
+          npm exec --yes --package=@nhost/cli -- nhost deployments logs --deployment-id "${FAILED_DEPLOYMENT_ID}" --timeout 45s
