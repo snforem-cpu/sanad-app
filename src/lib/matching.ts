@@ -5,7 +5,7 @@ export type Match = { listing:Listing; score:number; reasons:string[] };
 
 export type MatchingContext = {
   following: Set<string>;
-  followedListings: Set<string>;
+  engagedListings: Set<string>;
   behaviorTopicWeights: Map<string, number>;
 };
 
@@ -61,9 +61,9 @@ export function rankMatches(source:Listing, candidates:Listing[], context?:Match
 
       if (context) {
         const followsOwner = !!listing.ownerId && context.following.has(listing.ownerId);
-        const followsListing = context.followedListings.has(listing.id);
+        const engagedListing = context.engagedListings.has(listing.id);
         if (followsOwner) { score += 15; reasons.push("تتابع صاحب المساهمة"); }
-        if (followsListing) { score += 15; reasons.push("سبق أن تابعت هذه المساهمة"); }
+        if (engagedListing) { score += 15; reasons.push("سبق أن شاهدت أو تفاعلت مع هذه المساهمة"); }
         weight += 30;
 
         if (context.behaviorTopicWeights.size) {
@@ -98,7 +98,7 @@ export function rankProfileMatches(profile:MemberMatchProfile, candidates:Listin
         score += 15;
         reasons.push("تتابع صاحب المساهمة");
       }
-      if (context.followedListings.has(listing.id)) {
+      if (context.engagedListings.has(listing.id)) {
         score += 10;
         reasons.push("سبق أن تابعت هذه المساهمة");
       }
