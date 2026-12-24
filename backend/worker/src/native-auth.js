@@ -95,7 +95,7 @@ export async function registerCloudflareAccount(store, input, now = Date.now()) 
   const timestamp = new Date(now).toISOString();
   const operations = [
     { sql: "INSERT INTO auth_users(id,email,password_salt,password_hash,password_iterations,display_name,status,created_at,updated_at) VALUES(?,?,?,?,?,?,'active',?,?)", params: [id,email,salt,passwordHash,PASSWORD_ITERATIONS,displayName,timestamp,timestamp] },
-    { sql: "INSERT INTO user_profiles(id,user_id,username,display_name,city,website,avatar_id,cover_id,email,created_at_value) VALUES(?,?,?,?,?,?,?,?,?,?)", params: [crypto.randomUUID(),id,username,displayName,"","","","",email,timestamp] },
+    { sql: "INSERT INTO user_profiles(id,user_id,username,display_name,city,website,avatar_id,cover_id,email) VALUES(?,?,?,?,?,?,?,?,?)", params: [crypto.randomUUID(),id,username,displayName,"","","","",email] },
     { sql: "INSERT INTO username_reservations(username,user_id,reservation_type) VALUES(?,?,'current')", params: [username,id] },
   ];
   try {
