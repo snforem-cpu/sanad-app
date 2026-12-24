@@ -131,3 +131,21 @@ jobs:
           api_response="$(curl --fail --silent --show-error --max-time 30 "${FUNCTIONS_URL}/api?path=%2Fapi%2Fv1%2Flistings")"
           node -e 'const value=JSON.parse(process.argv[1]); if (!value.ok || !Array.isArray(value.listings)) throw new Error("Nhost SANAD API smoke test returned an invalid listings response");' "${api_response}"
           echo "Nhost API and PostgreSQL query smoke test passed."
+      - name: Create and clean up a temporary Nhost Auth smoke-test account
+        shell: bash
+        run: |
+          set -euo pipefail
+          AUTH_URL="https://${NHOST_SUBDOMAIN}.auth.eu-central-1.nhost.run/v1"
+          FUNCTIONS_URL="https://${NHOST_SUBDOMAIN}.functions.eu-central-1.nhost.run/v1"
+          SMOKE_EMAIL="sanad-live-browser-${GITHUB_RUN_ID}@example.com"
+          SMOKE_PASSWORD="$(openssl rand -hex 24)"
+          cleanup_smoke_user() {
+            local payload
+            payload="$(SMOKE_EMAIL="${SMOKE_EMAIL}" node -e 'process.stdout.write(JSON.stringify({email:process.env.SMOKE_EMAIL}))')"
+            curl --fail --silent --show-error --max-time 30 -X POST "${FUNCTIONS_URL}/api?path=%2Fapi%2Fv1%2Ftest%2Fcleanup" -H "Content-Type: application/json" --data "${payload}" >/tmp/sanad-smoke-cleanup.json || true
+          }
+          trap cleanup_smoke_user EXIT
+          signup_payload="$(SMOKE_EMAIL="${SMOKE_EMAIL}" SMOKE_PASSWORD="${SMOKE_PASSWORD}" node -e 'process.stdout.write(JSON.stringify({email:process.env.SMOKE_EMAIL,password:process.env.SMOKE_PASSWORD,options:{displayName:"SANAD Deployment Check"}}))')"
+          signup_response="$(curl --fail --silent --show-error --max-time 30 -X POST "${AUTH_URL}/signup/email-password" -H "Content-Type: application/json" --data "${signup_payload}")"
+          node -e 'const value=JSON.parse(process.argv[1]); if (value.error || (!Object.prototype.hasOwnProperty.call(value,"session") && !value.user)) throw new Error("Nhost Auth did not confirm account creation");' "${signup_response}"
+          echo "Nhost Auth accepted a new account; the temporary test identity will be deleted automatically."
