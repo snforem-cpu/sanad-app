@@ -1,6 +1,6 @@
 // [browser-auth-live-test] Real Chromium signup -> real SANAD API and D1 -> logout -> login -> reload.
 // The app is served from the real GitHub Pages origin so the selected SANAD API CORS policy is exercised.
-// Only static assets are served from this CI build; Firebase Auth and SANAD API requests are real.
+// Only static assets are served from this CI build; Cloudflare Auth and SANAD API requests are real.
 import assert from "node:assert/strict";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
@@ -10,9 +10,6 @@ const root = path.resolve("out");
 const pagesOrigin = "https://snforem-cpu.github.io";
 const appUrl = pagesOrigin + "/sanad-app/";
 const apiBase = (process.env.NEXT_PUBLIC_SANAD_API_URL || "https://sanad-api-staging.snforem.workers.dev").replace(/\/$/, "");
-const firebaseConfig = await readFile("src/lib/firebase-config.public.ts", "utf8");
-const apiKey = firebaseConfig.match(/"apiKey":"([^"]+)"/)?.[1];
-assert.ok(apiKey, "Firebase public API config must be present");
 assert.ok(apiBase.includes("sanad-api-staging") || apiBase.includes("sanad-api-gateway.pages.dev"), "Use only the known staging Worker or production Pages gateway");
 await stat(path.join(root, "index.html"));
 
@@ -31,25 +28,27 @@ const mime = {
   ".json": "application/json; charset=utf-8", ".woff2": "font/woff2", ".ico": "image/x-icon",
 };
 
-async function firebase(method, body) {
-  const response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:${method}?key=${apiKey}`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+async function cleanup() {
+  const token = process.env.CLOUDFLARE_API_TOKEN;
+  const account = process.env.CLOUDFLARE_ACCOUNT_ID || "ff804f3607317308e194d642c5a6caf9";
+  const database = "c67bf4a7-880e-4cd7-9898-3d3141ea8cf9";
+  if (!token) throw new Error("Cloudflare API token is required to clean the temporary staging account.");
+  const sql = [
+    { sql: "DELETE FROM auth_sessions WHERE user_id IN (SELECT id FROM auth_users WHERE email = ?)", params: [email] },
+    { sql: "DELETE FROM username_aliases WHERE user_id IN (SELECT id FROM auth_users WHERE email = ?)", params: [email] },
+    { sql: "DELETE FROM username_reservations WHERE user_id IN (SELECT id FROM auth_users WHERE email = ?)", params: [email] },
+    { sql: "DELETE FROM user_profiles WHERE user_id IN (SELECT id FROM auth_users WHERE email = ?)", params: [email] },
+    { sql: "DELETE FROM auth_users WHERE email = ?", params: [email] },
+  ];
+  const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/d1/database/${database}/query`, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify({ batch: sql }),
     signal: AbortSignal.timeout(25000),
   });
-  const data = await response.json().catch(() => ({}));
-  assert.equal(response.ok, true, `Firebase ${method} failed: ${data.error?.message || response.status}`);
-  return data;
-}
-async function cleanup() {
-  try {
-    const signedIn = await firebase("signInWithPassword", { email, password, returnSecureToken: true });
-    await firebase("delete", { idToken: signedIn.idToken });
-    console.log("CLEANUP PASS: temporary Firebase identity deleted.");
-  } catch (error) {
-    const message = String(error.message || error);
-    if (!/EMAIL_NOT_FOUND|USER_NOT_FOUND|INVALID_LOGIN_CREDENTIALS|INVALID_ID_TOKEN/i.test(message)) throw error;
-    console.log("CLEANUP PASS: no temporary Firebase identity remains.");
-  }
+  const result = await response.json().catch(() => ({}));
+  assert.equal(response.ok && result.success, true, "Temporary Cloudflare staging identity cleanup failed.");
+  console.log("CLEANUP PASS: temporary Cloudflare account, session and profile deleted.");
 }
 
 try {
@@ -85,13 +84,13 @@ try {
 
   page.on("response", async response => {
     if (!response.url().startsWith(apiBase)) return;
-    const request = response.request();
-    const authorization = request.headers()["authorization"] || "";
-    if (!uid && authorization.startsWith("Bearer ")) {
+    const pathname = new URL(response.url()).pathname;
+    if (pathname.endsWith("/api/v1/auth/register") && response.status() === 201) {
       try {
-        const payload = JSON.parse(Buffer.from(authorization.slice(7).split(".")[1], "base64url").toString("utf8"));
-        uid = payload.user_id || payload.sub || "";
-      } catch { /* Firebase token parsing is only used to make cleanup resilient. */ }
+        const data = await response.json();
+        uid = data.identity?.$id || "";
+        username = data.profile?.username || "";
+      } catch { /* Assertions below report missing identity data. */ }
     }
   });
 
@@ -103,19 +102,19 @@ try {
   await page.locator('input[autocomplete="new-password"]').fill(password);
   await page.locator("#sanad-policy-acceptance").check();
 
-  const createProfileResponse = page.waitForResponse(response =>
+  const registrationResponse = page.waitForResponse(response =>
     response.url().startsWith(apiBase) &&
-    new URL(response.url()).pathname.endsWith("/api/v1/me/profile") &&
-    response.request().method() === "PUT" && response.status() === 200
+    new URL(response.url()).pathname.endsWith("/api/v1/auth/register") &&
+    response.request().method() === "POST" && response.status() === 201
   );
   await page.getByRole("button", { name: "إنشاء حسابي في سند" }).click();
-  const savedResponse = await createProfileResponse;
-  const savedBody = await savedResponse.json();
-  assert.equal(savedBody.ok, true, "Real staging API must accept the profile save");
-  uid = savedBody.profile?.userId || "";
-  username = savedBody.profile?.username || "";
-  assert.ok(uid, "The saved profile must contain the Firebase UID");
-  assert.ok(username, "The saved profile must contain the assigned username");
+  const registered = await (await registrationResponse).json();
+  assert.equal(registered.ok, true, "Cloudflare Auth must create the account");
+  assert.ok(registered.token, "Cloudflare Auth must return a session token");
+  uid = registered.identity?.$id || "";
+  username = registered.profile?.username || "";
+  assert.ok(uid, "The Cloudflare account must contain a stable identity");
+  assert.ok(username, "The SANAD profile must contain the assigned username");
   const publicProfile = await page.evaluate(async ({ base, name }) => {
     const response = await fetch(base + "/api/v1/profiles/by-username/" + encodeURIComponent(name), { cache: "no-store" });
     return { status: response.status, body: await response.json() };
@@ -124,7 +123,7 @@ try {
   assert.equal(publicProfile.body.profile?.userId, uid);
   await page.getByRole("dialog").waitFor({ state: "hidden", timeout: 60000 });
   await page.getByRole("button", { name: /تسجيل الخروج/ }).waitFor();
-  console.log("PASS: Chromium created a real Firebase identity; the staging Worker saved the profile and read it back from D1.");
+  console.log("PASS: Chromium created a real Cloudflare account; the staging Worker saved the profile and read it back from D1.");
 
   await page.getByRole("button", { name: /تسجيل الخروج/ }).click();
   await page.getByRole("button", { name: /دخول/ }).first().waitFor();
@@ -148,7 +147,7 @@ try {
   await page.getByRole("button", { name: "تسجيل الدخول" }).last().click();
   const sessionResponse = await loginSessionResponse;
   const sessionBody = await sessionResponse.json();
-  assert.equal(sessionBody.identity?.$id, uid, "Login must restore the same Firebase identity");
+  assert.equal(sessionBody.identity?.$id, uid, "Login must restore the same Cloudflare identity");
   assert.equal(sessionBody.profile?.userId, uid, "Login must return the saved SANAD profile");
   await page.getByRole("dialog").waitFor({ state: "hidden", timeout: 60000 });
   await page.getByRole("button", { name: /تسجيل الخروج/ }).waitFor();
@@ -162,7 +161,7 @@ try {
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: /تسجيل الخروج/ }).waitFor({ timeout: 60000 });
   const restored = await (await restoredSessionResponse).json();
-  assert.equal(restored.identity?.$id, uid, "Reload must restore the same Firebase identity");
+  assert.equal(restored.identity?.$id, uid, "Reload must restore the same Cloudflare identity");
   assert.equal(restored.profile?.userId, uid, "Reload must restore the saved SANAD profile");
   console.log("PASS: page reload restored the signed-in session and saved profile without re-registering.");
   console.log("LIVE BROWSER AUTH ROUNDTRIP PASSED");
