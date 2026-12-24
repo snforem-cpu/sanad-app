@@ -2,47 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { B2Client, BucketType } from "@backblaze-labs/b2-sdk";
 import { B2Simulator } from "@backblaze-labs/b2-sdk/simulator";
 import { handleRequest, runMediaCleanup } from "../backend/worker/src/index.js";
-import { resetFirebaseJwksCacheForTests } from "../backend/worker/src/auth.js";
-
-const PROJECT = "sanad-test-project";
 const ORIGIN = "https://snforem-cpu.github.io";
 const NOW = Date.now();
-const keyPair = await crypto.subtle.generateKey(
-  { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1,0,1]), hash: "SHA-256" },
-  true,
-  ["sign","verify"],
-);
-const publicJwk = await crypto.subtle.exportKey("jwk", keyPair.publicKey);
-publicJwk.kid = "worker-test-key";
-publicJwk.alg = "RS256";
-publicJwk.use = "sig";
-
-const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
-async function makeToken(uid = "member-1", overrides = {}) {
-  const header = encode({ alg: "RS256", typ: "JWT", kid: "worker-test-key" });
-  const payload = encode({
-    aud: PROJECT,
-    iss: "https://securetoken.google.com/" + PROJECT,
-    sub: uid,
-    user_id: uid,
-    email: uid + "@example.test",
-    name: "عضو سند",
-    email_verified: true,
-    exp: Math.floor(NOW / 1000) + 3600,
-    iat: Math.floor(NOW / 1000) - 60,
-    auth_time: Math.floor(NOW / 1000) - 120,
-    ...overrides,
-  });
-  const content = header + "." + payload;
-  const signature = await crypto.subtle.sign(
-    { name: "RSASSA-PKCS1-v1_5" }, keyPair.privateKey, new TextEncoder().encode(content),
-  );
-  return content + "." + Buffer.from(signature).toString("base64url");
-}
+const makeToken = async (uid = "member-1") => Buffer.from(("sanad-test-session:" + uid).padEnd(56, "x")).toString("base64url");
 
 class FakeD1Binding {
   constructor() {
@@ -50,6 +17,7 @@ class FakeD1Binding {
     for (const path of [
       "../backend/migrations/0001_initial.sql",
       "../backend/migrations/0002_internal_reliability.sql",
+      "../backend/migrations/0004_cloudflare_native_auth.sql",
     ]) {
       this.db.exec(readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8"));
     }
@@ -84,18 +52,19 @@ class FakeD1Binding {
   close() { this.db.close(); }
 }
 
-const originalFetch = globalThis.fetch;
-async function withFirebaseKeys(callback) {
-  resetFirebaseJwksCacheForTests();
-  globalThis.fetch = async () => new Response(JSON.stringify({ keys: [publicJwk] }), {
-    status: 200,
-    headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" },
-  });
-  try { return await callback(); }
-  finally { globalThis.fetch = originalFetch; resetFirebaseJwksCacheForTests(); }
-}
+async function withFirebaseKeys(callback) { return callback(); }
 function env(db, extra = {}) {
-  return { DB: db, FIREBASE_PROJECT_ID: PROJECT, ALLOWED_ORIGINS: ORIGIN, ...extra };
+  const now = new Date(NOW).toISOString();
+  const expiry = new Date(NOW + 60 * 60_000).toISOString();
+  for (const uid of ["member-1", "member-2", "member-3"]) {
+    const token = Buffer.from(("sanad-test-session:" + uid).padEnd(56, "x")).toString("base64url");
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    db.db.prepare("INSERT OR IGNORE INTO auth_users(id,email,password_salt,password_hash,password_iterations,display_name,status,created_at,updated_at) VALUES(?,?,?,?,? ,?,'active',?,?)")
+      .run(uid, uid + "@example.test", "dGVzdA", "dGVzdA", 310000, "عضو سند", now, now);
+    db.db.prepare("INSERT OR IGNORE INTO auth_sessions(token_hash,user_id,created_at,expires_at,last_seen_at) VALUES(?,?,?,?,?)")
+      .run(tokenHash, uid, now, expiry, now);
+  }
+  return { DB: db, ALLOWED_ORIGINS: ORIGIN, ...extra };
 }
 function request(path, options = {}) {
   return new Request("https://sanad-api.example" + path, {
@@ -145,13 +114,13 @@ test("session endpoint requires a bearer token", async () => {
   db.close();
 });
 
-test("session endpoint distinguishes missing Firebase configuration", async () => {
+test("session endpoint rejects malformed and unknown Cloudflare session tokens", async () => {
   const db = new FakeD1Binding();
   const response = await handleRequest(request("/api/v1/session", {
     headers: { Authorization: "Bearer a.b.c" },
-  }), env(db, { FIREBASE_PROJECT_ID: "" }));
-  assert.equal(response.status, 503);
-  assert.equal((await response.json()).error.code, "auth_provider_unavailable");
+  }), env(db));
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).error.code, "unauthenticated");
   db.close();
 });
 
