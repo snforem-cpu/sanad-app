@@ -60,3 +60,31 @@ jobs:
           fi
           echo "SANAD Nhost Auth service is healthy (HTTP 200)."
           cat auth-health.json
+
+      - name: Verify SANAD Hasura service health
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://ayjmwnbhraxfkiujqlxk.hasura.eu-central-1.nhost.run/healthz"
+          STATUS="$(curl --silent --show-error --output hasura-health.json --write-out '%{http_code}' --max-time 20 "$URL")"
+          if [ "$STATUS" != "200" ]; then
+            echo "::error::Nhost Hasura health check returned HTTP $STATUS."
+            cat hasura-health.json
+            exit 1
+          fi
+          echo "SANAD Nhost Hasura service is healthy (HTTP 200)."
+          cat hasura-health.json
+
+      - name: Verify SANAD Functions service health
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://ayjmwnbhraxfkiujqlxk.functions.eu-central-1.nhost.run/v1/health"
+          STATUS="$(curl --silent --show-error --output functions-health.json --write-out '%{http_code}' --max-time 20 "$URL")"
+          if [ "$STATUS" != "200" ]; then
+            echo "::error::Nhost Functions health check returned HTTP $STATUS."
+            cat functions-health.json
+            exit 1
+          fi
+          echo "SANAD Nhost Functions service is healthy (HTTP 200)."
+          cat functions-health.json
