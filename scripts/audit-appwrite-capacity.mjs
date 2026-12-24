@@ -1,3 +1,4 @@
+// Re-run the read-only schema snapshot after additive index changes.
 const endpoint = (process.env.APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1").replace(/\/$/, "");
 const projectId = process.env.APPWRITE_PROJECT_ID || "6b2d2fbc00318dc7526e";
 const apiKey = process.env.APPWRITE_API_KEY || "";
