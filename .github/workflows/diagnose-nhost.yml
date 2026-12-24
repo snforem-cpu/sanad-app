@@ -1,0 +1,35 @@
+name: Diagnose SANAD Nhost deployment
+on:
+  push:
+    branches: [migration/nhost-backend]
+    paths:
+      - ".github/workflows/diagnose-nhost.yml"
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      NHOST_PAT: ${{ secrets.NHOST_PAT }}
+      NHOST_SUBDOMAIN: ayjmwnbhraxfkiujqlxk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Inspect Nhost Cloud deployment and app-state query schema
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm exec --yes --package=@nhost/cli -- nhost cloud graphql schema --search "deployment" > /tmp/deployment-schema.json
+          npm exec --yes --package=@nhost/cli -- nhost cloud graphql schema --search "app state" > /tmp/app-state-schema.json
+          npm exec --yes --package=@nhost/cli -- nhost cloud graphql schema --depth 4 app getDeploymentLogs > /tmp/detail-schema.graphql
+          echo "=== DEPLOYMENT OPERATIONS ==="
+          cat /tmp/deployment-schema.json
+          echo
+          echo "=== APP STATE OPERATIONS ==="
+          cat /tmp/app-state-schema.json
+          echo
+          echo "=== APP / DEPLOYMENT LOG DETAIL SCHEMA ==="
+          cat /tmp/detail-schema.graphql
