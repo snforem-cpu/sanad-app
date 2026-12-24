@@ -15,7 +15,7 @@ const filters: {id:Filter;label:string;icon:typeof Search}[] = [
  {id:"questions",label:"الأسئلة",icon:MessageCircleQuestion},{id:"requests",label:"طلبات المساعدة",icon:HandHeart},{id:"offers",label:"عروض الخدمات",icon:BriefcaseBusiness},
 ];
 const clean=(value:string)=>value.toLocaleLowerCase("ar").normalize("NFKC").replace(/[ًٌٍَُِّْـ]/g,"").trim();
-const matchesHashtag=(body:string,tag:string)=>{const escaped=tag.replace(/[.*+?^${}()|[\\]\\]/g,"\\const clean=(value:string)=>value.toLocaleLowerCase("ar").normalize("NFKC").replace(/[ًٌٍَُِّْـ]/g,"").trim();");return new RegExp(`(^|[^\\p{L}\\p{N}_])#${escaped}(?![\\p{L}\\p{N}_])`,"iu").test(body);};
+const matchesHashtag=(body:string,tag:string)=>(body.match(/#[\p{L}\p{N}_]{2,}/gu)||[]).some(value=>value.slice(1).toLocaleLowerCase("ar")===tag.toLocaleLowerCase("ar"));
 function extractUsername(value:string){
  const match=value.match(/(?:[?&]username=)([^&#]+)/i);
  if(match)return decodeURIComponent(match[1]).replace(/^@/,"");
