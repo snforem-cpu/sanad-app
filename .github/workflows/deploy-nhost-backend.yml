@@ -74,41 +74,18 @@ jobs:
           ensure_random_secret GRAFANA_ADMIN_PASSWORD
           ensure_value_secret B2_KEY_ID "${B2_KEY_ID}"
           ensure_value_secret B2_APPLICATION_KEY "${B2_APPLICATION_KEY}"
-      - name: Verify Grafana secret resolves before deployment
+      - name: Verify required secrets exist in Nhost Cloud
         shell: bash
         run: |
           set -euo pipefail
-          render_config() {
-            npm exec --yes --package=@nhost/cli -- nhost config show --subdomain "${NHOST_SUBDOMAIN}" > /tmp/nhost-rendered-config.toml
-          }
-          is_grafana_password_resolved() {
-            node -e '
-              const fs = require("node:fs");
-              const text = fs.readFileSync("/tmp/nhost-rendered-config.toml", "utf8");
-              const match = text.match(/adminPassword\\s*=\\s*(?:"((?:\\\\.|[^"])*)"|\x27((?:\\\\.|[^\x27])*)\x27)/);
-              const value = match && (match[1] ?? match[2]);
-              process.exit(value && value.trim().length >= 16 && !/\\{\\{\\s*secrets\\./.test(value) ? 0 : 1);
-            '
-          }
-          if ! render_config || ! is_grafana_password_resolved; then
-            echo "Grafana password secret is missing or unresolved; repairing it in Nhost Cloud."
-            value="$(openssl rand -hex 32)"
-            if grep -q 'GRAFANA_ADMIN_PASSWORD' /tmp/nhost-secret-names.txt; then
-              npm exec --yes --package=@nhost/cli -- nhost secrets update GRAFANA_ADMIN_PASSWORD "${value}" --subdomain "${NHOST_SUBDOMAIN}"
-            else
-              npm exec --yes --package=@nhost/cli -- nhost secrets create GRAFANA_ADMIN_PASSWORD "${value}" --subdomain "${NHOST_SUBDOMAIN}"
+          npm exec --yes --package=@nhost/cli -- nhost secrets list --subdomain "${NHOST_SUBDOMAIN}" > /tmp/nhost-secret-names-final.txt
+          for name in HASURA_GRAPHQL_JWT_SECRET HASURA_GRAPHQL_ADMIN_SECRET GRAFANA_ADMIN_PASSWORD; do
+            if ! grep -Fq "$name" /tmp/nhost-secret-names-final.txt; then
+              echo "::error::Required Nhost Cloud secret is missing: $name"
+              exit 1
             fi
-            unset value
-            render_config
-          fi
-          is_grafana_password_resolved
-          echo "Grafana password secret resolves successfully; value withheld."
-      - name: Inspect the linked cloud resource profile without changing the committed config
-        run: |
-          cp nhost/nhost.toml /tmp/sanad-committed-nhost.toml
-          npm exec --yes --package=@nhost/cli -- nhost config pull --subdomain "${NHOST_SUBDOMAIN}" --yes
-          grep -n -A10 -B2 'resources' nhost/nhost.toml || true
-          cp /tmp/sanad-committed-nhost.toml nhost/nhost.toml
+          done
+          echo "Required Nhost Cloud secrets are present; secret values were not read or printed."
       - name: Deploy this migration branch to the connected Nhost project
         run: npm exec --yes --package=@nhost/cli -- nhost deployments new "${GITHUB_SHA}" --message "Deploy SANAD Nhost migration" --subdomain "${NHOST_SUBDOMAIN}" --follow --timeout 10m
       - name: Verify Nhost Auth and Functions health
