@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Eye, EyeOff, HeartHandshake, LockKeyhole, LogOut, Mail, ShieldCheck, UserRound, X } from "lucide-react";
 import { clearCloudflareAccessToken, getCloudflareAccessToken, setCloudflareAccessToken } from "@/lib/cloudflare-auth-client";
@@ -19,7 +19,6 @@ export default function AuthPanel() {
   const [open, setOpen] = useState(false);
   const [acceptedPolicies, setAcceptedPolicies] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const signupInProgress = useRef(false);
 
   useEffect(() => {
     const openAuth = () => {
