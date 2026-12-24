@@ -36,6 +36,12 @@ jobs:
       PGDATABASE: sanad_test
     steps:
       - uses: actions/checkout@v4
+      - name: Prepare a minimal Nhost Auth schema for isolated PostgreSQL validation
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE SCHEMA auth;
+          CREATE TABLE auth.users (id uuid PRIMARY KEY, email text NOT NULL, display_name text);
+          SQL
       - name: Apply the exact Nhost PostgreSQL migration
         run: psql -v ON_ERROR_STOP=1 -f nhost/migrations/default/1766574000000_sanad_domain_schema/up.sql
       - name: Verify domain schema and Nhost profile trigger
@@ -67,6 +73,12 @@ jobs:
               RAISE EXCEPTION 'Nhost Auth profile bootstrap trigger is missing';
             END IF;
           END $$;
+          INSERT INTO auth.users(id,email,display_name) VALUES ('00000000-0000-4000-8000-000000000001','smoke@sanad.invalid','SANAD Smoke Test');
+          DO $ BEGIN
+            IF NOT EXISTS (SELECT 1 FROM public.user_profiles WHERE user_id='00000000-0000-4000-8000-000000000001') THEN
+              RAISE EXCEPTION 'Nhost Auth signup did not create a SANAD profile';
+            END IF;
+          END $;
           SELECT count(*) AS sanad_domain_tables
           FROM information_schema.tables
           WHERE table_schema = 'public' AND table_type = 'BASE TABLE';
