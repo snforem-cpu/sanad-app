@@ -4,7 +4,7 @@ import {
   MEMBER_NOTIFICATION_TYPES,
   MEMBER_NOTIFICATION_TARGET_TYPES,
   normalizeMemberNotification,
-} from "../functions/message-push/notification-rules.js";
+} from "../functions/_shared/message-push/notification-rules.js";
 
 const valid = (overrides = {}) => ({
   recipientId: "recipient",
