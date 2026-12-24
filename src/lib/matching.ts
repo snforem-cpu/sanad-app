@@ -33,15 +33,17 @@ export function rankMatches(source:Listing, candidates:Listing[], context?:Match
     .filter(item => (item.postType ?? item.kind) !== "question" && item.kind !== source.kind && item.id !== source.id)
     .map(listing => {
       const reasons:string[] = [];
-      const sameCity = !!source.city.trim() && !!listing.city.trim() && norm(source.city) === norm(listing.city);
+      const sourceCity = (source.city || "").trim();
+      const listingCity = (listing.city || "").trim();
+      const sameCity = !!sourceCity && !!listingCity && norm(sourceCity) === norm(listingCity);
       const mutualRemote = source.remote === true && listing.remote === true;
       // Different known cities require both sides to accept remote delivery.
-      if (source.city.trim() && listing.city.trim() && !sameCity && !mutualRemote) return null;
+      if (sourceCity && listingCity && !sameCity && !mutualRemote) return null;
 
       let score = 0;
       let weight = 0;
       let locationFit = 0.5;
-      if (source.city.trim() && listing.city.trim()) locationFit = sameCity ? 1 : 0.9;
+      if (sourceCity && listingCity) locationFit = sameCity ? 1 : 0.9;
       else if (mutualRemote) locationFit = 0.85;
       score += locationFit * 55;
       weight += 55;
@@ -68,7 +70,7 @@ export function rankMatches(source:Listing, candidates:Listing[], context?:Match
           const affinity = topicAffinity(listing, context);
           score += affinity * 10;
           weight += 10;
-          if (affinity >= 0.2) reasons.push("يتوافق مع اهتماماتك وما تتفاعل معه");
+          if (affinity >= 0.2) reasons.push("يتوافق مع ما تتابعه وتشاهده وتتفاعل معه");
         }
       }
 
@@ -101,7 +103,7 @@ export function rankProfileMatches(profile:MemberMatchProfile, candidates:Listin
         reasons.push("سبق أن تابعت هذه المساهمة");
       }
       weight += 25;
-      if (context.topicWeights.size) {
+      if (context.behaviorTopicWeights.size) {
         const affinity = topicAffinity(listing, context);
         score += affinity * 10;
         weight += 10;
