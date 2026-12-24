@@ -45,7 +45,6 @@ export default function AuthPanel() {
       if (!getCloudflareAccessToken()) {
         if (active && syncId === latestSync) {
           setUser(null);
-          window.dispatchEvent(new Event("sanad-auth-changed"));
         }
         return;
       }
@@ -59,7 +58,6 @@ export default function AuthPanel() {
         if (error instanceof SanadApiError && error.status === 401) clearCloudflareAccessToken();
         if (active && syncId === latestSync) setUser(null);
       } finally {
-        if (active && syncId === latestSync) window.dispatchEvent(new Event("sanad-auth-changed"));
       }
     };
     const onAuthChanged = () => { void sync(); };
