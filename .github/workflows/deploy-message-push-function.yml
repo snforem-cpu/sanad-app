@@ -1,0 +1,35 @@
+name: Deploy SANAD Message Push Function
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "functions/message-push/**"
+      - "scripts/deploy-message-push.mjs"
+      - ".github/workflows/deploy-message-push-function.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sanad-message-push-function
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Appwrite CLI
+        run: npm install --global appwrite-cli
+      - name: Deploy and verify SANAD Message Push
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
+          APPWRITE_PROJECT_ID: 6b2d2fbc00318dc7526e
+          APPWRITE_FUNCTION_ID: 6b26a094002b222b2ef7
+        run: node scripts/deploy-message-push.mjs
