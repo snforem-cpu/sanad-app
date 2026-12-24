@@ -14,6 +14,7 @@ import { firebaseConfig } from "./firebase-config.public";
 import { createSanadApiClient } from "./sanad-api";
 
 // Firebase is the sole identity provider. Every application data module uses the authenticated SANAD Worker API client.
+// Production browser regression marker: verify the token-restoration fix end to end.
 let authInstance: Auth | null = null;
 
 function getFirebaseAuth(): Auth {
