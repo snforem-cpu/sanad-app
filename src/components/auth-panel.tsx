@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Eye, EyeOff, HeartHandshake, LockKeyhole, LogOut, Mail, ShieldCheck, UserRound, X } from "lucide-react";
-import { clearCloudflareAccessToken, getCloudflareAccessToken, setCloudflareAccessToken } from "@/lib/cloudflare-auth-client";
+import { nhost, signOutNhostSession } from "@/lib/nhost-client";
+import { generatePKCEPair } from "@nhost/nhost-js/auth";
 import { sanadApi } from "@/lib/sanad-runtime";
 import { SanadApiError } from "@/lib/sanad-api";
 
@@ -42,20 +43,18 @@ export default function AuthPanel() {
     let latestSync = 0;
     const sync = async () => {
       const syncId = ++latestSync;
-      if (!getCloudflareAccessToken()) {
-        if (active && syncId === latestSync) {
-          setUser(null);
-        }
+      const current = nhost.getUserSession();
+      if (!current?.user?.id) {
+        if (active && syncId === latestSync) setUser(null);
         return;
       }
       try {
         const session = await sanadApi.session() as { identity?: { $id?: string; email?: string; name?: string }; profile?: unknown };
         if (!session.identity?.$id || !session.profile) throw new Error("session-invalid");
         if (active && syncId === latestSync) {
-          setUser({ $id: session.identity.$id, name: session.identity.name || "عضو سند", email: session.identity.email || "" });
+          setUser({ $id: session.identity.$id, name: session.identity.name || current.user.displayName || "عضو سند", email: session.identity.email || current.user.email || "" });
         }
-      } catch (error) {
-        if (error instanceof SanadApiError && error.status === 401) clearCloudflareAccessToken();
+      } catch {
         if (active && syncId === latestSync) setUser(null);
       }
     };
@@ -92,25 +91,44 @@ export default function AuthPanel() {
     setBusyLabel(mode === "signup" ? "إنشاء حسابك في خدمة سند..." : "التحقق من بيانات الدخول...");
     setMessage("");
     try {
-      const result = mode === "signup"
-        ? await sanadApi.registerAccount({ email: email.trim(), password, displayName: displayName.trim() || "عضو سند" }) as { token?: string; identity?: { $id?: string; name?: string; email?: string } }
-        : await sanadApi.loginAccount({ email: email.trim(), password }) as { token?: string; identity?: { $id?: string; name?: string; email?: string } };
-      if (!result.token || !result.identity?.$id) throw new Error("لم تؤكد خدمة سند إنشاء جلسة الحساب.");
-      setCloudflareAccessToken(result.token);
+      if (mode === "signup") {
+        const { verifier, challenge } = await generatePKCEPair();
+        localStorage.setItem("nhost_pkce_verifier", verifier);
+        const redirectTo = new URL("/sanad-app/verify/", window.location.origin).toString();
+        const result = await nhost.auth.signUpEmailPassword({
+          email: email.trim(),
+          password,
+          options: { displayName: displayName.trim() || "عضو سند", redirectTo },
+          codeChallenge: challenge,
+        });
+        const createdSession = result.body?.session;
+        if (!createdSession) {
+          setMessage("تم إنشاء حسابك بنجاح. أرسلنا رابط تأكيد إلى بريدك الإلكتروني؛ افتحه لإكمال تفعيل الحساب وتسجيل الدخول.");
+          setPassword("");
+          setAcceptedPolicies(false);
+          return;
+        }
+      } else {
+        const result = await nhost.auth.signInEmailPassword({ email: email.trim(), password });
+        if (!result.body?.session) throw new Error("لم تُنشأ جلسة دخول. تحقق من بياناتك وحاول مجدداً.");
+      }
+
+      const current = nhost.getUserSession();
+      if (!current?.user?.id) throw new Error("لم تؤكد خدمة Nhost إنشاء جلسة الحساب.");
       setBusyLabel("التحقق من ملفك الشخصي...");
       const session = await sanadApi.session() as { identity?: { $id?: string; email?: string; name?: string }; profile?: unknown };
-      if (session.identity?.$id !== result.identity.$id || !session.profile) {
-        clearCloudflareAccessToken();
+      if (session.identity?.$id !== current.user.id || !session.profile) {
+        nhost.clearSession();
         throw new Error("لم يكتمل تأكيد حسابك وملفك الشخصي في قاعدة بيانات سند.");
       }
-      setUser({ $id: session.identity.$id, name: session.identity.name || "عضو سند", email: session.identity.email || email.trim() });
+      setUser({ $id: current.user.id, name: session.identity.name || current.user.displayName || "عضو سند", email: session.identity.email || current.user.email || email.trim() });
       window.dispatchEvent(new Event("sanad-auth-changed"));
       setMessage(mode === "signup" ? "تم إنشاء حسابك وحفظ ملفك الشخصي في سند." : "تم تسجيل الدخول بنجاح.");
       setPassword("");
       setAcceptedPolicies(false);
       setOpen(false);
     } catch (error) {
-      clearCloudflareAccessToken();
+      nhost.clearSession();
       setUser(null);
       window.dispatchEvent(new Event("sanad-auth-changed"));
       setMessage(error instanceof Error ? error.message : "تعذر إكمال العملية. تحقق من البيانات وحاول مرة أخرى.");
@@ -123,12 +141,12 @@ export default function AuthPanel() {
   async function signOut() {
     setBusy(true);
     try {
-      await sanadApi.logoutAccount();
+      await signOutNhostSession();
       setMessage("تم تسجيل الخروج.");
     } catch {
+      nhost.clearSession();
       setMessage("تم إنهاء الجلسة على هذا الجهاز. تعذر تأكيد إبطالها على الخادم بسبب انقطاع الاتصال.");
     } finally {
-      clearCloudflareAccessToken();
       setUser(null);
       window.dispatchEvent(new Event("sanad-auth-changed"));
       setBusy(false);
