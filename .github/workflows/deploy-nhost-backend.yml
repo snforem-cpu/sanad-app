@@ -90,7 +90,7 @@ jobs:
       - name: Ensure stable Hasura secrets are stored in GitHub and Nhost
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.NHOST_PAT }}
+          GH_TOKEN: ${{ github.token }}
           SANAD_JWT_SECRET: ${{ secrets.SANAD_JWT_SECRET }}
           SANAD_HASURA_ADMIN_SECRET: ${{ secrets.SANAD_HASURA_ADMIN_SECRET }}
         run: |
@@ -118,6 +118,7 @@ jobs:
                 });
                 if (!response.ok) throw new Error('Cannot persist ' + name + ' in GitHub Actions: HTTP ' + response.status);
               }
+              console.log('::add-mask::' + value);
               fs.appendFileSync(process.env.GITHUB_ENV, envName + '=' + value + '\n');
               fs.appendFileSync('.secrets', fileName + " = '" + value + "'\n");
             }
@@ -137,7 +138,7 @@ jobs:
         run: |
           set -euo pipefail
           value="$(openssl rand -hex 32)"
-          printf '%s\n' "GRAFANA_ADMIN_PASSWORD = '$value'" > .secrets
+          printf '%s\n' "GRAFANA_ADMIN_PASSWORD = '$value'" >> .secrets
           npm exec --yes --package=@nhost/cli -- nhost secrets update GRAFANA_ADMIN_PASSWORD "$value" --subdomain "${NHOST_SUBDOMAIN}"
           unset value
           test -s .secrets
