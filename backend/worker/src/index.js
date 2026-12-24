@@ -1,5 +1,4 @@
-import { verifyFirebaseIdToken } from "./auth.js";
-import { createFirebaseJwksFetcher, refreshFirebaseJwks } from "./firebase-jwks-cache.js";
+import { authenticateCloudflareSession, loginCloudflareAccount, registerCloudflareAccount, revokeCloudflareSession } from "./native-auth.js";
 import { createD1Store } from "./d1.js";
 import { bearerToken, buildCorsHeaders, errorResponse, jsonResponse, parseAllowedOrigins } from "./http.js";
 import { normalizeUsername, validateUsername } from "./username.js";
@@ -46,14 +45,12 @@ function rateLimitResponse(result, cors) {
 }
 
 async function authenticate(request, env) {
-  const token = bearerToken(request);
-  if (!token) return { ok: false, unavailable: false };
-  if (!env.FIREBASE_PROJECT_ID) return { ok: false, unavailable: true };
-  const result = await verifyFirebaseIdToken(token, env.FIREBASE_PROJECT_ID, {
-    fetcher: createFirebaseJwksFetcher(env.DB),
-  });
-  if (!result.ok) return { ok: false, unavailable: result.reason === "provider_unavailable" };
-  return { ok: true, identity: result.identity };
+  if (!env.DB) return { ok: false, unavailable: true };
+  try {
+    return await authenticateCloudflareSession(request, createD1Store(env.DB));
+  } catch {
+    return { ok: false, unavailable: true };
+  }
 }
 
 async function readJson(request) {
@@ -417,30 +414,38 @@ export async function handleRequest(request, env = {}) {
 
   try {
 
+    if (request.method === "POST" && (path === "/api/v1/auth/register" || path === "/api/v1/auth/login")) {
+      const action = path.endsWith("/register") ? "register" : "login";
+      const limited = rateLimitResponse(await enforceIpRateLimit(store, request, "auth-" + action, action === "register" ? 5 : 12, 15 * 60_000), cors);
+      if (limited) return limited;
+      const parsed = await readListingJson(request);
+      if (!parsed.ok) return errorResponse(parsed.tooLarge ? "request_too_large" : "invalid_json", parsed.tooLarge ? "حجم الطلب أكبر من المسموح." : "صيغة البيانات غير صالحة.", parsed.tooLarge ? 413 : 400, cors);
+      const result = action === "register"
+        ? await registerCloudflareAccount(store, parsed.value)
+        : await loginCloudflareAccount(store, parsed.value);
+      return jsonResponse(result.body, result.status, cors);
+    }
+
+    if (request.method === "POST" && path === "/api/v1/auth/logout") {
+      await revokeCloudflareSession(request, store);
+      return jsonResponse({ ok: true }, 200, cors);
+    }
+
     if(request.method==="GET"&&path==="/api/v1/me/profile"){
       const auth=await authenticate(request,env);if(!auth.ok)return errorResponse(auth.unavailable?"auth_provider_unavailable":"unauthenticated",auth.unavailable?"خدمة تسجيل الدخول غير متاحة مؤقتاً.":"يرجى تسجيل الدخول أولاً.",auth.unavailable?503:401,cors);
       const profile=await store.first("SELECT * FROM user_profiles WHERE user_id=? LIMIT 1",[auth.identity.uid]);
       return jsonResponse({ok:true,profile:serializeOwnProfile(profile)},200,cors);
     }
     if (request.method === "GET" && path === "/api/v1/session") {
-      const ipLimit = await enforceIpRateLimit(store, request, "session", 60, 60_000);
-      const ipLimited = rateLimitResponse(ipLimit, cors);
+      const ipLimited = rateLimitResponse(await enforceIpRateLimit(store, request, "session", 60, 60_000), cors);
       if (ipLimited) return ipLimited;
       const auth = await authenticate(request, env);
-      if (!auth.ok) {
-        return errorResponse(auth.unavailable ? "auth_provider_unavailable" : "unauthenticated",
-          auth.unavailable ? "خدمة تسجيل الدخول غير متاحة مؤقتاً." : "يرجى تسجيل الدخول أولاً.",
-          auth.unavailable ? 503 : 401, cors);
-      }
-      const userLimit = await enforceUserRateLimit(store, auth.identity.uid, "session", 120, 60_000);
-      const userLimited = rateLimitResponse(userLimit, cors);
+      if (!auth.ok) return errorResponse(auth.unavailable ? "database_unavailable" : "unauthenticated",
+        auth.unavailable ? "خدمة سند غير متاحة مؤقتاً." : "يرجى تسجيل الدخول أولاً.", auth.unavailable ? 503 : 401, cors);
+      const userLimited = rateLimitResponse(await enforceUserRateLimit(store, auth.identity.uid, "session", 120, 60_000), cors);
       if (userLimited) return userLimited;
       const profile = await store.first("SELECT * FROM user_profiles WHERE user_id = ? LIMIT 1", [auth.identity.uid]);
-      return jsonResponse({
-        ok: true,
-        identity: { $id: auth.identity.uid, email: auth.identity.email, name: auth.identity.name },
-        profile: serializePublicProfile(profile),
-      }, 200, cors);
+      return jsonResponse({ ok: true, identity: { $id: auth.identity.uid, email: auth.identity.email, name: auth.identity.name }, profile: serializePublicProfile(profile) }, 200, cors);
     }
 
     if (request.method === "GET" && path === "/api/v1/profiles/username-availability") {
