@@ -72,7 +72,7 @@ const config = {
 const columnUrl = `${endpoint}/tablesdb/sanad/tables/social_posts/columns/mediaKeys`;
 let columnCheck = await fetch(columnUrl, { headers });
 if (columnCheck.status === 404) {
-  const createColumn = await fetch(`${endpoint}/tablesdb/sanad/tables/social_posts/columns/string`, {
+  const createColumn = await fetch(`${endpoint}/tablesdb/sanad/tables/social_posts/columns/varchar`, {
     method: "POST",
     headers,
     body: JSON.stringify({ key: "mediaKeys", size: 10000, required: false, default: "[]" }),
@@ -101,7 +101,7 @@ for (let attempt = 0; column.status !== "available" && attempt < 60; attempt += 
   }
   column = await refresh.json();
 }
-if (column.status !== "available" || column.type !== "string" || Number(column.size) < 10000) {
+if (column.status !== "available" || column.type !== "varchar" || Number(column.size) < 10000) {
   console.error("social_posts.mediaKeys is not an available string column with the required capacity.");
   process.exit(1);
 }
