@@ -25,7 +25,6 @@ export default async ({ req, res, log, error }) => {
     const sessionSecret = process.env.SANAD_ADMIN_SESSION_SECRET || "";
     const adminAttempts = globalThis.__sanadAdminAttempts || (globalThis.__sanadAdminAttempts = new Map());
     const supportNow = () => new Date().toISOString();
-    const supportNow = () => new Date().toISOString();
     if (message?.action === "create-notification") {
       const actorId = req.headers["x-appwrite-user-id"];
       if (!actorId) return res.json({ ok: false, error: "authentication-required" }, 401);
