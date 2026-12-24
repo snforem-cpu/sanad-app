@@ -12,19 +12,13 @@ jobs:
     timeout-minutes: 5
     env:
       NHOST_PAT: ${{ secrets.NHOST_PAT }}
-      NHOST_SUBDOMAIN: ayjmwnbhraxfkiujqlxk
-      FAILED_DEPLOYMENT_ID: 3dc2fbac-2f1c-46be-a9b8-05c41032af9b
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Read SANAD app lifecycle state and deployment logs
+      - name: Read SANAD deployment stages and run-service configuration
         shell: bash
         run: |
           set -euo pipefail
-          echo "=== SANAD APP STATE AND STATE HISTORY ==="
-          npm exec --yes --package=@nhost/cli -- nhost cloud graphql request 'query { app(id: "e88903a4-fb68-4386-ac00-6062ed1c5885") { id name subdomain desiredState appStates(limit: 20, order_by: {createdAt: desc}) { id stateId message createdAt } } }'
-          echo
-          echo "=== FAILED DEPLOYMENT LOGS ==="
-          npm exec --yes --package=@nhost/cli -- nhost deployments logs "${FAILED_DEPLOYMENT_ID}" --subdomain "${NHOST_SUBDOMAIN}" --timeout 45s
+          npm exec --yes --package=@nhost/cli -- nhost cloud graphql request 'query { app(id: "e88903a4-fb68-4386-ac00-6062ed1c5885") { id name subdomain desiredState appStates(limit: 12, order_by: {createdAt: desc}) { stateId message createdAt } deployments(limit: 8, order_by: {createdAt: desc}) { id commitSHA deploymentStatus migrationsStatus metadataStatus functionsStatus createdAt } runServices(limit: 20) { id subdomain config(resolve: true) } } }'
