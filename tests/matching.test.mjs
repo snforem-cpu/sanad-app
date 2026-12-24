@@ -10,7 +10,7 @@ const listing = (overrides = {}) => ({
   createdAt: "2026-01-01T00:00:00.000Z", ...overrides,
 });
 const context = (overrides = {}) => ({
-  following: new Set(), followedListings: new Set(), topicWeights: new Map(),
+  following: new Set(), followedListings: new Set(), behaviorTopicWeights: new Map(),
   ...overrides,
 });
 
@@ -45,7 +45,7 @@ test("view and engagement topic history influences matches without reading skill
   const relevant = listing({ id: "b", kind: "offer", postType: "offer", title: "إصلاح منزل وصيانة" , skills: [] });
   const unrelated = listing({ id: "c", kind: "offer", postType: "offer", title: "تعليم لغة", description: "دروس لغة", skills: ["كهرباء"] });
   const ranked = rankMatches(source, [unrelated, relevant], context({
-    topicWeights: new Map([["إصلاح", 12], ["منزل", 12], ["صيانة", 8]]),
+    behaviorTopicWeights: new Map([["إصلاح", 12], ["منزل", 12], ["صيانة", 8]]),
   }));
   assert.equal(ranked[0].listing.id, "b");
 });
