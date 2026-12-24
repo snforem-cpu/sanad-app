@@ -1,9 +1,9 @@
 [build]
   command = "echo 'Deploying SANAD API gateway'"
   publish = "public"
-  functions = "netlify/functions"
 
 [functions]
+  directory = "netlify/functions"
   node_bundler = "esbuild"
 
 [[redirects]]
