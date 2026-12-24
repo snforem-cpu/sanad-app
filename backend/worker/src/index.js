@@ -431,6 +431,24 @@ export async function handleRequest(request, env = {}) {
       return jsonResponse({ ok: true }, 200, cors);
     }
 
+    if (request.method === "POST" && path === "/api/v1/test/cleanup") {
+      if (env.ALLOW_TEST_ACCOUNT_CLEANUP !== "true") return errorResponse("not_found", "المسار غير موجود.", 404, cors);
+      const parsed = await readListingJson(request);
+      if (!parsed.ok) return errorResponse("invalid_json", "صيغة البيانات غير صالحة.", 400, cors);
+      const email = String(parsed.value.email || "").trim().toLowerCase();
+      if (!/^sanad-live-browser-[a-z0-9]+@example\\.com$/.test(email)) return errorResponse("invalid_test_identity", "هوية الاختبار غير صالحة.", 400, cors);
+      const user = await store.first("SELECT id FROM auth_users WHERE email=? COLLATE NOCASE LIMIT 1", [email]);
+      if (!user) return jsonResponse({ ok: true, deleted: false }, 200, cors);
+      await store.batch([
+        { sql: "DELETE FROM auth_sessions WHERE user_id=?", params: [user.id] },
+        { sql: "DELETE FROM username_aliases WHERE user_id=?", params: [user.id] },
+        { sql: "DELETE FROM username_reservations WHERE user_id=?", params: [user.id] },
+        { sql: "DELETE FROM user_profiles WHERE user_id=?", params: [user.id] },
+        { sql: "DELETE FROM auth_users WHERE id=?", params: [user.id] },
+      ]);
+      return jsonResponse({ ok: true, deleted: true }, 200, cors);
+    }
+
     if(request.method==="GET"&&path==="/api/v1/me/profile"){
       const auth=await authenticate(request,env);if(!auth.ok)return errorResponse(auth.unavailable?"auth_provider_unavailable":"unauthenticated",auth.unavailable?"خدمة تسجيل الدخول غير متاحة مؤقتاً.":"يرجى تسجيل الدخول أولاً.",auth.unavailable?503:401,cors);
       const profile=await store.first("SELECT * FROM user_profiles WHERE user_id=? LIMIT 1",[auth.identity.uid]);
