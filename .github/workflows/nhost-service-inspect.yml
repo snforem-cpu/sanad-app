@@ -17,8 +17,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Read Nhost deployment stages and service configuration
+      - name: Read SANAD deployment stages and service records
         shell: bash
         run: |
           set -euo pipefail
-          npm exec --yes --package=@nhost/cli -- nhost cloud graphql request 'query { app(id: "e88903a4-fb68-4386-ac00-6062ed1c5885") { id name subdomain desiredState appStates(limit: 12, order_by: {createdAt: desc}) { stateId message createdAt } deployments(limit: 8, order_by: {createdAt: desc}) { id commitSHA deploymentStatus migrationsStatus metadataStatus functionsStatus createdAt } runServices(limit: 20) { id subdomain config(resolve: true) } } }'
+          npm exec --yes --package=@nhost/cli -- nhost cloud graphql request 'query { app(id: "e88903a4-fb68-4386-ac00-6062ed1c5885") { id name subdomain desiredState appStates(limit: 12, order_by: {createdAt: desc}) { stateId message createdAt } deployments(limit: 8, order_by: {createdAt: desc}) { id commitSHA deploymentStatus migrationsStatus metadataStatus functionsStatus createdAt } runServices(limit: 20) { id subdomain } } __type(name: "deploymentLogs") { fields { name } } __type(name: "ConfigRunServiceConfig") { fields { name } } }'
