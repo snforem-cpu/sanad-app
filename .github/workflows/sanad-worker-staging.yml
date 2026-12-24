@@ -49,7 +49,7 @@ jobs:
       - name: Install project dependencies
         run: npm install --no-audit --no-fund
       - name: Apply D1 schema migrations to isolated staging database
-        run: npx --yes wrangler@4.176.2 d1 migrations apply sanad-app-staging --remote --config backend/worker/wrangler.staging.toml --yes
+        run: npx --yes wrangler@4.176.2 d1 migrations apply sanad-app-staging --remote --config backend/worker/wrangler.staging.toml --force
       - name: Verify Worker bundle without deploying
         run: npx --yes wrangler@4.176.2 deploy --config backend/worker/wrangler.staging.toml --dry-run
       - name: Verify private B2 upload, read, and hide operations
