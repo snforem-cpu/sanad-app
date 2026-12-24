@@ -15,8 +15,8 @@ export function getNhostSession() {
 export async function signOutNhostSession() {
   const session = nhost.getUserSession();
   try {
-    if (session?.refreshToken) {
-      await nhost.auth.signOut({ refreshToken: session.refreshToken });
+    if (session?.refreshTokenId) {
+      await nhost.auth.signOut({ refreshToken: session.refreshTokenId });
     }
   } finally {
     nhost.clearSession();
