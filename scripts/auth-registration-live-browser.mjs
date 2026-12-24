@@ -47,6 +47,10 @@ async function cleanup() {
 try {
   const page = await (browser = await chromium.launch({ headless: true })).newPage({ viewport: { width: 1280, height: 900 } });
   page.setDefaultTimeout(35000);
+  console.log("BROWSER TEST API BASE: " + apiBase);
+  page.on("requestfailed", request => { if (request.url().startsWith(apiBase)) console.error("API REQUEST FAILED: " + request.method() + " " + request.url() + " " + (request.failure()?.errorText || "")); });
+  page.on("response", response => { if (response.url().startsWith(apiBase)) console.log("API RESPONSE: " + response.status() + " " + response.request().method() + " " + new URL(response.url()).pathname); });
+  page.on("pageerror", error => console.error("PAGE ERROR: " + error.message));
 
   // Serve the freshly built static export under the exact production Pages origin.
   // API and Cloudflare traffic are deliberately NOT intercepted.
@@ -88,19 +92,26 @@ try {
   });
 
   await page.goto(appUrl, { waitUntil: "domcontentloaded" });
+  console.log("BROWSER STEP: application loaded");
   await page.getByRole("button", { name: /دخول/ }).first().click();
   await page.getByRole("dialog").waitFor();
+  console.log("BROWSER STEP: signup dialog opened");
   await page.getByLabel("الاسم المعروض").fill(displayName);
   await page.getByLabel("البريد الإلكتروني").fill(email);
   await page.locator('input[autocomplete="new-password"]').fill(password);
   await page.locator("#sanad-policy-acceptance").check();
+  console.log("BROWSER STEP: signup form completed");
 
   const registrationResponse = page.waitForResponse(response =>
     response.url().startsWith(apiBase) &&
     new URL(response.url()).pathname.endsWith("/api/v1/auth/register") &&
     response.request().method() === "POST"
-  );
+  , { timeout: 15000 }).catch(async error => {
+    const body = await page.locator("body").innerText().catch(() => "");
+    throw new Error("No Cloudflare registration response. Visible page text: " + body.slice(-1200) + " | " + error.message);
+  });
   await page.getByRole("button", { name: "إنشاء حسابي في سند" }).click();
+  console.log("BROWSER STEP: signup submit clicked");
   const registrationHttp = await registrationResponse;
   const registered = await registrationHttp.json();
   assert.equal(registrationHttp.status(), 201, "Cloudflare Auth registration failed: " + JSON.stringify(registered));
