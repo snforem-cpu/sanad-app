@@ -9,7 +9,7 @@ import {
   validateSupportTicketInput,
   isValidSupportMessageBody,
   hasActiveDuplicateReport,
-} from "../functions/message-push/support-rules.js";
+} from "../functions/_shared/message-push/support-rules.js";
 
 test("support lifecycle accepts exactly the five declared ticket statuses", () => {
   for (const status of SUPPORT_STATUSES) assert.equal(isSupportStatus(status), true);
@@ -58,7 +58,7 @@ test("duplicate reports remain blocked until the previous ticket is resolved or 
 });
 
 test("message-push handler uses the shared support validation rules", () => {
-  const source = readFileSync(fileURLToPath(new URL("../functions/message-push/index.js", import.meta.url)), "utf8");
+  const source = readFileSync(fileURLToPath(new URL("../legacy/appwrite-functions/message-push/index.js", import.meta.url)), "utf8");
   assert.match(source, /validateSupportTicketInput\(category, subject, details\)/);
   assert.match(source, /isValidSupportMessageBody\(body\)/);
   assert.match(source, /hasActiveDuplicateReport\(prior\.rows\)/);
