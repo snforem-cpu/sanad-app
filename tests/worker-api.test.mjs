@@ -64,7 +64,7 @@ function env(db, extra = {}) {
     db.db.prepare("INSERT OR IGNORE INTO auth_sessions(token_hash,user_id,created_at,expires_at,last_seen_at) VALUES(?,?,?,?,?)")
       .run(tokenHash, uid, now, expiry, now);
   }
-  return { DB: db, ALLOWED_ORIGINS: ORIGIN, ...extra };
+  return { DB: db, ALLOWED_ORIGINS: ORIGIN, DEBUG_ERRORS: true, ...extra };
 }
 function request(path, options = {}) {
   return new Request("https://sanad-api.example" + path, {
