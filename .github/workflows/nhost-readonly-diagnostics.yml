@@ -1,0 +1,39 @@
+name: Read-only SANAD Nhost diagnostics
+on:
+  push:
+    branches: [migration/nhost-backend]
+    paths:
+      - ".github/workflows/nhost-readonly-diagnostics.yml"
+permissions:
+  contents: read
+jobs:
+  diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      NHOST_PAT: ${{ secrets.NHOST_PAT }}
+      NHOST_SUBDOMAIN: ayjmwnbhraxfkiujqlxk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: List Nhost deployments and extract deployment logs
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "=== DEPLOYMENT HISTORY ==="
+          npm exec --yes --package=@nhost/cli -- nhost deployments list --subdomain "${NHOST_SUBDOMAIN}"
+          echo
+          echo "=== NHOST DEPLOYMENT LOG STREAM ==="
+          npm exec --yes --package=@nhost/cli -- nhost deployments logs --subdomain "${NHOST_SUBDOMAIN}" --timeout 45s
+          echo
+          echo "=== CLOUD GRAPHQL OPERATIONS RELATED TO DEPLOYMENTS ==="
+          npm exec --yes --package=@nhost/cli -- nhost cloud graphql schema > /tmp/nhost-cloud-schema.json
+          node <<'NODE'
+          const s = require('/tmp/nhost-cloud-schema.json');
+          for (const k of ['query', 'mutation']) {
+            console.log(k.toUpperCase());
+            console.log(JSON.stringify((s[k] || []).filter(x => /deployment|appstate|app state/i.test(x.name + ' ' + (x.description || ''))), null, 2));
+          }
+          NODE
