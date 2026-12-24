@@ -1,25 +1,38 @@
 name: Configure SANAD Admin Secrets
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/configure-support-admin.yml"]
+  workflow_run:
+    workflows: ["Deploy SANAD Message Push Function"]
+    types: [completed]
+    branches: [main]
 permissions:
   contents: read
 jobs:
   configure:
     runs-on: ubuntu-latest
     steps:
-      - name: Validate required secrets
+      - name: Validate optional admin secrets
+        id: validate
         env:
           APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
           SANAD_ADMIN_PASSWORD: ${{ secrets.SANAD_ADMIN_PASSWORD }}
           SANAD_ADMIN_SESSION_SECRET: ${{ secrets.SANAD_ADMIN_SESSION_SECRET }}
         run: |
           set -euo pipefail
+          if [ -z "$SANAD_ADMIN_PASSWORD" ] || [ -z "$SANAD_ADMIN_SESSION_SECRET" ]; then
+            echo "skip_admin=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Admin credentials are not configured in GitHub Actions; admin-only support login remains disabled."
+            exit 0
+          fi
           test -n "$APPWRITE_API_KEY" || { echo "::error::APPWRITE_API_KEY is missing"; exit 1; }
-          test -n "$SANAD_ADMIN_PASSWORD" || { echo "::error::SANAD_ADMIN_PASSWORD is missing"; exit 1; }
           test "${#SANAD_ADMIN_PASSWORD}" -ge 11 || { echo "::error::Use an admin password of at least 11 characters"; exit 1; }
-          test -n "$SANAD_ADMIN_SESSION_SECRET" || { echo "::error::SANAD_ADMIN_SESSION_SECRET is missing"; exit 1; }
           test "${#SANAD_ADMIN_SESSION_SECRET}" -ge 32 || { echo "::error::Session secret must contain at least 32 characters"; exit 1; }
+          echo "skip_admin=false" >> "$GITHUB_OUTPUT"
       - name: Store secrets as private Appwrite Function variables
+        if: steps.validate.outputs.skip_admin != 'true'
         env:
           APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
           SANAD_ADMIN_PASSWORD: ${{ secrets.SANAD_ADMIN_PASSWORD }}
