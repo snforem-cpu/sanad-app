@@ -4,7 +4,7 @@ type = "HS256"
 key = "{{ secrets.HASURA_GRAPHQL_JWT_SECRET }}"
 claims_namespace = "https://hasura.io/jwt/claims"
 
-# Secrets (including Backblaze B2 credentials) must be configured in Nhost Dashboard.
+# Sensitive values are resolved from the workspace .secrets file and Nhost Cloud Secrets.
 [postgres.resources.storage]
 capacity = 1
 
