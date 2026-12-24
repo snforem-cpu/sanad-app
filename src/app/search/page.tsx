@@ -15,6 +15,7 @@ const filters: {id:Filter;label:string;icon:typeof Search}[] = [
  {id:"questions",label:"الأسئلة",icon:MessageCircleQuestion},{id:"requests",label:"طلبات المساعدة",icon:HandHeart},{id:"offers",label:"عروض الخدمات",icon:BriefcaseBusiness},
 ];
 const clean=(value:string)=>value.toLocaleLowerCase("ar").normalize("NFKC").replace(/[ًٌٍَُِّْـ]/g,"").trim();
+const matchesHashtag=(body:string,tag:string)=>(body.match(/#[\p{L}\p{N}_]{2,}/gu)||[]).some(value=>value.slice(1).toLocaleLowerCase("ar")===tag.toLocaleLowerCase("ar"));
 function extractUsername(value:string){
  const match=value.match(/(?:[?&]username=)([^&#]+)/i);
  if(match)return decodeURIComponent(match[1]).replace(/^@/,"");
@@ -39,9 +40,10 @@ export default function SearchPage(){
     listListings(),
    ]);
    const found:Result[]=[];
-   for(const p of people){found.push({type:"people",id:p.userId,title:p.displayName||"عضو سند",body:[p.username?"@"+p.username:"",p.bio||"",p.city||""].filter(Boolean).join(" · "),href:"/sanad-app/profile/?username="+encodeURIComponent(p.username||""),ownerId:p.userId,ownerName:p.displayName||"عضو سند",avatarId:p.avatarId,city:p.city});}
-   for(const p of posts){const hay=clean([p.body,p.ownerName,p.sharedOriginal?.body||""].join(" "));if(hay.includes(needle)|| (username&&p.ownerId.toLowerCase()===username)){found.push({type:"posts",id:p.$id,title:"منشور من المجتمع",body:p.body||p.sharedOriginal?.body||"منشور مرفق بوسائط",href:"/sanad-app/community/#post-"+p.$id,ownerId:p.ownerId,ownerName:p.ownerName||"عضو سند",createdAt:p.createdAt,mediaId:p.mediaId});}}
-   for(const item of listings){const type=(item.postType??item.kind)==="question"?"questions":item.postType==="offer"?"offers":"requests";const hay=clean([item.title,item.description,item.category,...item.skills,item.ownerName||""].join(" "));if(hay.includes(needle)|| (username&&item.ownerId?.toLowerCase()===username)){found.push({type,id:item.id,title:item.title,body:item.description,href:type==="questions"?"/sanad-app/#question-"+item.id:"/sanad-app/services/#listing-"+item.id,ownerId:item.ownerId||"",ownerName:item.ownerName||"عضو سند",createdAt:item.createdAt,city:item.city,status:item.status});}}
+   const hashtag=q.startsWith("#")?q.slice(1):"";
+   if(!hashtag)for(const p of people){found.push({type:"people",id:p.userId,title:p.displayName||"عضو سند",body:[p.username?"@"+p.username:"",p.bio||"",p.city||""].filter(Boolean).join(" · "),href:"/sanad-app/profile/?username="+encodeURIComponent(p.username||""),ownerId:p.userId,ownerName:p.displayName||"عضو سند",avatarId:p.avatarId,city:p.city});}
+   for(const p of posts){const hay=clean([p.body,p.ownerName,p.sharedOriginal?.body||""].join(" "));if(hashtag?matchesHashtag([p.body,p.sharedOriginal?.body||""].join(" "),hashtag):(hay.includes(needle)|| (username&&p.ownerId.toLowerCase()===username))){found.push({type:"posts",id:p.$id,title:hashtag?"منشور يحمل #"+hashtag:"منشور من المجتمع",body:p.body||p.sharedOriginal?.body||"منشور مرفق بوسائط",href:"/sanad-app/community/#post-"+p.$id,ownerId:p.ownerId,ownerName:p.ownerName||"عضو سند",createdAt:p.createdAt,mediaId:p.mediaId});}}
+   if(!hashtag)for(const item of listings){const type=(item.postType??item.kind)==="question"?"questions":item.postType==="offer"?"offers":"requests";const hay=clean([item.title,item.description,item.category,...item.skills,item.ownerName||""].join(" "));if(hay.includes(needle)|| (username&&item.ownerId?.toLowerCase()===username)){found.push({type,id:item.id,title:item.title,body:item.description,href:type==="questions"?"/sanad-app/#question-"+item.id:"/sanad-app/services/#listing-"+item.id,ownerId:item.ownerId||"",ownerName:item.ownerName||"عضو سند",createdAt:item.createdAt,city:item.city,status:item.status});}}
    if(active){setResults(found);setSearched(true);}
   }catch{if(active){setError("تعذر تنفيذ البحث حالياً. يرجى المحاولة مرة أخرى.");setResults([]);setSearched(true);}}
   finally{if(active)setLoading(false);}})();
