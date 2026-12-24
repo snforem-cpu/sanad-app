@@ -144,6 +144,55 @@ test("session endpoint returns the verified identity and own profile", async () 
   });
 });
 
+test("Cloudflare-native registration, login, profile creation, session restore and logout work end to end", async () => {
+  const db = new FakeD1Binding();
+  const registration = await handleRequest(request("/api/v1/auth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "New.Member@example.test", password: "secure-passphrase-123", displayName: "عضو جديد" }),
+  }), env(db));
+  assert.equal(registration.status, 201);
+  const created = await registration.json();
+  assert.ok(created.token);
+  assert.equal(created.identity.email, "new.member@example.test");
+  assert.equal(created.profile.userId, created.identity.$id);
+  const session = await handleRequest(request("/api/v1/session", {
+    headers: { Authorization: "Bearer " + created.token },
+  }), env(db));
+  assert.equal(session.status, 200);
+  assert.equal((await session.json()).identity.$id, created.identity.$id);
+  const duplicate = await handleRequest(request("/api/v1/auth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "new.member@example.test", password: "secure-passphrase-123", displayName: "عضو آخر" }),
+  }), env(db));
+  assert.equal(duplicate.status, 409);
+  const wrongPassword = await handleRequest(request("/api/v1/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "new.member@example.test", password: "wrong-password-123" }),
+  }), env(db));
+  assert.equal(wrongPassword.status, 401);
+  const login = await handleRequest(request("/api/v1/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "NEW.MEMBER@example.test", password: "secure-passphrase-123" }),
+  }), env(db));
+  assert.equal(login.status, 200);
+  const loggedIn = await login.json();
+  assert.equal(loggedIn.identity.$id, created.identity.$id);
+  const logout = await handleRequest(request("/api/v1/auth/logout", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + loggedIn.token },
+  }), env(db));
+  assert.equal(logout.status, 200);
+  const revoked = await handleRequest(request("/api/v1/session", {
+    headers: { Authorization: "Bearer " + loggedIn.token },
+  }), env(db));
+  assert.equal(revoked.status, 401);
+  db.close();
+});
+
 test("owner-only profile endpoint returns private contact details without exposing them publicly", async () => {
   await withFirebaseKeys(async () => {
     const db = new FakeD1Binding();
