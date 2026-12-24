@@ -6,6 +6,7 @@ on:
     paths:
       - "backend/worker/**"
       - "backend/migrations/**"
+      - "scripts/auth-registration-live-browser.mjs"
       - ".github/workflows/sanad-worker-production.yml"
   workflow_dispatch:
 
@@ -53,11 +54,12 @@ jobs:
         env:
           GITHUB_PAGES: "true"
           NEXT_PUBLIC_SANAD_API_URL: "https://sanad-api-gateway.pages.dev"
-      - name: Run real Chromium production account lifecycle test
+      - name: Run real Chromium account lifecycle test against the published GitHub Pages site
         shell: bash
         env:
           NEXT_PUBLIC_SANAD_API_URL: https://sanad-api-gateway.pages.dev
           SANAD_AUTH_TEST_EMAIL: sanad-live-browser-production${{ github.run_id }}@example.com
+          SANAD_TEST_DEPLOYED_SITE: "true"
         run: |
           set -euo pipefail
           npm install --no-save --no-package-lock playwright
