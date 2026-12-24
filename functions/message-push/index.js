@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { Client, ID, Messaging, Permission, Query, Role, TablesDB } from "node-appwrite";
-import { normalizeMessageBody, isValidMessageBody, getConversationParticipants, sortParticipantPair, validateDirectTarget, validateListingConversationTarget, canMarkDelivered } from "./rules.js";
-import { isSupportStatus, validateSupportTicketInput, isValidSupportMessageBody, hasActiveDuplicateReport } from "./support-rules.js";
-import { normalizeMemberNotification } from "./notification-rules.js";
-import { safeEqual, signAdminToken, verifyAdminToken } from "./admin-session-rules.js";
+import { normalizeMessageBody, isValidMessageBody, getConversationParticipants, sortParticipantPair, validateDirectTarget, validateListingConversationTarget, canMarkDelivered } from "../_shared/message-push/rules.js";
+import { isSupportStatus, validateSupportTicketInput, isValidSupportMessageBody, hasActiveDuplicateReport } from "../_shared/message-push/support-rules.js";
+import { normalizeMemberNotification } from "../_shared/message-push/notification-rules.js";
+import { safeEqual, signAdminToken, verifyAdminToken } from "../_shared/message-push/admin-session-rules.js";
 
 const DATABASE_ID = "sanad";
 const CONVERSATIONS_TABLE_ID = "conversations";
