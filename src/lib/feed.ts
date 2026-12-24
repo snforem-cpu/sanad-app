@@ -46,10 +46,12 @@ export async function loadFeedContext(): Promise<FeedContext | null> {
     ]);
     const topicWeights = new Map<string, number>();
     for (const topic of splitTopics(profile?.interests || "")) topicWeights.set(topic, 4);
+    const behaviorTopicWeights = new Map<string, number>();
     for (const event of events.rows) {
       const base = event.eventType === "comment" ? 4 : event.eventType === "like" || event.eventType === "follow" ? 3 : event.eventType === "share" ? 2 : 1;
       for (const topic of splitTopics(event.topics || "")) {
         topicWeights.set(topic, Math.min(12, (topicWeights.get(topic) || 0) + base));
+        behaviorTopicWeights.set(topic, Math.min(12, (behaviorTopicWeights.get(topic) || 0) + base));
       }
     }
     return {
@@ -58,6 +60,7 @@ export async function loadFeedContext(): Promise<FeedContext | null> {
       following: new Set(follows.rows.map(row => row.ownerId)),
       followedListings: new Set(questionFollows.rows.map(row => row.listingId)),
       topicWeights,
+      behaviorTopicWeights,
       seenPostIds: new Set(events.rows.filter(event => event.targetType === "social_post" && event.eventType === "impression").map(event => event.targetId)),
       ownerImpressions: events.rows.filter(event => event.targetType === "social_post" && event.eventType === "impression").reduce((map, event) => { if (event.ownerId) map.set(event.ownerId, (map.get(event.ownerId) || 0) + 1); return map; }, new Map<string, number>()),
     };
