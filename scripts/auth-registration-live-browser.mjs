@@ -8,10 +8,13 @@ import { chromium } from "playwright";
 
 const root = path.resolve("out");
 const pagesOrigin = "https://snforem-cpu.github.io";
-const appUrl = pagesOrigin + "/sanad-app/";
+const useDeployedSite = process.env.SANAD_TEST_DEPLOYED_SITE === "true";
+const appUrl = useDeployedSite
+  ? pagesOrigin + "/sanad-app/?sanad-live-check=" + encodeURIComponent(process.env.GITHUB_RUN_ID || Date.now().toString())
+  : pagesOrigin + "/sanad-app/";
 const apiBase = (process.env.NEXT_PUBLIC_SANAD_API_URL || "https://sanad-api-staging.snforem.workers.dev").replace(/\/$/, "");
 assert.ok(apiBase.includes("sanad-api-staging") || apiBase === "https://sanad-api.snforem.workers.dev" || apiBase === "https://sanad-api-gateway.pages.dev", "Use only the known staging Worker or production SANAD API");
-await stat(path.join(root, "index.html"));
+if (!useDeployedSite) await stat(path.join(root, "index.html"));
 
 const unique = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const email = process.env.SANAD_AUTH_TEST_EMAIL || ("sanad-live-browser-" + unique + "@example.com");
@@ -53,9 +56,10 @@ try {
   page.on("response", response => { if (response.url().startsWith(apiBase)) console.log("API RESPONSE: " + response.status() + " " + response.request().method() + " " + new URL(response.url()).pathname); });
   page.on("pageerror", error => console.error("PAGE ERROR: " + error.message));
 
-  // Serve the freshly built static export under the exact production Pages origin.
-  // API and Cloudflare traffic are deliberately NOT intercepted.
-  await page.route(pagesOrigin + "/**", async route => {
+  // In deployed-site mode, navigate to the real published GitHub Pages app without
+  // intercepting its HTML, JS, CSS, or assets. The default mode remains useful for
+  // testing a fresh local export while keeping API traffic real.
+  if (!useDeployedSite) await page.route(pagesOrigin + "/**", async route => {
     const pathname = decodeURIComponent(new URL(route.request().url()).pathname);
     let relative = pathname.replace(/^\/sanad-app\/?/, "");
     if (!relative) relative = "index.html";
@@ -93,7 +97,7 @@ try {
   });
 
   await page.goto(appUrl, { waitUntil: "domcontentloaded" });
-  console.log("BROWSER STEP: application loaded");
+  console.log("BROWSER STEP: " + (useDeployedSite ? "published GitHub Pages application loaded without asset interception" : "local build served under GitHub Pages origin"));
   await page.getByRole("button", { name: /دخول/ }).first().click();
   await page.getByRole("dialog").waitFor();
   console.log("BROWSER STEP: signup dialog opened");
