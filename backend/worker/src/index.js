@@ -1,5 +1,4 @@
-import { verifyFirebaseIdToken } from "./auth.js";
-import { createFirebaseJwksFetcher, refreshFirebaseJwks } from "./firebase-jwks-cache.js";
+import { authenticateCloudflareSession, loginCloudflareAccount, registerCloudflareAccount, revokeCloudflareSession } from "./native-auth.js";
 import { createD1Store } from "./d1.js";
 import { bearerToken, buildCorsHeaders, errorResponse, jsonResponse, parseAllowedOrigins } from "./http.js";
 import { normalizeUsername, validateUsername } from "./username.js";
@@ -46,14 +45,12 @@ function rateLimitResponse(result, cors) {
 }
 
 async function authenticate(request, env) {
-  const token = bearerToken(request);
-  if (!token) return { ok: false, unavailable: false };
-  if (!env.FIREBASE_PROJECT_ID) return { ok: false, unavailable: true };
-  const result = await verifyFirebaseIdToken(token, env.FIREBASE_PROJECT_ID, {
-    fetcher: createFirebaseJwksFetcher(env.DB),
-  });
-  if (!result.ok) return { ok: false, unavailable: result.reason === "provider_unavailable" };
-  return { ok: true, identity: result.identity };
+  if (!env.DB) return { ok: false, unavailable: true };
+  try {
+    return await authenticateCloudflareSession(request, createD1Store(env.DB));
+  } catch {
+    return { ok: false, unavailable: true };
+  }
 }
 
 async function readJson(request) {
@@ -417,30 +414,62 @@ export async function handleRequest(request, env = {}) {
 
   try {
 
+    if (request.method === "POST" && (path === "/api/v1/auth/register" || path === "/api/v1/auth/login")) {
+      const action = path.endsWith("/register") ? "register" : "login";
+      const limited = rateLimitResponse(await enforceIpRateLimit(store, request, "auth-" + action, action === "register" ? 5 : 12, 15 * 60_000), cors);
+      if (limited) return limited;
+      const parsed = await readListingJson(request);
+      if (!parsed.ok) return errorResponse(parsed.tooLarge ? "request_too_large" : "invalid_json", parsed.tooLarge ? "حجم الطلب أكبر من المسموح." : "صيغة البيانات غير صالحة.", parsed.tooLarge ? 413 : 400, cors);
+      const result = action === "register"
+        ? await registerCloudflareAccount(store, parsed.value)
+        : await loginCloudflareAccount(store, parsed.value);
+      return jsonResponse(result.body, result.status, cors);
+    }
+
+    if (request.method === "POST" && path === "/api/v1/auth/logout") {
+      await revokeCloudflareSession(request, store);
+      return jsonResponse({ ok: true }, 200, cors);
+    }
+
+    if (request.method === "POST" && path === "/api/v1/test/cleanup") {
+      if (env.ALLOW_TEST_ACCOUNT_CLEANUP !== "true") return errorResponse("not_found", "المسار غير موجود.", 404, cors);
+      const parsed = await readListingJson(request);
+      if (!parsed.ok) return errorResponse("invalid_json", "صيغة البيانات غير صالحة.", 400, cors);
+      const email = String(parsed.value.email || "").trim().toLowerCase();
+      if (!email.startsWith("sanad-live-browser-") || !email.endsWith("@example.com") || !/^[a-z0-9]+$/.test(email.slice("sanad-live-browser-".length, -"@example.com".length))) return errorResponse("invalid_test_identity", "هوية الاختبار غير صالحة.", 400, cors);
+      const user = await store.first("SELECT id FROM auth_users WHERE email=? COLLATE NOCASE LIMIT 1", [email]);
+      const profile = await store.first("SELECT user_id FROM user_profiles WHERE email=? COLLATE NOCASE LIMIT 1", [email]);
+      const userId = user?.id || profile?.user_id;
+      if (!userId) return jsonResponse({ ok: true, deleted: false }, 200, cors);
+      await store.batch([
+        { sql: "DELETE FROM auth_sessions WHERE user_id=?", params: [userId] },
+        { sql: "DELETE FROM username_aliases WHERE user_id=?", params: [userId] },
+        { sql: "DELETE FROM username_reservations WHERE user_id=?", params: [userId] },
+        { sql: "DELETE FROM user_profiles WHERE user_id=?", params: [userId] },
+        { sql: "DELETE FROM user_profiles WHERE email=? COLLATE NOCASE", params: [email] },
+        { sql: "DELETE FROM auth_users WHERE id=?", params: [userId] },
+        { sql: "DELETE FROM auth_users WHERE email=? COLLATE NOCASE", params: [email] },
+      ]);
+      const remaining = await store.first("SELECT id FROM user_profiles WHERE email=? COLLATE NOCASE LIMIT 1", [email]);
+      if (remaining) throw new Error("test_account_profile_cleanup_failed");
+      return jsonResponse({ ok: true, deleted: true }, 200, cors);
+    }
+
     if(request.method==="GET"&&path==="/api/v1/me/profile"){
       const auth=await authenticate(request,env);if(!auth.ok)return errorResponse(auth.unavailable?"auth_provider_unavailable":"unauthenticated",auth.unavailable?"خدمة تسجيل الدخول غير متاحة مؤقتاً.":"يرجى تسجيل الدخول أولاً.",auth.unavailable?503:401,cors);
       const profile=await store.first("SELECT * FROM user_profiles WHERE user_id=? LIMIT 1",[auth.identity.uid]);
       return jsonResponse({ok:true,profile:serializeOwnProfile(profile)},200,cors);
     }
     if (request.method === "GET" && path === "/api/v1/session") {
-      const ipLimit = await enforceIpRateLimit(store, request, "session", 60, 60_000);
-      const ipLimited = rateLimitResponse(ipLimit, cors);
+      const ipLimited = rateLimitResponse(await enforceIpRateLimit(store, request, "session", 60, 60_000), cors);
       if (ipLimited) return ipLimited;
       const auth = await authenticate(request, env);
-      if (!auth.ok) {
-        return errorResponse(auth.unavailable ? "auth_provider_unavailable" : "unauthenticated",
-          auth.unavailable ? "خدمة تسجيل الدخول غير متاحة مؤقتاً." : "يرجى تسجيل الدخول أولاً.",
-          auth.unavailable ? 503 : 401, cors);
-      }
-      const userLimit = await enforceUserRateLimit(store, auth.identity.uid, "session", 120, 60_000);
-      const userLimited = rateLimitResponse(userLimit, cors);
+      if (!auth.ok) return errorResponse(auth.unavailable ? "database_unavailable" : "unauthenticated",
+        auth.unavailable ? "خدمة سند غير متاحة مؤقتاً." : "يرجى تسجيل الدخول أولاً.", auth.unavailable ? 503 : 401, cors);
+      const userLimited = rateLimitResponse(await enforceUserRateLimit(store, auth.identity.uid, "session", 120, 60_000), cors);
       if (userLimited) return userLimited;
       const profile = await store.first("SELECT * FROM user_profiles WHERE user_id = ? LIMIT 1", [auth.identity.uid]);
-      return jsonResponse({
-        ok: true,
-        identity: { $id: auth.identity.uid, email: auth.identity.email, name: auth.identity.name },
-        profile: serializePublicProfile(profile),
-      }, 200, cors);
+      return jsonResponse({ ok: true, identity: { $id: auth.identity.uid, email: auth.identity.email, name: auth.identity.name }, profile: serializePublicProfile(profile) }, 200, cors);
     }
 
     if (request.method === "GET" && path === "/api/v1/profiles/username-availability") {
@@ -701,7 +730,7 @@ export async function handleRequest(request, env = {}) {
     if(request.method==="POST"&&path==="/api/v1/notifications"){const auth=await authenticate(request,env);if(!auth.ok)return errorResponse(auth.unavailable?"auth_provider_unavailable":"unauthenticated",auth.unavailable?"خدمة تسجيل الدخول غير متاحة مؤقتاً.":"يرجى تسجيل الدخول أولاً.",auth.unavailable?503:401,cors);const limited=rateLimitResponse(await enforceUserRateLimit(store,auth.identity.uid,"create-member-notification",60,60_000),cors);if(limited)return limited;const parsed=await readListingJson(request);if(!parsed.ok)return errorResponse(parsed.tooLarge?"request_too_large":"invalid_json",parsed.tooLarge?"حجم الطلب أكبر من المسموح.":"صيغة البيانات غير صالحة.",parsed.tooLarge?413:400,cors);const result=await createMemberNotification(store,auth.identity.uid,parsed.value);return jsonResponse(result.body,result.status,cors);}
 
     return errorResponse("not_found", "المسار غير موجود.", 404, cors);
-  } catch {
+  } catch (error) {
     return errorResponse("internal_error", "حدث خطأ مؤقت. حاول مرة أخرى.", 500, cors);
   }
 }
@@ -714,7 +743,6 @@ export default {
     return handleRequest(request, env);
   },
   scheduled(controller, env, ctx) {
-    ctx.waitUntil(refreshFirebaseJwks(env));
     if (controller.cron === "17 3 * * SUN") ctx.waitUntil(runMediaCleanup(env));
   },
 };

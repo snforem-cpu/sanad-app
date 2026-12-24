@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, LifeBuoy, Send, FileText, CheckCircle2 } from "lucide-react";
-import { waitForFirebaseUser } from "@/lib/firebase-client";
+import { getCurrentSanadUser } from "@/lib/sanad-runtime";
 import { supportAction, type SupportMessage, type SupportTicket } from "@/lib/support";
 
 const categories = [
@@ -22,7 +22,7 @@ export default function SupportPage(){
  const [reply,setReply]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState("");
  async function refresh(){const result=await supportAction<{ok:boolean;tickets:SupportTicket[]}>({action:"support-my-list"});setTickets(result.tickets||[]);}
  async function openTicket(id:string){setBusy(true);setError("");try{const result=await supportAction<{ticket:SupportTicket;messages:SupportMessage[]}>({action:"support-my-get",ticketId:id});setSelected(result.ticket);setMessages(result.messages||[]);}catch(e){setError(e instanceof Error?e.message:"تعذر فتح التذكرة.");}finally{setBusy(false);}}
- useEffect(()=>{let live=true;waitForFirebaseUser().then(async u=>{if(!u)throw new Error("authentication-required");if(!live)return;setUserId(u.uid);try{await refresh();const id=new URLSearchParams(window.location.search).get("ticket");if(id)await openTicket(id);}catch(e){if(live)setError(e instanceof Error?e.message:"تعذر تحميل طلباتك.");}}).catch(()=>setError("يرجى تسجيل الدخول إلى سند لإرسال طلب أو متابعة تذكرة."));return()=>{live=false;};},[]);
+ useEffect(()=>{let live=true;getCurrentSanadUser().then(async u=>{if(!u)throw new Error("authentication-required");if(!live)return;setUserId(u.$id);try{await refresh();const id=new URLSearchParams(window.location.search).get("ticket");if(id)await openTicket(id);}catch(e){if(live)setError(e instanceof Error?e.message:"تعذر تحميل طلباتك.");}}).catch(()=>setError("يرجى تسجيل الدخول إلى سند لإرسال طلب أو متابعة تذكرة."));return()=>{live=false;};},[]);
  async function createTicket(e:React.FormEvent){e.preventDefault();setBusy(true);setError("");setSuccess("");try{const result=await supportAction<{ticket:SupportTicket}>({action:"support-create",category,subject,details,targetReference:target});setSubject("");setDetails("");setTarget("");await refresh();setSelected(result.ticket);setMessages([{ $id:"first",ticketId:result.ticket.$id,senderType:"user",body:details,createdAt:new Date().toISOString()}]);setSuccess("تم استلام طلبك. احتفظ بالرقم المرجعي لمتابعته.");}catch(e){setError(e instanceof Error?e.message:"تعذر إرسال الطلب.");}finally{setBusy(false);}}
  async function sendReply(e:React.FormEvent){e.preventDefault();if(!selected||!reply.trim())return;setBusy(true);try{const result=await supportAction<{message:SupportMessage;ticket:SupportTicket}>({action:"support-user-reply",ticketId:selected.$id,body:reply});setMessages(old=>[...old,result.message]);setSelected(result.ticket);setReply("");await refresh();}catch(e){setError(e instanceof Error?e.message:"تعذر إرسال الرد.");}finally{setBusy(false);}}
  return <main dir="rtl" className="min-h-screen bg-[#f6faf7] text-slate-800"><header className="sticky top-0 z-20 border-b border-slate-100 bg-white/95 px-4 py-3 backdrop-blur"><div className="mx-auto flex max-w-3xl items-center gap-3"><Link href="/" className="rounded-xl bg-emerald-50 p-2 text-emerald-800"><ArrowRight size={19}/></Link><div><h1 className="font-black">مركز المساعدة والدعم</h1><p className="text-xs text-slate-500">نستمع إليك ونتابع طلبك حتى تتم معالجته</p></div></div></header>
