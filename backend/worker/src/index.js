@@ -706,7 +706,8 @@ export async function handleRequest(request, env = {}) {
     if(request.method==="POST"&&path==="/api/v1/notifications"){const auth=await authenticate(request,env);if(!auth.ok)return errorResponse(auth.unavailable?"auth_provider_unavailable":"unauthenticated",auth.unavailable?"خدمة تسجيل الدخول غير متاحة مؤقتاً.":"يرجى تسجيل الدخول أولاً.",auth.unavailable?503:401,cors);const limited=rateLimitResponse(await enforceUserRateLimit(store,auth.identity.uid,"create-member-notification",60,60_000),cors);if(limited)return limited;const parsed=await readListingJson(request);if(!parsed.ok)return errorResponse(parsed.tooLarge?"request_too_large":"invalid_json",parsed.tooLarge?"حجم الطلب أكبر من المسموح.":"صيغة البيانات غير صالحة.",parsed.tooLarge?413:400,cors);const result=await createMemberNotification(store,auth.identity.uid,parsed.value);return jsonResponse(result.body,result.status,cors);}
 
     return errorResponse("not_found", "المسار غير موجود.", 404, cors);
-  } catch {
+  } catch (error) {
+    if (env.DEBUG_ERRORS === true) return jsonResponse({ ok: false, error: { code: "internal_error", message: String(error?.message || error) } }, 500, cors);
     return errorResponse("internal_error", "حدث خطأ مؤقت. حاول مرة أخرى.", 500, cors);
   }
 }
