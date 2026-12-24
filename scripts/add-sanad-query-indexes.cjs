@@ -10,10 +10,20 @@ if (!apiKey) throw new Error("APPWRITE_API_KEY is missing.");
 const client = new Client().setEndpoint(endpoint).setProject(projectId).setKey(apiKey);
 const tables = new TablesDB(client);
 
+// Additive indexes only. These match existing filters/sorts in the application.
+// Never delete, replace, or alter existing indexes or table rows in this workflow.
 const definitions = [
   { tableId: "user_blocks", key: "blocker_by_index", columns: ["blockerId"], type: "key" },
   { tableId: "social_posts", key: "sharedPostId_index", columns: ["sharedPostId"], type: "key" },
   { tableId: "social_posts", key: "owner_sharedPostId_index", columns: ["ownerId", "sharedPostId"], type: "key" },
+  { tableId: "social_posts", key: "createdAt_index", columns: ["createdAt"], type: "key" },
+  { tableId: "social_follows", key: "followerId_createdAt_index", columns: ["followerId", "createdAt"], type: "key" },
+  { tableId: "social_follows", key: "ownerId_createdAt_index", columns: ["ownerId", "createdAt"], type: "key" },
+  { tableId: "question_followers", key: "userId_index", columns: ["userId"], type: "key" },
+  { tableId: "listings", key: "createdAt_index", columns: ["createdAt"], type: "key" },
+  { tableId: "listings", key: "ownerId_createdAt_index", columns: ["ownerId", "createdAt"], type: "key" },
+  { tableId: "replies", key: "listingId_createdAt_index", columns: ["listingId", "createdAt"], type: "key" },
+  { tableId: "replies", key: "ownerId_createdAt_index", columns: ["ownerId", "createdAt"], type: "key" },
   { tableId: "messages", key: "conversationId_createdAt_index", columns: ["conversationId", "createdAt"], type: "key" },
 ];
 

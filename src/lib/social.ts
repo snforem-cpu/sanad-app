@@ -177,6 +177,21 @@ export async function searchMemberProfiles(term: string): Promise<SearchMember[]
   const query = normalizeUsername(term.replace(/^.*[?&]username=/i, "").replace(/.*\/profile\//i, "").replace(/[?#].*$/, ""));
   const needle = term.trim().toLocaleLowerCase("ar");
   if (!needle) return [];
+
+  // Profile links and explicit @handles are exact lookups. Resolve them through
+  // the existing unique username index instead of scanning every profile row.
+  const exactProfileLink = /[?&]username=/i.test(term)
+    || /^@[a-z][a-z0-9_]{2,23}$/i.test(term.trim())
+    || /\/profile\/[a-z][a-z0-9_]{2,23}(?:[?#]|$)/i.test(term.trim());
+  if (exactProfileLink && validateUsername(query)) {
+    const exact = await getMemberProfileByUsername(query);
+    if (exact) return [{
+      $id: exact.$id, userId: exact.userId, username: exact.username,
+      displayName: exact.displayName, bio: exact.bio, city: exact.city, avatarId: exact.avatarId,
+    }];
+    return [];
+  }
+
   const rows: MemberProfile[] = [];
   let offset = 0;
   const pageSize = 100;
