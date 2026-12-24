@@ -46,52 +46,47 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          API_BASE="https://lucky-kelpie-daa2e8.netlify.app"
-          RESPONSE="$(curl --fail --silent --show-error --max-time 25 "$API_BASE/health")"
-          printf '%s\n' "$RESPONSE" | jq -e '.ok == true and .service == "sanad-api" and .version == "v1"'
-
-          # Verify browser-origin CORS preflight from the actual GitHub Pages origin.
-          PREFLIGHT_STATUS="$(curl --silent --show-error --max-time 25 -D /tmp/sanad-preflight.headers -o /tmp/sanad-preflight.body -w "%{http_code}" \
-            -X OPTIONS "$API_BASE/api/v1/session" \
-            -H "Origin: https://snforem-cpu.github.io" \
-            -H "Access-Control-Request-Method: GET" \
-            -H "Access-Control-Request-Headers: authorization,content-type")"
-          test "$PREFLIGHT_STATUS" = "204"
-          grep -Fqi "access-control-allow-origin: https://snforem-cpu.github.io" /tmp/sanad-preflight.headers
-
-          # Verify the session endpoint with Node fetch. A 401 is expected here,
-          # so avoid curl's environment-dependent HTTP failure handling.
           node --input-type=module <<'NODE'
           const base = "https://lucky-kelpie-daa2e8.netlify.app";
-          const response = await fetch(`${base}/api/v1/session`, {
-            headers: { Origin: "https://snforem-cpu.github.io" },
+          const origin = "https://snforem-cpu.github.io";
+          const health = await fetch(base + "/health", { headers: { Origin: origin }, signal: AbortSignal.timeout(25000) });
+          const healthBody = await health.json().catch(() => ({}));
+          console.log("Production health:", health.status, JSON.stringify(healthBody));
+          if (!health.ok || healthBody?.ok !== true || healthBody?.service !== "sanad-api" || healthBody?.version !== "v1") {
+            throw new Error("Production gateway health check failed");
+          }
+
+          const preflight = await fetch(base + "/api/v1/session", {
+            method: "OPTIONS",
+            headers: {
+              Origin: origin,
+              "Access-Control-Request-Method": "GET",
+              "Access-Control-Request-Headers": "authorization,content-type",
+            },
             signal: AbortSignal.timeout(25000),
           });
-          const body = await response.json();
-          if (response.status !== 401) throw new Error(`Expected session HTTP 401, got ${response.status}`);
-          if (body?.ok !== false || body?.error?.code !== "unauthenticated") {
-            throw new Error(`Unexpected unauthenticated session response: ${JSON.stringify(body)}`);
+          if (preflight.status !== 204 || preflight.headers.get("access-control-allow-origin") !== origin) {
+            throw new Error(`Production CORS preflight failed: HTTP ${preflight.status}, ACAO=${preflight.headers.get("access-control-allow-origin")}`);
           }
-          if (response.headers.get("access-control-allow-origin") !== "https://snforem-cpu.github.io") {
-            throw new Error("Session response is missing the expected GitHub Pages CORS origin");
-          }
-          console.log("Production unauthenticated session check passed (HTTP 401).");
-          NODE
 
-          # Safely verify production cleanup is enabled without creating or deleting an account.
-          node --input-type=module <<'NODE'
-          const base = "https://lucky-kelpie-daa2e8.netlify.app";
-          const response = await fetch(`${base}/api/v1/test/cleanup`, {
+          const session = await fetch(base + "/api/v1/session", { headers: { Origin: origin }, signal: AbortSignal.timeout(25000) });
+          const sessionBody = await session.json();
+          if (session.status !== 401 || sessionBody?.ok !== false || sessionBody?.error?.code !== "unauthenticated") {
+            throw new Error(`Expected unauthenticated session HTTP 401, got ${session.status}: ${JSON.stringify(sessionBody)}`);
+          }
+          if (session.headers.get("access-control-allow-origin") !== origin) throw new Error("Session response is missing GitHub Pages CORS origin");
+
+          const cleanup = await fetch(base + "/api/v1/test/cleanup", {
             method: "POST",
-            headers: { "Content-Type": "application/json", Origin: "https://snforem-cpu.github.io" },
+            headers: { "Content-Type": "application/json", Origin: origin },
             body: JSON.stringify({ email: "sanad-live-browser-cleanup-probe@example.com" }),
             signal: AbortSignal.timeout(25000),
           });
-          const body = await response.json();
-          if (!response.ok || body?.ok !== true || body?.deleted !== false) {
-            throw new Error(`Production test-account cleanup is not safely enabled: HTTP ${response.status} ${JSON.stringify(body)}`);
+          const cleanupBody = await cleanup.json().catch(() => ({}));
+          if (!cleanup.ok || cleanupBody?.ok !== true || cleanupBody?.deleted !== false) {
+            throw new Error(`Production test-account cleanup is not safely enabled: HTTP ${cleanup.status} ${JSON.stringify(cleanupBody)}`);
           }
-          console.log("Production cleanup safety probe passed; no account was created or deleted.");
+          console.log("Production gateway, CORS, unauthenticated session, and safe cleanup checks passed.");
           NODE
 
       - name: Probe production registration POST relay without creating an account
