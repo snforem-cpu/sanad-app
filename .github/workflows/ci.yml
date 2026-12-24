@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main, migration/architecture-map-2026-12-22]
+    branches: [main, migration/architecture-map-2026-12-22, migration/cloudflare-native-auth]
   pull_request:
     branches: [main]
 permissions:
