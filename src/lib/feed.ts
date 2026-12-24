@@ -52,6 +52,10 @@ export async function loadFeedContext(): Promise<FeedContext | null> {
       const base = event.eventType === "comment" ? 4 : event.eventType === "like" || event.eventType === "follow" ? 3 : event.eventType === "share" ? 2 : 1;
       for (const topic of splitTopics(event.topics || "")) {
         topicWeights.set(topic, Math.min(12, (topicWeights.get(topic) || 0) + base));
+      }
+      const observedTopics = (event.topics || "").toLocaleLowerCase("ar")
+        .match(/[\p{L}\p{N}]+/gu)?.map(normalize).filter(topic => topic.length > 2) || [];
+      for (const topic of observedTopics) {
         behaviorTopicWeights.set(topic, Math.min(12, (behaviorTopicWeights.get(topic) || 0) + base));
       }
     }
