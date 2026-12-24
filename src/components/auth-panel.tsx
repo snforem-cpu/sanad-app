@@ -57,7 +57,6 @@ export default function AuthPanel() {
       } catch (error) {
         if (error instanceof SanadApiError && error.status === 401) clearCloudflareAccessToken();
         if (active && syncId === latestSync) setUser(null);
-      } finally {
       }
     };
     const onAuthChanged = () => { void sync(); };
