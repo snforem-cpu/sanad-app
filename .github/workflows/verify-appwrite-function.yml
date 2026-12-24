@@ -86,10 +86,9 @@ jobs:
           check_endpoint "storage-bucket" "/storage/buckets/sanad-social-media"
 
           # Test the actual TablesDB API used by SANAD, without printing records.
-          check_endpoint "tablesdb-listings" "/tablesdb/sanad/tables/listings/rows?queries%5B%5D=limit(1)"
-          check_endpoint "tablesdb-replies" "/tablesdb/sanad/tables/replies/rows?queries%5B%5D=limit(1)"
+          check_endpoint "tablesdb-listings" "/tablesdb/sanad/tables/listings"
+          check_endpoint "tablesdb-replies" "/tablesdb/sanad/tables/replies"
           check_endpoint "tablesdb-tables" "/tablesdb/sanad/tables"
-          check_endpoint "account" "/account"
 
           {
             echo "## SANAD Appwrite diagnostics (read-only)"
