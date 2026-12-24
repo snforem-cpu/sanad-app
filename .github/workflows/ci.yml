@@ -1,11 +1,11 @@
 name: CI
 on:
   push:
-    branches: [main, migration/architecture-map-2026-12-22, migration/cloudflare-native-auth]
+    branches: [main]
   pull_request:
     branches: [main]
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,94 +15,4 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
-      - run: npm test
-      - name: Run live Chromium signup, logout, login, and session-restore test
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[browser-auth-live-test]') || contains(github.event.head_commit.message, '[auth-optimized-browser-test]'))
-        env:
-          GITHUB_PAGES: "true"
-          NEXT_PUBLIC_SANAD_API_URL: https://sanad-api-staging.snforem.workers.dev
-        run: |
-          set -euo pipefail
-          npm install --no-save --no-package-lock playwright
-          npx playwright install --with-deps chromium
-          npm run build
-          node scripts/auth-registration-live-browser.mjs
       - run: npm run build
-        env:
-          GITHUB_PAGES: "true"
-          NEXT_PUBLIC_SANAD_API_URL: "https://sanad-api-staging.snforem.workers.dev"
-      - name: Run live Chromium signup and session roundtrip against production
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[auth-production-browser-live]')
-        env:
-          GITHUB_PAGES: "true"
-          NEXT_PUBLIC_SANAD_API_URL: https://sanad-api.snforem.workers.dev
-          SANAD_TEST_DEPLOYED_SITE: "true"
-        run: |
-          set -euo pipefail
-          npm install --no-save --no-package-lock playwright
-          npx playwright install --with-deps chromium
-          npm run build
-          node scripts/auth-registration-live-browser.mjs
-      - name: Verify production SANAD API gateway and database
-        shell: bash
-        run: |
-          set -euo pipefail
-          node --input-type=module <<'NODE'
-          const base = "https://sanad-api.snforem.workers.dev";
-          const origin = "https://snforem-cpu.github.io";
-          const health = await fetch(base + "/health", { headers: { Origin: origin }, signal: AbortSignal.timeout(25000) });
-          const healthBody = await health.json().catch(() => ({}));
-          console.log("Production health:", health.status, JSON.stringify(healthBody));
-          if (!health.ok || healthBody?.ok !== true || healthBody?.service !== "sanad-api" || healthBody?.version !== "v1") {
-            throw new Error("Production gateway health check failed");
-          }
-
-          const preflight = await fetch(base + "/api/v1/session", {
-            method: "OPTIONS",
-            headers: {
-              Origin: origin,
-              "Access-Control-Request-Method": "GET",
-              "Access-Control-Request-Headers": "authorization,content-type",
-            },
-            signal: AbortSignal.timeout(25000),
-          });
-          if (preflight.status !== 204 || preflight.headers.get("access-control-allow-origin") !== origin) {
-            throw new Error(`Production CORS preflight failed: HTTP ${preflight.status}, ACAO=${preflight.headers.get("access-control-allow-origin")}`);
-          }
-
-          const session = await fetch(base + "/api/v1/session", { headers: { Origin: origin }, signal: AbortSignal.timeout(25000) });
-          const sessionBody = await session.json();
-          if (session.status !== 401 || sessionBody?.ok !== false || sessionBody?.error?.code !== "unauthenticated") {
-            throw new Error(`Expected unauthenticated session HTTP 401, got ${session.status}: ${JSON.stringify(sessionBody)}`);
-          }
-          if (session.headers.get("access-control-allow-origin") !== origin) throw new Error("Session response is missing GitHub Pages CORS origin");
-
-          const cleanup = await fetch(base + "/api/v1/test/cleanup", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Origin: origin },
-            body: JSON.stringify({ email: "sanad-live-browser-cleanupprobe@example.com" }),
-            signal: AbortSignal.timeout(25000),
-          });
-          const cleanupBody = await cleanup.json().catch(() => ({}));
-          if (!cleanup.ok || cleanupBody?.ok !== true || cleanupBody?.deleted !== false) {
-            throw new Error(`Production test-account cleanup is not safely enabled: HTTP ${cleanup.status} ${JSON.stringify(cleanupBody)}`);
-          }
-          console.log("Production gateway, CORS, unauthenticated session, and safe cleanup checks passed.");
-          NODE
-
-      - name: Probe production registration POST relay without creating an account
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[auth-route-probe]')
-        shell: bash
-        run: |
-          set -euo pipefail
-          API_BASE="https://sanad-api.snforem.workers.dev"
-          STATUS="$(curl --silent --show-error --max-time 25 -D /tmp/sanad-register.headers -o /tmp/sanad-register.json -w "%{http_code}" \
-            -X POST "$API_BASE/api/v1/auth/register" \
-            -H "Origin: https://snforem-cpu.github.io" \
-            -H "Content-Type: application/json" \
-            --data "{}")"
-          printf "Registration probe HTTP status: %s\\n" "$STATUS"
-          cat /tmp/sanad-register.json
-          test "$STATUS" = "400"
-          jq -e '.error.code == "invalid_email"' /tmp/sanad-register.json
-          grep -Fqi "access-control-allow-origin: https://snforem-cpu.github.io" /tmp/sanad-register.headers

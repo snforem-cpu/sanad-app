@@ -1,14 +1,55 @@
-name: Retired — legacy Appwrite integration disabled
-
+name: Configure SANAD Admin Secrets
 on:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
-  retired:
+  configure:
     runs-on: ubuntu-latest
     steps:
-      - name: Confirm legacy integration is disabled
-        run: echo "Disabled: SANAD production now uses Firebase Authentication, the Cloudflare Worker API, D1 and Backblaze B2. This workflow intentionally performs no Appwrite requests or mutations."
+      - name: Validate required secrets
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          SANAD_ADMIN_PASSWORD: ${{ secrets.SANAD_ADMIN_PASSWORD }}
+          SANAD_ADMIN_SESSION_SECRET: ${{ secrets.SANAD_ADMIN_SESSION_SECRET }}
+        run: |
+          set -euo pipefail
+          test -n "$APPWRITE_API_KEY" || { echo "::error::APPWRITE_API_KEY is missing"; exit 1; }
+          test -n "$SANAD_ADMIN_PASSWORD" || { echo "::error::SANAD_ADMIN_PASSWORD is missing"; exit 1; }
+          test "${#SANAD_ADMIN_PASSWORD}" -ge 11 || { echo "::error::Use an admin password of at least 11 characters"; exit 1; }
+          test -n "$SANAD_ADMIN_SESSION_SECRET" || { echo "::error::SANAD_ADMIN_SESSION_SECRET is missing"; exit 1; }
+          test "${#SANAD_ADMIN_SESSION_SECRET}" -ge 32 || { echo "::error::Session secret must contain at least 32 characters"; exit 1; }
+      - name: Store secrets as private Appwrite Function variables
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          SANAD_ADMIN_PASSWORD: ${{ secrets.SANAD_ADMIN_PASSWORD }}
+          SANAD_ADMIN_SESSION_SECRET: ${{ secrets.SANAD_ADMIN_SESSION_SECRET }}
+          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
+          APPWRITE_PROJECT_ID: 6b2d2fbc00318dc7526e
+          APPWRITE_FUNCTION_ID: 6b26a094002b222b2ef7
+        run: |
+          set -euo pipefail
+          headers=(-H "X-Appwrite-Project: $APPWRITE_PROJECT_ID" -H "X-Appwrite-Key: $APPWRITE_API_KEY" -H "Content-Type: application/json")
+          curl -fsS "${headers[@]}" "$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID/variables" > /tmp/variables.json
+          put_variable() {
+            key="$1"; value="$2"
+            id="$(jq -r --arg key "$key" '.variables[]? | select(.key == $key) | .id' /tmp/variables.json | head -n1)"
+            if [ -z "$id" ] || [ "$id" = "null" ]; then
+              id="$(printf '%s' "$key" | tr '[:upper:]' '[:lower:]')"
+              method="POST"
+              url="$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID/variables"
+            else
+              method="PUT"
+              url="$APPWRITE_ENDPOINT/functions/$APPWRITE_FUNCTION_ID/variables/$id"
+            fi
+            payload="$(jq -n --arg id "$id" --arg key "$key" --arg value "$value" '{variableId:$id,key:$key,value:$value,secret:true}')"
+            status="$(curl -sS -o /tmp/appwrite-variable-response.json -w '%{http_code}' -X "$method" "${headers[@]}" --data "$payload" "$url")"
+            if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+              echo "::error::Appwrite rejected variable $key using $method (HTTP $status)."
+              jq -c '{message,code,type}' /tmp/appwrite-variable-response.json 2>/dev/null || echo "Appwrite returned a non-JSON error response; response body suppressed."
+              return 1
+            fi
+          }
+          put_variable "SANAD_ADMIN_PASSWORD" "$SANAD_ADMIN_PASSWORD"
+          put_variable "SANAD_ADMIN_SESSION_SECRET" "$SANAD_ADMIN_SESSION_SECRET"
+          echo "Admin secrets saved as secret Appwrite Function variables. They are never printed."

@@ -2,20 +2,20 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import type { Models } from "appwrite";
+import { ID } from "appwrite";
 import { ArrowLeft, Eye, EyeOff, HeartHandshake, LockKeyhole, LogOut, Mail, ShieldCheck, UserRound, X } from "lucide-react";
-import { clearCloudflareAccessToken, getCloudflareAccessToken, setCloudflareAccessToken } from "@/lib/cloudflare-auth-client";
-import { sanadApi } from "@/lib/sanad-runtime";
-import { SanadApiError } from "@/lib/sanad-api";
+import { appwriteAccount } from "@/lib/appwrite";
+import { getMemberProfile, saveMemberProfile } from "@/lib/social";
 
 export default function AuthPanel() {
-  const [user, setUser] = useState<{ $id: string; name: string; email: string } | null>(null);
+  const [user, setUser] = useState<Models.User<Models.Preferences> | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [mode, setMode] = useState<"signin" | "signup">("signup");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [busyLabel, setBusyLabel] = useState("");
   const [open, setOpen] = useState(false);
   const [acceptedPolicies, setAcceptedPolicies] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -38,35 +38,15 @@ export default function AuthPanel() {
   }, [open]);
 
   useEffect(() => {
-    let active = true;
-    let latestSync = 0;
-    const sync = async () => {
-      const syncId = ++latestSync;
-      if (!getCloudflareAccessToken()) {
-        if (active && syncId === latestSync) {
-          setUser(null);
-        }
-        return;
-      }
-      try {
-        const session = await sanadApi.session() as { identity?: { $id?: string; email?: string; name?: string }; profile?: unknown };
-        if (!session.identity?.$id || !session.profile) throw new Error("session-invalid");
-        if (active && syncId === latestSync) {
-          setUser({ $id: session.identity.$id, name: session.identity.name || "عضو سند", email: session.identity.email || "" });
-        }
-      } catch (error) {
-        if (error instanceof SanadApiError && error.status === 401) clearCloudflareAccessToken();
-        if (active && syncId === latestSync) setUser(null);
-      }
-    };
-    const onAuthChanged = () => { void sync(); };
-    void sync();
-    window.addEventListener("sanad-auth-changed", onAuthChanged);
-    return () => {
-      active = false;
-      latestSync += 1;
-      window.removeEventListener("sanad-auth-changed", onAuthChanged);
-    };
+    let mounted = true;
+    appwriteAccount.get()
+      .then((currentUser) => {
+        if (mounted) setUser(currentUser);
+      })
+      .catch(() => {
+        if (mounted) setUser(null);
+      });
+    return () => { mounted = false; };
   }, []);
 
   function changeMode(nextMode: "signin" | "signup") {
@@ -89,53 +69,47 @@ export default function AuthPanel() {
       return;
     }
     setBusy(true);
-    setBusyLabel(mode === "signup" ? "إنشاء حسابك في خدمة سند..." : "التحقق من بيانات الدخول...");
     setMessage("");
     try {
-      const result = mode === "signup"
-        ? await sanadApi.registerAccount({ email: email.trim(), password, displayName: displayName.trim() || "عضو سند" }) as { token?: string; identity?: { $id?: string; name?: string; email?: string } }
-        : await sanadApi.loginAccount({ email: email.trim(), password }) as { token?: string; identity?: { $id?: string; name?: string; email?: string } };
-      if (!result.token || !result.identity?.$id) throw new Error("لم تؤكد خدمة سند إنشاء جلسة الحساب.");
-      setCloudflareAccessToken(result.token);
-      setBusyLabel("التحقق من ملفك الشخصي...");
-      const session = await sanadApi.session() as { identity?: { $id?: string; email?: string; name?: string }; profile?: unknown };
-      if (session.identity?.$id !== result.identity.$id || !session.profile) {
-        clearCloudflareAccessToken();
-        throw new Error("لم يكتمل تأكيد حسابك وملفك الشخصي في قاعدة بيانات سند.");
+      if (mode === "signup") {
+        await appwriteAccount.create({
+          userId: ID.unique(),
+          email: email.trim(),
+          password,
+          name: displayName.trim() || "عضو سند",
+        });
       }
-      setUser({ $id: session.identity.$id, name: session.identity.name || "عضو سند", email: session.identity.email || email.trim() });
+      await appwriteAccount.createEmailPasswordSession({ email: email.trim(), password });
+      const currentUser = await appwriteAccount.get();
+      setUser(currentUser);
+      void getMemberProfile(currentUser.$id).then(existing => existing || saveMemberProfile({displayName:currentUser.name||"عضو سند",bio:"",city:"",interests:"",website:""})).catch(() => {});
       window.dispatchEvent(new Event("sanad-auth-changed"));
-      setMessage(mode === "signup" ? "تم إنشاء حسابك وحفظ ملفك الشخصي في سند." : "تم تسجيل الدخول بنجاح.");
+      setMessage(mode === "signup" ? "تم إنشاء حسابك وتسجيل الدخول بنجاح." : "تم تسجيل الدخول بنجاح.");
       setPassword("");
       setAcceptedPolicies(false);
       setOpen(false);
     } catch (error) {
-      clearCloudflareAccessToken();
-      setUser(null);
-      window.dispatchEvent(new Event("sanad-auth-changed"));
       setMessage(error instanceof Error ? error.message : "تعذر إكمال العملية. تحقق من البيانات وحاول مرة أخرى.");
     } finally {
       setBusy(false);
-      setBusyLabel("");
     }
   }
 
   async function signOut() {
     setBusy(true);
     try {
-      await sanadApi.logoutAccount();
-      setMessage("تم تسجيل الخروج.");
-    } catch {
-      setMessage("تم إنهاء الجلسة على هذا الجهاز. تعذر تأكيد إبطالها على الخادم بسبب انقطاع الاتصال.");
-    } finally {
-      clearCloudflareAccessToken();
+      await appwriteAccount.deleteSession({ sessionId: "current" });
       setUser(null);
       window.dispatchEvent(new Event("sanad-auth-changed"));
+      setMessage("تم تسجيل الخروج.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "تعذر تسجيل الخروج.");
+    } finally {
       setBusy(false);
     }
   }
 
-  if (user && !open) {
+  if (user) {
     return <div className="flex items-center gap-2">
       <button type="button" onClick={signOut} disabled={busy} title="تسجيل الخروج" className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 text-[11px] font-extrabold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50 sm:px-3 sm:text-xs"><LogOut size={15}/><span>{busy ? "جارٍ الخروج..." : "تسجيل الخروج"}</span></button>
     </div>;
@@ -234,7 +208,7 @@ export default function AuthPanel() {
             {message && <p role="status" aria-live="polite" className="mt-4 rounded-xl border border-amber-100 bg-amber-50 px-3.5 py-3 text-xs leading-6 text-amber-800">{message}</p>}
 
             <button disabled={busy} className="mt-5 inline-flex min-h-[51px] w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-[#116d4a] to-[#209467] px-4 py-3 text-sm font-extrabold text-white shadow-lg shadow-emerald-900/15 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-emerald-900/20 focus-visible:outline-emerald-600 disabled:translate-y-0 disabled:cursor-wait disabled:opacity-60">
-              {busy ? (busyLabel || "جارٍ التنفيذ...") : mode === "signup" ? "إنشاء حسابي في سند" : "تسجيل الدخول"}
+              {busy ? "جارٍ التنفيذ..." : mode === "signup" ? "إنشاء حسابي في سند" : "تسجيل الدخول"}
               {!busy && <ArrowLeft size={17}/>}
             </button>
 
