@@ -3,9 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Eye, EyeOff, HeartHandshake, LockKeyhole, LogOut, Mail, ShieldCheck, UserRound, X } from "lucide-react";
-import { observeFirebaseUser, registerFirebaseUser, loginFirebaseUser, logoutFirebaseUser, deleteFirebaseUser } from "@/lib/firebase-client";
-import type { User as FirebaseUser } from "firebase/auth";
-import { getMemberProfile, saveMemberProfile } from "@/lib/social";
+import { clearCloudflareAccessToken, getCloudflareAccessToken, setCloudflareAccessToken } from "@/lib/cloudflare-auth-client";
 import { sanadApi } from "@/lib/sanad-runtime";
 import { SanadApiError } from "@/lib/sanad-api";
 
@@ -43,9 +41,9 @@ export default function AuthPanel() {
   useEffect(() => {
     let active = true;
     let latestSync = 0;
-    const sync = async (firebaseUser: FirebaseUser | null) => {
+    const sync = async () => {
       const syncId = ++latestSync;
-      if (!firebaseUser) {
+      if (!getCloudflareAccessToken()) {
         if (active && syncId === latestSync) {
           setUser(null);
           window.dispatchEvent(new Event("sanad-auth-changed"));
@@ -53,30 +51,26 @@ export default function AuthPanel() {
         return;
       }
       try {
-        if (signupInProgress.current) return;
-        const session = await sanadApi.session() as { identity?: { $id?: string }; profile?: unknown };
-        if (!session.identity?.$id || session.identity.$id !== firebaseUser.uid) {
-          throw new Error("session-mismatch");
-        }
-        if (!session.profile) throw new Error("profile-missing");
+        const session = await sanadApi.session() as { identity?: { $id?: string; email?: string; name?: string }; profile?: unknown };
+        if (!session.identity?.$id || !session.profile) throw new Error("session-invalid");
         if (active && syncId === latestSync) {
-          setUser({ $id: firebaseUser.uid, name: firebaseUser.displayName || "عضو سند", email: firebaseUser.email || "" });
+          setUser({ $id: session.identity.$id, name: session.identity.name || "عضو سند", email: session.identity.email || "" });
         }
       } catch (error) {
-        // Do not expose a SANAD session until the Worker confirms the Firebase identity.
+        if (error instanceof SanadApiError && error.status === 401) clearCloudflareAccessToken();
         if (active && syncId === latestSync) setUser(null);
-        // If Firebase identity was deleted or invalidated server-side, clear its stale local session too.
-        if ((error instanceof SanadApiError && error.status === 401) || (error instanceof Error && error.message === "profile-missing")) {
-          try { await logoutFirebaseUser(); } catch { /* Keep the unauthenticated UI state. */ }
-        }
       } finally {
         if (active && syncId === latestSync) window.dispatchEvent(new Event("sanad-auth-changed"));
       }
     };
-    // onAuthStateChanged emits the initial persisted Firebase state. Do not race it
-    // against a separate currentUser read while Firebase is still restoring storage.
-    const unsubscribe = observeFirebaseUser(firebaseUser => { void sync(firebaseUser); });
-    return () => { active = false; latestSync += 1; unsubscribe(); };
+    const onAuthChanged = () => { void sync(); };
+    void sync();
+    window.addEventListener("sanad-auth-changed", onAuthChanged);
+    return () => {
+      active = false;
+      latestSync += 1;
+      window.removeEventListener("sanad-auth-changed", onAuthChanged);
+    };
   }, []);
 
   function changeMode(nextMode: "signin" | "signup") {
@@ -99,90 +93,48 @@ export default function AuthPanel() {
       return;
     }
     setBusy(true);
-    setBusyLabel(mode === "signup" ? "الاتصال بخدمة التسجيل..." : "التحقق من بيانات الدخول...");
+    setBusyLabel(mode === "signup" ? "إنشاء حسابك في خدمة سند..." : "التحقق من بيانات الدخول...");
     setMessage("");
-    let newlyCreatedUser: FirebaseUser | null = null;
-    let registrationTimedOut = false;
     try {
-      setBusyLabel("التحقق من اتصال خدمة سند...");
-      const health = await sanadApi.health() as { ok?: boolean };
-      if (!health.ok) throw new Error("بوابة خدمة سند لا تستجيب بصورة صحيحة. لم يتم إنشاء حساب Firebase.");
-      let firebaseUser: FirebaseUser;
-      if (mode === "signup") {
-        signupInProgress.current = true;
-        const registration = registerFirebaseUser(email.trim(), password, displayName.trim() || "عضو سند");
-        try {
-          firebaseUser = await Promise.race([
-            registration,
-            new Promise<never>((_, reject) => setTimeout(() => {
-              registrationTimedOut = true;
-              reject(new Error("انتهت مهلة الاتصال بخدمة إنشاء الحساب. نتحقق من نتيجة التسجيل قبل السماح بإعادة المحاولة."));
-            }, 20000)),
-          ]);
-          newlyCreatedUser = firebaseUser;
-        } catch (registrationError) {
-          if (registrationTimedOut) {
-            void registration.then(async lateUser => {
-              try { await deleteFirebaseUser(lateUser); } catch { try { await logoutFirebaseUser(); } catch { /* Cleanup retry required. */ } }
-            }).catch(() => undefined);
-          }
-          if ((registrationError as { code?: string })?.code === "auth/email-already-in-use") {
-            throw new Error("هذا البريد مرتبط بحساب موجود. انتقل إلى تسجيل الدخول بدلاً من إنشاء حساب مكرر.");
-          }
-          throw registrationError;
-        }
-      } else {
-        firebaseUser = await Promise.race([
-          loginFirebaseUser(email.trim(), password),
-          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("انتهت مهلة الاتصال بخدمة تسجيل الدخول. تحقق من الاتصال ثم حاول مجدداً.")), 20000)),
-        ]);
+      const result = mode === "signup"
+        ? await sanadApi.registerAccount({ email: email.trim(), password, displayName: displayName.trim() || "عضو سند" }) as { token?: string; identity?: { $id?: string; name?: string; email?: string } }
+        : await sanadApi.loginAccount({ email: email.trim(), password }) as { token?: string; identity?: { $id?: string; name?: string; email?: string } };
+      if (!result.token || !result.identity?.$id) throw new Error("لم تؤكد خدمة سند إنشاء جلسة الحساب.");
+      setCloudflareAccessToken(result.token);
+      setBusyLabel("التحقق من ملفك الشخصي...");
+      const session = await sanadApi.session() as { identity?: { $id?: string; email?: string; name?: string }; profile?: unknown };
+      if (session.identity?.$id !== result.identity.$id || !session.profile) {
+        clearCloudflareAccessToken();
+        throw new Error("لم يكتمل تأكيد حسابك وملفك الشخصي في قاعدة بيانات سند.");
       }
-      const currentUser = { $id: firebaseUser.uid, name: firebaseUser.displayName || displayName.trim() || "عضو سند", email: firebaseUser.email || email.trim() };
-      setBusyLabel("التحقق من جلسة سند...");
-      const session = await sanadApi.session() as { identity?: { $id?: string }; profile?: unknown };
-      if (session.identity?.$id !== firebaseUser.uid) throw new Error("تعذر التحقق من جلسة سند. لم يكتمل تسجيل الدخول؛ حاول مجدداً بعد استعادة الاتصال بالخدمة.");
-      if (!session.profile) {
-        if (mode !== "signup") throw new Error("هذا الحساب لا يملك ملفاً شخصياً مكتملاً في سند. تم إنهاء جلسة الدخول؛ يرجى إنشاء حساب جديد.");
-        setBusyLabel("حفظ ملفك الشخصي في قاعدة بيانات سند...");
-        const savedProfile = await saveMemberProfile({ username: "member_" + firebaseUser.uid.slice(0, 8), displayName: currentUser.name, bio: "", city: "", interests: "", website: "" });
-        if (!savedProfile.userId || savedProfile.userId !== firebaseUser.uid) throw new Error("لم يتم تأكيد حفظ ملفك الشخصي في سند.");
-      }
-      setUser(currentUser);
+      setUser({ $id: session.identity.$id, name: session.identity.name || "عضو سند", email: session.identity.email || email.trim() });
       window.dispatchEvent(new Event("sanad-auth-changed"));
-      setMessage(mode === "signup" ? "تم إنشاء حسابك وحفظ ملفك الشخصي بنجاح." : "تم تسجيل الدخول بنجاح.");
+      setMessage(mode === "signup" ? "تم إنشاء حسابك وحفظ ملفك الشخصي في سند." : "تم تسجيل الدخول بنجاح.");
       setPassword("");
       setAcceptedPolicies(false);
       setOpen(false);
     } catch (error) {
-      let cleanupFailed = false;
-      if (newlyCreatedUser) {
-        try { await deleteFirebaseUser(newlyCreatedUser); }
-        catch { cleanupFailed = true; try { await logoutFirebaseUser(); } catch { /* Keep UI signed out. */ } }
-      } else if (mode === "signin") {
-        try { await logoutFirebaseUser(); } catch { /* Keep UI signed out. */ }
-      }
+      clearCloudflareAccessToken();
       setUser(null);
       window.dispatchEvent(new Event("sanad-auth-changed"));
-      const detail = error instanceof Error ? error.message : "تعذر إكمال العملية. تحقق من البيانات وحاول مرة أخرى.";
-      setMessage(cleanupFailed
-        ? "لم يكتمل حفظ الحساب في سند، وتعذر حذف هوية Firebase تلقائياً بسبب انقطاع الاتصال. تم تسجيل الخروج؛ ستُعاد محاولة التنظيف لاحقاً."
-        : detail + (newlyCreatedUser ? " لم يُعتمد الحساب، وتم التراجع عن إنشائه في Firebase." : ""));
+      setMessage(error instanceof Error ? error.message : "تعذر إكمال العملية. تحقق من البيانات وحاول مرة أخرى.");
     } finally {
-      signupInProgress.current = false;
       setBusy(false);
       setBusyLabel("");
     }
   }
+
   async function signOut() {
     setBusy(true);
     try {
-      await logoutFirebaseUser();
+      await sanadApi.logoutAccount();
+      setMessage("تم تسجيل الخروج.");
+    } catch {
+      setMessage("تم إنهاء الجلسة على هذا الجهاز. تعذر تأكيد إبطالها على الخادم بسبب انقطاع الاتصال.");
+    } finally {
+      clearCloudflareAccessToken();
       setUser(null);
       window.dispatchEvent(new Event("sanad-auth-changed"));
-      setMessage("تم تسجيل الخروج.");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "تعذر تسجيل الخروج.");
-    } finally {
       setBusy(false);
     }
   }
