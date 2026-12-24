@@ -44,6 +44,19 @@ jobs:
           npm exec --yes --package=@nhost/cli -- nhost cloud graphql schema > /tmp/cloud-schema.json
           node -e "const s=require('/tmp/cloud-schema.json'); console.log(JSON.stringify({queries:s.query?.filter(x=>/secret/i.test(x.name)),mutations:s.mutation?.filter(x=>/secret/i.test(x.name))},null,2))"
           npm exec --yes --package=@nhost/cli -- nhost secrets create --help
+      - name: Ensure Nhost Hasura JWT signing secret exists
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm exec --yes --package=@nhost/cli -- nhost secrets list --subdomain "${NHOST_SUBDOMAIN}" > /tmp/nhost-secret-names.txt
+          if grep -q "HASURA_GRAPHQL_JWT_SECRET" /tmp/nhost-secret-names.txt; then
+            echo "Nhost JWT signing secret is already configured; keeping the existing value."
+          else
+            JWT_SECRET="$(openssl rand -hex 32)"
+            npm exec --yes --package=@nhost/cli -- nhost secrets create HASURA_GRAPHQL_JWT_SECRET "${JWT_SECRET}" --subdomain "${NHOST_SUBDOMAIN}"
+            unset JWT_SECRET
+            echo "Created the missing Nhost JWT signing secret without exposing its value."
+          fi
       - name: Validate Nhost project configuration
         run: npm exec --yes --package=@nhost/cli -- nhost config validate --subdomain "${NHOST_SUBDOMAIN}"
       - name: Deploy this migration branch to the connected Nhost project
