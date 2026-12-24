@@ -436,7 +436,7 @@ export async function handleRequest(request, env = {}) {
       const parsed = await readListingJson(request);
       if (!parsed.ok) return errorResponse("invalid_json", "صيغة البيانات غير صالحة.", 400, cors);
       const email = String(parsed.value.email || "").trim().toLowerCase();
-      if (!/^sanad-live-browser-[a-z0-9]+@example\\.com$/.test(email)) return errorResponse("invalid_test_identity", "هوية الاختبار غير صالحة.", 400, cors);
+      if (!email.startsWith("sanad-live-browser-") || !email.endsWith("@example.com") || !/^[a-z0-9]+$/.test(email.slice("sanad-live-browser-".length, -"@example.com".length))) return errorResponse("invalid_test_identity", "هوية الاختبار غير صالحة.", 400, cors);
       const user = await store.first("SELECT id FROM auth_users WHERE email=? COLLATE NOCASE LIMIT 1", [email]);
       if (!user) return jsonResponse({ ok: true, deleted: false }, 200, cors);
       await store.batch([
