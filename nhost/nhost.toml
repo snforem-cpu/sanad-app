@@ -14,5 +14,3 @@ version = 22
 [auth.signUp]
 enabled = true
 
-[auth.method.emailPassword]
-enabled = true
