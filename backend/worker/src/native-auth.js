@@ -1,5 +1,6 @@
 // SANAD identity and sessions are owned by Cloudflare D1; no third-party auth provider.
 // All protected API routes validate opaque, revocable D1 sessions.
+// Staging browser validation also checks signup response errors explicitly.
 const PASSWORD_ITERATIONS = 310_000;
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
