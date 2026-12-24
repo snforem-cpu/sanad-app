@@ -1,7 +1,7 @@
 import { Account, Client } from "appwrite";
 
 const endpoint = "https://fra.cloud.appwrite.io/v1";
-const projectId = "6b263b09001dc986c50a";
+const projectId = "6b2d2fbc00318dc7526e";
 
 export const appwriteClient = new Client()
   .setEndpoint(endpoint)
