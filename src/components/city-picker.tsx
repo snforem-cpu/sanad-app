@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 export const SUDAN_CITIES = [
   "الخرطوم",
@@ -142,59 +142,51 @@ export const SUDAN_CITIES = [
 
 type Props = { value: string; onChange: (value: string) => void; label?: string; hint?: string };
 
-export default function CityPicker({ value, onChange, label = "المدينة أو المنطقة", hint = "اكتب للبحث، أو اختر «أخرى» إذا لم تجد مدينتك." }: Props) {
-  const [search, setSearch] = useState("");
-  const [focused, setFocused] = useState(false);
-  const [custom, setCustom] = useState(false);
+export default function CityPicker({ value, onChange, label = "المدينة أو المنطقة", hint = "اختر مدينتك من القائمة، أو اختر «أخرى» للكتابة اليدوية." }: Props) {
+  const [custom, setCustom] = useState(value !== "" && !SUDAN_CITIES.includes(value));
 
-  const filtered = useMemo(() => {
-    const term = search.trim().toLocaleLowerCase("ar");
-    return SUDAN_CITIES.filter((city) => !term || city.toLocaleLowerCase("ar").includes(term)).slice(0, 12);
-  }, [search]);
-
-  function choose(city: string) {
-    if (city === "أخرى") {
+  function selectCity(next: string) {
+    if (next === "__other__") {
       setCustom(true);
-      setSearch("");
       onChange("");
-      setFocused(false);
       return;
     }
     setCustom(false);
-    setSearch(city);
-    onChange(city);
-    setFocused(false);
+    onChange(next);
   }
 
   return (
-    <div className="relative">
+    <div>
       <label className="block text-sm font-bold">{label}</label>
       {custom ? (
         <div className="mt-2">
-          <input autoFocus value={value === "أخرى" ? "" : value} onChange={(e) => onChange(e.target.value)} placeholder="اكتب اسم مدينتك أو منطقتك" maxLength={80} className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm font-normal outline-none focus:border-emerald-400" />
-          <button type="button" onClick={() => { setCustom(false); setSearch(""); onChange(""); setFocused(true); }} className="mt-2 text-xs font-bold text-sanad-700">العودة إلى قائمة المدن</button>
+          <input
+            autoFocus
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            placeholder="اكتب اسم مدينتك أو منطقتك"
+            maxLength={80}
+            className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm font-normal outline-none focus:border-emerald-400"
+          />
+          <button
+            type="button"
+            onClick={() => { setCustom(false); onChange(""); }}
+            className="mt-2 text-xs font-bold text-sanad-700"
+          >
+            العودة إلى قائمة المدن
+          </button>
         </div>
       ) : (
         <>
-          <input
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); onChange(""); setFocused(true); }}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setTimeout(() => setFocused(false), 140)}
-            placeholder="ابحث عن مدينتك..."
-            autoComplete="off"
+          <select
+            value={SUDAN_CITIES.includes(value) ? value : ""}
+            onChange={(event) => selectCity(event.target.value)}
             className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm font-normal outline-none focus:border-emerald-400"
-            aria-label="ابحث عن المدينة"
-          />
-          {focused && (
-            <div className="absolute right-0 top-full z-30 mt-1 max-h-52 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
-              {filtered.map((city) => (
-                <button type="button" key={city} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(city)} className="block w-full rounded-lg px-3 py-2.5 text-right text-sm hover:bg-emerald-50">{city}</button>
-              ))}
-              {!filtered.length && <p className="px-3 py-3 text-xs text-slate-500">لا توجد مدينة مطابقة في القائمة.</p>}
-              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => choose("أخرى")} className="mt-1 block w-full rounded-lg border-t border-slate-100 px-3 py-3 text-right text-sm font-bold text-sanad-700 hover:bg-emerald-50">أخرى — اكتب اسم المدينة يدوياً</button>
-            </div>
-          )}
+          >
+            <option value="">اختر المدينة</option>
+            {SUDAN_CITIES.map((city) => <option key={city} value={city}>{city}</option>)}
+            <option value="__other__">أخرى — اكتب اسم المدينة يدوياً</option>
+          </select>
           <p className="mt-1 text-[11px] font-normal text-slate-400">{hint}</p>
         </>
       )}
