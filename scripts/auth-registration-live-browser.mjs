@@ -56,7 +56,7 @@ try {
   page.setDefaultTimeout(35000);
 
   // Serve the freshly built static export under the exact production Pages origin.
-  // API and Firebase traffic are deliberately NOT intercepted.
+  // API and Cloudflare traffic are deliberately NOT intercepted.
   await page.route(pagesOrigin + "/**", async route => {
     const pathname = decodeURIComponent(new URL(route.request().url()).pathname);
     let relative = pathname.replace(/^\/sanad-app\/?/, "");
@@ -151,7 +151,7 @@ try {
   assert.equal(sessionBody.profile?.userId, uid, "Login must return the saved SANAD profile");
   await page.getByRole("dialog").waitFor({ state: "hidden", timeout: 60000 });
   await page.getByRole("button", { name: /تسجيل الخروج/ }).waitFor();
-  console.log("PASS: user logged in again through the actual UI; same Firebase UID and D1 profile restored.");
+  console.log("PASS: user logged in again through the actual UI; same Cloudflare identity and D1 profile restored.");
 
   const restoredSessionResponse = page.waitForResponse(response =>
     response.url().startsWith(apiBase) &&
