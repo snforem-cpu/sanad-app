@@ -14,7 +14,22 @@ async function blockedBetween(firstId:string,secondId:string){
  return a.rows.length>0||b.rows.length>0;
 }
 export type SocialPost=Models.Row & {$id:string;ownerId:string;ownerName:string;ownerType:string;body:string;mediaId:string;mediaType:string;mediaKeys?:string;createdAt:string;ownerCity?:string;sharedPostId?:string;sharedOriginal?:SocialPost|null;likes?:number};
-async function hydrateSharedPosts(rows:SocialPost[]):Promise<SocialPost[]>{return Promise.all(rows.map(async post=>{if(!post.sharedPostId)return post;try{return {...post,sharedOriginal:await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:post.sharedPostId})};}catch{return {...post,sharedOriginal:null};}}));}
+async function hydrateSharedPosts(rows:SocialPost[]):Promise<SocialPost[]>{
+ const sharedIds=[...new Set(rows.map(post=>post.sharedPostId).filter((id):id is string=>Boolean(id)))];
+ if(!sharedIds.length)return rows;
+ const originals=new Map<string,SocialPost>();
+ // Fetch original posts in bounded batches instead of issuing one network request per share.
+ for(let i=0;i<sharedIds.length;i+=100){
+  const batch=sharedIds.slice(i,i+100);
+  try{
+   const result=await db.listRows<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,queries:[Query.equal("$id",batch),Query.limit(100)]});
+   for(const original of result.rows)originals.set(original.$id,original);
+  }catch{
+   // A failed batch should not prevent the rest of the feed from rendering.
+  }
+ }
+ return rows.map(post=>post.sharedPostId?{...post,sharedOriginal:originals.get(post.sharedPostId)||null}:post);
+}
 export async function currentSocialUser(){return appwriteAccount.get();}
 export async function listSocialPosts():Promise<SocialPost[]>{
  const rows:SocialPost[]=[];let offset=0;const pageSize=100;
