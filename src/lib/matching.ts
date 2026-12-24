@@ -6,7 +6,7 @@ export type Match = { listing:Listing; score:number; reasons:string[] };
 export type MatchingContext = {
   following: Set<string>;
   followedListings: Set<string>;
-  topicWeights: Map<string, number>;
+  behaviorTopicWeights: Map<string, number>;
 };
 
 const norm = (value:string) => value.trim().toLocaleLowerCase("ar").replace(/[ًٌٍَُِّْـ]/g, "");
@@ -16,10 +16,10 @@ function contentTopics(listing:Listing):string[] {
     .match(/[\p{L}\p{N}]+/gu)?.map(norm).filter(word => word.length > 2) || [];
 }
 function topicAffinity(listing:Listing, context?:MatchingContext|null):number {
-  if (!context?.topicWeights.size) return 0;
+  if (!context?.behaviorTopicWeights.size) return 0;
   const topics = [...new Set(contentTopics(listing))];
   if (!topics.length) return 0;
-  const weight = topics.reduce((sum, topic) => sum + (context.topicWeights.get(topic) || 0), 0);
+  const weight = topics.reduce((sum, topic) => sum + (context.behaviorTopicWeights.get(topic) || 0), 0);
   return Math.min(1, weight / (topics.length * 8));
 }
 
@@ -64,7 +64,7 @@ export function rankMatches(source:Listing, candidates:Listing[], context?:Match
         if (followsListing) { score += 15; reasons.push("سبق أن تابعت هذه المساهمة"); }
         weight += 30;
 
-        if (context.topicWeights.size) {
+        if (context.behaviorTopicWeights.size) {
           const affinity = topicAffinity(listing, context);
           score += affinity * 10;
           weight += 10;
