@@ -5,6 +5,7 @@ workers_dev = true # staging public endpoint verified after API smoke tests # ke
 
 [vars]
 ALLOWED_ORIGINS = "https://snforem-cpu.github.io"
+ALLOW_TEST_ACCOUNT_CLEANUP = "true"
 B2_BUCKET_NAME = "sanad-community-media"
 B2_REGION = "eu-central-003"
 
