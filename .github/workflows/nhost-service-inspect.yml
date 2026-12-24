@@ -1,0 +1,24 @@
+name: Inspect SANAD Nhost deployment services
+on:
+  push:
+    branches: [migration/nhost-backend]
+    paths:
+      - ".github/workflows/nhost-service-inspect.yml"
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      NHOST_PAT: ${{ secrets.NHOST_PAT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read Nhost deployment stages and service configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm exec --yes --package=@nhost/cli -- nhost cloud graphql request 'query { app(id: "e88903a4-fb68-4386-ac00-6062ed1c5885") { id name subdomain desiredState appStates(limit: 12, order_by: {createdAt: desc}) { stateId message createdAt } deployments(limit: 8, order_by: {createdAt: desc}) { id commitSHA deploymentStatus migrationsStatus metadataStatus functionsStatus createdAt } runServices(limit: 20) { id subdomain config(resolve: true) } } }'
