@@ -28,8 +28,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          ref: feature/sanad-images-only-b2
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -55,7 +53,7 @@ jobs:
           B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
           B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
           APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
-          APPWRITE_PROJECT_ID: 6b263b09001dc986c50a
+          APPWRITE_PROJECT_ID: 6b2d2fbc00318dc7526e
           APPWRITE_FUNCTION_ID: sanad-media-storage
         run: node scripts/deploy-media-function.mjs
 
@@ -72,7 +70,7 @@ jobs:
         env:
           APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
           APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
-          APPWRITE_PROJECT_ID: 6b263b09001dc986c50a
+          APPWRITE_PROJECT_ID: 6b2d2fbc00318dc7526e
           APPWRITE_FUNCTION_ID: sanad-media-storage
           B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
           B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
@@ -85,7 +83,7 @@ jobs:
         env:
           APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
           APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
-          APPWRITE_PROJECT_ID: 6b263b09001dc986c50a
+          APPWRITE_PROJECT_ID: 6b2d2fbc00318dc7526e
           B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
           B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
           B2_BUCKET_NAME: sanad-community-media
@@ -111,7 +109,7 @@ jobs:
         env:
           APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
           APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
-          APPWRITE_PROJECT_ID: 6b263b09001dc986c50a
+          APPWRITE_PROJECT_ID: 6b2d2fbc00318dc7526e
           B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
           B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
           B2_BUCKET_NAME: sanad-community-media
