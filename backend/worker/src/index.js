@@ -49,8 +49,7 @@ async function authenticate(request, env) {
     const token = bearerToken(request);
     if (!token) return { ok: false };
     try {
-      const authOrigin = String(env.NHOST_AUTH_URL).replace(/\\/+$/, "");
-      const response = await fetch(new URL("/v1/user", authOrigin), {
+      const response = await fetch(new URL("/v1/user", String(env.NHOST_AUTH_URL)), {
         headers: { Authorization: "Bearer " + token, Accept: "application/json" },
         signal: AbortSignal.timeout(10000),
       });
