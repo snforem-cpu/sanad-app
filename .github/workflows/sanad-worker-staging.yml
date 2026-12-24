@@ -153,3 +153,19 @@ jobs:
           if [ "$blocked_code" != "403" ]; then echo "Disallowed-origin request returned $blocked_code"; exit 1; fi
           echo "Disallowed-origin CORS guard passed."
           echo "Live staging Worker health, D1 feeds, auth guard, and CORS all passed."
+      - name: Build SANAD frontend against Cloudflare staging API
+        run: npm run build
+        env:
+          GITHUB_PAGES: "true"
+          NEXT_PUBLIC_SANAD_API_URL: "https://sanad-api-staging.snforem.workers.dev"
+      - name: Run real Chromium Cloudflare Auth signup, logout, login and reload test
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ff804f3607317308e194d642c5a6caf9
+          NEXT_PUBLIC_SANAD_API_URL: https://sanad-api-staging.snforem.workers.dev
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+          node scripts/auth-registration-live-browser.mjs
