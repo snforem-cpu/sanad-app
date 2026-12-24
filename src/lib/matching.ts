@@ -100,7 +100,7 @@ export function rankProfileMatches(profile:MemberMatchProfile, candidates:Listin
       }
       if (context.engagedListings.has(listing.id)) {
         score += 10;
-        reasons.push("سبق أن تابعت هذه المساهمة");
+        reasons.push("سبق أن شاهدت أو تفاعلت مع هذه المساهمة");
       }
       weight += 25;
       if (context.behaviorTopicWeights.size) {
