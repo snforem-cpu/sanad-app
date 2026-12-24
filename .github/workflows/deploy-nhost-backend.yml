@@ -118,6 +118,15 @@ jobs:
           test -s nhost/config.yaml
           test -d nhost/migrations/default
           npm exec --yes --package=@nhost/cli -- nhost config validate --subdomain "${NHOST_SUBDOMAIN}"
+      - name: Inspect Nhost project lifecycle state
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm exec --yes --package=@nhost/cli -- nhost cloud graphql schema --depth 2 app updateApp > /tmp/nhost-app-state-schema.txt
+          echo "Nhost app lifecycle schema:"
+          cat /tmp/nhost-app-state-schema.txt
+          npm exec --yes --package=@nhost/cli -- nhost cloud graphql request 'query { apps(limit: 100) { id name } }' > /tmp/nhost-app-list.json
+          node -e 'const data=require("/tmp/nhost-app-list.json"); const apps=data.apps ?? data.data?.apps ?? []; const matches=apps.filter(app=>String(app.name||"").toLowerCase()==="sanad"); if (!matches.length) throw new Error("SANAD Nhost project was not found in the account"); console.log("SANAD project IDs:",matches.map(app=>app.id).join(","));'
       - name: Deploy this migration branch to the connected Nhost project
         run: npm exec --yes --package=@nhost/cli -- nhost deployments new "${NHOST_DEPLOY_REF}" --message "Deploy SANAD Nhost migration" --subdomain "${NHOST_SUBDOMAIN}" --follow --timeout 10m
       - name: Verify Nhost Auth and Functions health
