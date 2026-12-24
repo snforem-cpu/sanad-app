@@ -86,6 +86,12 @@ async function proxy(req, res) {
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(new Error("upstream_timeout")), REQUEST_TIMEOUT_MS);
+  const clearTimer = () => clearTimeout(timer);
+  res.once("finish", clearTimer);
+  res.once("close", clearTimer);
+  res.once("close", () => {
+    if (!res.writableEnded) controller.abort(new Error("client_disconnected"));
+  });
   req.on("aborted", () => controller.abort(new Error("client_aborted")));
 
   try {
@@ -143,7 +149,7 @@ async function proxy(req, res) {
       origin,
     );
   } finally {
-    clearTimeout(timer);
+    if (!res.headersSent || res.writableEnded || res.destroyed) clearTimer();
   }
 }
 
