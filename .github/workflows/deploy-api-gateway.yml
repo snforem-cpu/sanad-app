@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "functions/[[path]].js"
+      - "functions/**"
       - ".github/workflows/deploy-api-gateway.yml"
   workflow_dispatch:
 
