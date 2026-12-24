@@ -30,8 +30,21 @@ async function main() {
   const database = await tables.get({ databaseId });
   console.log(`Connected to Appwrite database: ${database.name} (${database.$id})`);
 
-  const table = await tables.getTable({ databaseId, tableId });
-  console.log(`Found table: ${table.name} (${table.$id})`);
+  let table;
+  try {
+    table = await tables.getTable({ databaseId, tableId });
+    console.log(`Found table: ${table.name} (${table.$id})`);
+  } catch (error) {
+    if (error.code !== 404 && error.type !== "table_not_found") throw error;
+    table = await tables.createTable({
+      databaseId,
+      tableId,
+      name: "SANAD Listings",
+      rowSecurity: true,
+      permissions: [Permission.read(Role.any()), Permission.create(Role.users())],
+    });
+    console.log(`Created table: ${table.name} (${table.$id})`);
+  }
 
   await tables.updateTable({
     databaseId,
