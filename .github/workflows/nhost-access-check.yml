@@ -1,0 +1,62 @@
+name: Verify SANAD Nhost access
+
+on:
+  push:
+    branches:
+      - migration/nhost-backend
+    paths:
+      - ".github/workflows/nhost-access-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify Nhost Cloud PAT access
+        env:
+          NHOST_PAT: ${{ secrets.NHOST_PAT }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${NHOST_PAT:-}" ]; then
+            echo "::error::NHOST_PAT secret is missing or empty."
+            exit 1
+          fi
+          npm exec --yes --package=@nhost/cli -- nhost cloud graphql request 'query { apps(limit: 100) { id name } }' > nhost-projects.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const payload = JSON.parse(fs.readFileSync('nhost-projects.json', 'utf8'));
+          const apps = payload.apps ?? payload.data?.apps;
+          if (!Array.isArray(apps)) {
+            throw new Error('Nhost Cloud API response did not contain an apps list.');
+          }
+          const matches = apps.filter((app) => String(app.name ?? '').trim().toLowerCase() === 'sanad');
+          if (matches.length === 0) {
+            throw new Error('PAT works, but no Nhost project named SANAD is visible to this account.');
+          }
+          console.log(`Nhost PAT authenticated. Found ${matches.length} project(s) named SANAD.`);
+          console.log('Project IDs:', matches.map((app) => app.id).join(', '));
+          NODE
+
+      - name: Verify SANAD Auth service health
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://ayjmwnbhraxfkiujqlxk.auth.eu-central-1.nhost.run/v1/healthz"
+          STATUS="$(curl --silent --show-error --output auth-health.json --write-out '%{http_code}' --max-time 20 "$URL")"
+          if [ "$STATUS" != "200" ]; then
+            echo "::error::Nhost Auth health check returned HTTP $STATUS."
+            cat auth-health.json
+            exit 1
+          fi
+          echo "SANAD Nhost Auth service is healthy (HTTP 200)."
+          cat auth-health.json
