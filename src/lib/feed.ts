@@ -16,7 +16,8 @@ type FeedEvent = Models.Row & {
 };
 export type FeedContext = {
   userId: string; city: string; interests: string[];
-  following: Set<string>; followedListings: Set<string>; topicWeights: Map<string, number>;
+  following: Set<string>; followedListings: Set<string>; engagedListings: Set<string>;
+  topicWeights: Map<string, number>; behaviorTopicWeights: Map<string, number>;
   seenPostIds: Set<string>; ownerImpressions: Map<string, number>;
 };
 
@@ -46,10 +47,16 @@ export async function loadFeedContext(): Promise<FeedContext | null> {
     ]);
     const topicWeights = new Map<string, number>();
     for (const topic of splitTopics(profile?.interests || "")) topicWeights.set(topic, 4);
+    const behaviorTopicWeights = new Map<string, number>();
     for (const event of events.rows) {
       const base = event.eventType === "comment" ? 4 : event.eventType === "like" || event.eventType === "follow" ? 3 : event.eventType === "share" ? 2 : 1;
       for (const topic of splitTopics(event.topics || "")) {
         topicWeights.set(topic, Math.min(12, (topicWeights.get(topic) || 0) + base));
+      }
+      const observedTopics = (event.topics || "").toLocaleLowerCase("ar")
+        .match(/[\p{L}\p{N}]+/gu)?.map(normalize).filter(topic => topic.length > 2) || [];
+      for (const topic of observedTopics) {
+        behaviorTopicWeights.set(topic, Math.min(12, (behaviorTopicWeights.get(topic) || 0) + base));
       }
     }
     return {
@@ -57,7 +64,9 @@ export async function loadFeedContext(): Promise<FeedContext | null> {
       interests: splitTopics(profile?.interests || ""),
       following: new Set(follows.rows.map(row => row.ownerId)),
       followedListings: new Set(questionFollows.rows.map(row => row.listingId)),
+      engagedListings: new Set(events.rows.filter(event => event.targetType === "listing" && ["open", "impression", "like", "follow"].includes(event.eventType)).map(event => event.targetId)),
       topicWeights,
+      behaviorTopicWeights,
       seenPostIds: new Set(events.rows.filter(event => event.targetType === "social_post" && event.eventType === "impression").map(event => event.targetId)),
       ownerImpressions: events.rows.filter(event => event.targetType === "social_post" && event.eventType === "impression").reduce((map, event) => { if (event.ownerId) map.set(event.ownerId, (map.get(event.ownerId) || 0) + 1); return map; }, new Map<string, number>()),
     };
