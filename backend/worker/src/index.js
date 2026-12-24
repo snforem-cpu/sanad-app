@@ -719,7 +719,6 @@ export default {
     return handleRequest(request, env);
   },
   scheduled(controller, env, ctx) {
-    ctx.waitUntil(refreshFirebaseJwks(env));
     if (controller.cron === "17 3 * * SUN") ctx.waitUntil(runMediaCleanup(env));
   },
 };
