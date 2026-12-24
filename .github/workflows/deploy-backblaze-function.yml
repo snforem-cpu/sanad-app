@@ -3,6 +3,10 @@ name: Deploy SANAD Backblaze media function
 
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Configure Appwrite TablesDB"]
+    types: [completed]
+    branches: [main]
   schedule:
     - cron: '17 3 * * 0'
   push:
@@ -23,7 +27,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
