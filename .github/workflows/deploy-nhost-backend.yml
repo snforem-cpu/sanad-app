@@ -86,6 +86,16 @@ jobs:
             fi
           done
           echo "Required Nhost Cloud secrets are present; secret values were not read or printed."
+      - name: Resolve Grafana secret for Nhost config deployment
+        shell: bash
+        run: |
+          set -euo pipefail
+          value="$(openssl rand -hex 32)"
+          printf "GRAFANA_ADMIN_PASSWORD = '%s'\\n" "$value" > .secrets
+          npm exec --yes --package=@nhost/cli -- nhost secrets update GRAFANA_ADMIN_PASSWORD "$value" --subdomain "${NHOST_SUBDOMAIN}"
+          unset value
+          test -s .secrets
+          echo "Grafana secret is configured for both the deployment workspace and Nhost Cloud."
       - name: Deploy this migration branch to the connected Nhost project
         run: npm exec --yes --package=@nhost/cli -- nhost deployments new "${GITHUB_SHA}" --message "Deploy SANAD Nhost migration" --subdomain "${NHOST_SUBDOMAIN}" --follow --timeout 10m
       - name: Verify Nhost Auth and Functions health
