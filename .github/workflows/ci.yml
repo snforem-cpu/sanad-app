@@ -65,3 +65,20 @@ jobs:
           test "$SESSION_STATUS" = "401"
           jq -e '.ok == false and .error.code == "unauthenticated"' /tmp/sanad-session.json
           grep -Fqi "access-control-allow-origin: https://snforem-cpu.github.io" /tmp/sanad-session.headers
+
+      - name: Probe production registration POST relay without creating an account
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[auth-route-probe]')
+        shell: bash
+        run: |
+          set -euo pipefail
+          API_BASE="https://lucky-kelpie-daa2e8.netlify.app"
+          STATUS="$(curl --silent --show-error --max-time 25 -D /tmp/sanad-register.headers -o /tmp/sanad-register.json -w "%{http_code}" \
+            -X POST "$API_BASE/api/v1/auth/register" \
+            -H "Origin: https://snforem-cpu.github.io" \
+            -H "Content-Type: application/json" \
+            --data "{}")"
+          printf "Registration probe HTTP status: %s\\n" "$STATUS"
+          cat /tmp/sanad-register.json
+          test "$STATUS" = "400"
+          jq -e '.error.code == "invalid_email"' /tmp/sanad-register.json
+          grep -Fqi "access-control-allow-origin: https://snforem-cpu.github.io" /tmp/sanad-register.headers
