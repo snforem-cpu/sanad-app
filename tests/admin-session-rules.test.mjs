@@ -4,7 +4,7 @@ import {
   safeEqual,
   signAdminToken,
   verifyAdminToken,
-} from "../functions/message-push/admin-session-rules.js";
+} from "../functions/_shared/message-push/admin-session-rules.js";
 
 const SECRET = "test-only-session-secret";
 const NOW = 1_800_000_000_000;
