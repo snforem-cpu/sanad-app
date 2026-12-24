@@ -35,6 +35,10 @@ jobs:
           set -euo pipefail
           test -n "${NHOST_PAT}"
           echo "Nhost deployment credential is present."
+      - name: Inspect the official Nhost configuration defaults
+        run: |
+          npm exec --yes --package=@nhost/cli -- nhost config example > /tmp/nhost-example.toml
+          grep -n -A14 -B2 'jwtSecrets' /tmp/nhost-example.toml || true
       - name: Validate Nhost project configuration
         run: npm exec --yes --package=@nhost/cli -- nhost config validate --subdomain "${NHOST_SUBDOMAIN}"
       - name: Deploy this migration branch to the connected Nhost project
