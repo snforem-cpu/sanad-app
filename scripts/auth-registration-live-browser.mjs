@@ -13,7 +13,8 @@ const appUrl = useDeployedSite
   ? pagesOrigin + "/sanad-app/?sanad-live-check=" + encodeURIComponent(process.env.GITHUB_RUN_ID || Date.now().toString())
   : pagesOrigin + "/sanad-app/";
 const apiBase = (process.env.NEXT_PUBLIC_SANAD_API_URL || "https://sanad-api-staging.snforem.workers.dev").replace(/\/$/, "");
-assert.ok(apiBase.includes("sanad-api-staging") || apiBase === "https://sanad-api.snforem.workers.dev" || apiBase === "https://sanad-api-gateway.pages.dev", "Use only the known staging Worker or production SANAD API");
+const isProductionGateway = apiBase === "https://lucky-kelpie-daa2e8.netlify.app";
+assert.ok(apiBase.includes("sanad-api-staging") || apiBase === "https://sanad-api.snforem.workers.dev" || apiBase === "https://sanad-api-gateway.pages.dev" || isProductionGateway, "Use only a known SANAD staging or production API gateway");
 if (!useDeployedSite) await stat(path.join(root, "index.html"));
 
 const unique = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -41,10 +42,12 @@ async function cleanup() {
       signal: AbortSignal.timeout(25000),
     });
     const result = await response.json().catch(() => ({}));
-    assert.equal(response.ok && result.ok, true, "Temporary Cloudflare staging identity cleanup failed: " + JSON.stringify(result));
-    console.log("CLEANUP PASS: temporary Cloudflare staging account, session and profile deleted.");
+    assert.equal(response.ok && result.ok, true, "Temporary SANAD test identity cleanup failed: " + JSON.stringify(result));
+    if (uid) assert.equal(result.deleted, true, "The temporary account was created but was not confirmed deleted: " + JSON.stringify(result));
+    console.log(uid ? "CLEANUP PASS: temporary account, sessions, username reservation and profile deleted." : "CLEANUP PASS: no temporary account was created.");
   } catch (error) {
-    console.error("CLEANUP WARNING: " + String(error?.message || error));
+    console.error("CLEANUP FAILURE: " + String(error?.message || error));
+    if (isProductionGateway) process.exitCode = 1;
   }
 }
 
