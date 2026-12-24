@@ -61,7 +61,7 @@ jobs:
 
           # Verify the session endpoint responds correctly to an unauthenticated browser request.
           SESSION_STATUS="$(curl -q --silent --show-error --max-time 25 -D /tmp/sanad-session.headers -o /tmp/sanad-session.json -w "%{http_code}" \
-            "$API_BASE/api/v1/session" -H "Origin: https://snforem-cpu.github.io")"
+            "$API_BASE/api/v1/session" -H "Origin: https://snforem-cpu.github.io" || true)"
           test "$SESSION_STATUS" = "401"
           jq -e '.ok == false and .error.code == "unauthenticated"' /tmp/sanad-session.json
           grep -Fqi "access-control-allow-origin: https://snforem-cpu.github.io" /tmp/sanad-session.headers
