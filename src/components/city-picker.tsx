@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 export const SUDAN_CITIES = [
   "الخرطوم",
