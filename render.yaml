@@ -8,7 +8,7 @@ services:
     buildCommand: npm install --omit=dev
     startCommand: npm start
     healthCheckPath: /health
-    autoDeploy: true
+    autoDeployTrigger: commit
     envVars:
       - key: UPSTREAM_API_ORIGIN
         value: https://sanad-api.snforem.workers.dev
