@@ -731,7 +731,6 @@ export async function handleRequest(request, env = {}) {
 
     return errorResponse("not_found", "المسار غير موجود.", 404, cors);
   } catch (error) {
-    if (String(env.DEBUG_ERRORS) === "true") return jsonResponse({ ok: false, error: { code: "internal_error", message: String(error?.message || error) } }, 500, cors);
     return errorResponse("internal_error", "حدث خطأ مؤقت. حاول مرة أخرى.", 500, cors);
   }
 }
