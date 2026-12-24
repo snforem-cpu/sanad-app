@@ -1,0 +1,10 @@
+# SANAD Nhost Cloud configuration.
+# Secrets (including Backblaze B2 credentials) must be configured in Nhost Dashboard.
+[functions.node]
+version = 22
+
+[auth.signUp]
+enabled = true
+
+[auth.method.emailPassword]
+enabled = true
