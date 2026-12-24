@@ -17,6 +17,7 @@ type FeedEvent = Models.Row & {
 export type FeedContext = {
   userId: string; city: string; interests: string[];
   following: Set<string>; followedListings: Set<string>; topicWeights: Map<string, number>;
+  behaviorTopicWeights: Map<string, number>;
   seenPostIds: Set<string>; ownerImpressions: Map<string, number>;
 };
 
