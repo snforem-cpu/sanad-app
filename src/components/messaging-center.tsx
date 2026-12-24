@@ -6,6 +6,7 @@ import {getConversationProfiles,getConversationPresence,heartbeatPresence,listLa
 import {socialMediaUrl} from "@/lib/social";
 
 function seenAt(value?:string){if(!value)return "آخر ظهور غير متاح";const n=Date.now()-Date.parse(value);if(!Number.isFinite(n)||n<0)return "آخر ظهور غير متاح";if(n<120000)return "متصل الآن";const m=Math.floor(n/60000);if(m<60)return "آخر ظهور منذ "+m+" دقيقة";const h=Math.floor(m/60);if(h<24)return "آخر ظهور منذ "+h+" ساعة";return "آخر ظهور "+new Date(value).toLocaleDateString("ar",{day:"numeric",month:"short"});}
+// Conversation access is authenticated by the current Cloudflare D1 session.
 type Props={open:boolean;onClose:()=>void;initialConversationId?:string|null};
 export default function MessagingCenter({open,onClose,initialConversationId}:Props){
  const [conversations,setConversations]=useState<Conversation[]>([]),[selectedId,setSelectedId]=useState<string|null>(initialConversationId??null),[messages,setMessages]=useState<DirectMessage[]>([]),[previews,setPreviews]=useState<Record<string,DirectMessage>>({}),[profiles,setProfiles]=useState<Record<string,ConversationProfile>>({}),[presence,setPresence]=useState<Record<string,PresenceRecord>>({}),[userId,setUserId]=useState(""),[draft,setDraft]=useState(""),[search,setSearch]=useState(""),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[mobileChat,setMobileChat]=useState(Boolean(initialConversationId));
