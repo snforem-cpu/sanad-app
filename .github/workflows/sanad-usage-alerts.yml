@@ -1,0 +1,30 @@
+name: SANAD Appwrite Usage Alerts
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/sanad-usage-alerts.yml"
+      - "scripts/configure-appwrite-usage-monitors.mjs"
+
+permissions:
+  contents: read
+
+jobs:
+  configure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Appwrite server SDK
+        run: npm install --no-save --no-package-lock node-appwrite
+      - name: Create or update usage monitors
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          APPWRITE_PROJECT_ID: 6b2d2fbc00318dc7526e
+          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
+        run: node scripts/configure-appwrite-usage-monitors.mjs
