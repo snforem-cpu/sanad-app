@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: sanad-api-relay
+    runtime: node
+    plan: starter
+    region: frankfurt
+    rootDir: gateway
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: UPSTREAM_API_ORIGIN
+        value: https://sanad-api.snforem.workers.dev
+      - key: ALLOWED_ORIGIN
+        value: https://snforem-cpu.github.io
+      - key: NODE_VERSION
+        value: 22
