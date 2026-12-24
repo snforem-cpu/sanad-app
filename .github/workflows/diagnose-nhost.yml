@@ -22,14 +22,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npm exec --yes --package=@nhost/cli -- nhost cloud graphql schema --search "deployment" > /tmp/deployment-schema.json
-          npm exec --yes --package=@nhost/cli -- nhost cloud graphql schema --search "app state" > /tmp/app-state-schema.json
+          npm exec --yes --package=@nhost/cli -- nhost cloud graphql schema > /tmp/cloud-schema.json
+          node <<'NODE'
+          const schema = require('/tmp/cloud-schema.json');
+          for (const kind of ['query', 'mutation']) {
+            const matches = (schema[kind] || []).filter(x => /deployment|appstate|app state/i.test(x.name + ' ' + (x.description || '')));
+            console.log('=== ' + kind.toUpperCase() + ' OPERATIONS ===');
+            console.log(JSON.stringify(matches, null, 2));
+          }
+          NODE
           npm exec --yes --package=@nhost/cli -- nhost cloud graphql schema --depth 4 app getDeploymentLogs > /tmp/detail-schema.graphql
-          echo "=== DEPLOYMENT OPERATIONS ==="
-          cat /tmp/deployment-schema.json
-          echo
-          echo "=== APP STATE OPERATIONS ==="
-          cat /tmp/app-state-schema.json
-          echo
           echo "=== APP / DEPLOYMENT LOG DETAIL SCHEMA ==="
           cat /tmp/detail-schema.graphql
