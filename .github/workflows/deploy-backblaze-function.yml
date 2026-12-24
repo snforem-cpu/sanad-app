@@ -10,7 +10,10 @@ on:
   schedule:
     - cron: '17 3 * * 0'
   push:
-    branches: [main, feature/sanad-images-only-b2]
+    branches: [main]
+    paths:
+      - 'functions/media-storage/**'
+      - 'scripts/deploy-media-function.mjs'
   pull_request:
     branches: [main]
     paths:
