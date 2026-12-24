@@ -5,7 +5,7 @@ import {
   validatePostUpload,
   validatePublicPostMediaReference,
   canDeletePostMedia,
-} from "../functions/media-storage/rules.js";
+} from "../functions/_shared/media-storage/rules.js";
 
 test("post upload accepts the five currently supported image formats", () => {
   for (const contentType of ["image/jpeg","image/png","image/webp","image/gif","image/avif"]) {
