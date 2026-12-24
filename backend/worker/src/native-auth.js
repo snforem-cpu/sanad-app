@@ -100,7 +100,7 @@ export async function registerCloudflareAccount(store, input, now = Date.now()) 
   ];
   try {
     await store.batch(operations);
-  } catch {
+  } catch (error) {
     const raced = await store.first("SELECT id FROM auth_users WHERE email=? COLLATE NOCASE LIMIT 1", [email]);
     if (raced) return { status: 409, body: { ok: false, error: { code: "email_already_registered", message: "هذا البريد مرتبط بحساب موجود. انتقل إلى تسجيل الدخول." } } };
     throw new Error("account_creation_failed: " + String(error?.message || error));
