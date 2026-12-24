@@ -151,7 +151,7 @@ test("Cloudflare-native registration, login, profile creation, session restore a
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email: "New.Member@example.test", password: "secure-passphrase-123", displayName: "عضو جديد" }),
   }), env(db));
-  assert.equal(registration.status, 201);
+  assert.equal(registration.status, 201, JSON.stringify(await registration.clone().json()));
   const created = await registration.json();
   assert.ok(created.token);
   assert.equal(created.identity.email, "new.member@example.test");
