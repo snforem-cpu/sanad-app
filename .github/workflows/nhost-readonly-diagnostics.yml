@@ -19,12 +19,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Inspect Nhost CLI log command and retrieve failed deployment logs
+      - name: Retrieve logs for the failed Nhost deployment
         shell: bash
         run: |
           set -euo pipefail
-          echo "=== NHOST CLI LOG COMMAND HELP ==="
-          npm exec --yes --package=@nhost/cli -- nhost deployments logs --help
-          echo
-          echo "=== FAILED DEPLOYMENT DETAILS ==="
-          npm exec --yes --package=@nhost/cli -- nhost deployments logs --deployment-id "${FAILED_DEPLOYMENT_ID}" --timeout 45s
+          echo "=== FAILED DEPLOYMENT LOGS ==="
+          npm exec --yes --package=@nhost/cli -- nhost deployments logs "${FAILED_DEPLOYMENT_ID}" --subdomain "${NHOST_SUBDOMAIN}" --timeout 45s
