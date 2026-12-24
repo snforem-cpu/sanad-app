@@ -17,6 +17,7 @@ on:
       - "src/lib/cloudflare-auth-client.ts"
       - "src/lib/sanad-api.ts"
       - "src/lib/sanad-runtime.ts"
+      - "package.json"
       - "scripts/auth-registration-live-browser.mjs"
       - ".github/workflows/sanad-worker-staging.yml"
   workflow_dispatch:
