@@ -45,6 +45,25 @@ function rateLimitResponse(result, cors) {
 }
 
 async function authenticate(request, env) {
+  if (env.STORE && env.NHOST_AUTH_URL) {
+    const token = bearerToken(request);
+    if (!token) return { ok: false };
+    try {
+      const authOrigin = String(env.NHOST_AUTH_URL).replace(/\\/+$/, "");
+      const response = await fetch(authOrigin + "/v1/user", {
+        headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (response.status === 401 || response.status === 403) return { ok: false };
+      if (!response.ok) return { ok: false, unavailable: true };
+      const payload = await response.json();
+      const user = payload?.user || payload;
+      if (!user?.id) return { ok: false };
+      return { ok: true, identity: { uid: user.id, email: user.email || "", name: user.displayName || "عضو سند" } };
+    } catch {
+      return { ok: false, unavailable: true };
+    }
+  }
   if (!env.DB) return { ok: false, unavailable: true };
   try {
     return await authenticateCloudflareSession(request, createD1Store(env.DB));
@@ -408,9 +427,9 @@ export async function handleRequest(request, env = {}) {
     return jsonResponse({ ok: true, service: "sanad-api", version: "v1" }, 200, cors);
   }
 
-  if (!env.DB) return errorResponse("database_unavailable", "الخدمة غير متاحة مؤقتاً.", 503, cors);
+  if (!env.DB && !env.STORE) return errorResponse("database_unavailable", "الخدمة غير متاحة مؤقتاً.", 503, cors);
 
-  const store = createD1Store(env.DB);
+  const store = env.STORE || createD1Store(env.DB);
 
   try {
 
