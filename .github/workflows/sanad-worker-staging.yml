@@ -13,6 +13,11 @@ on:
       - "src/lib/matching.ts"
       - "src/lib/content-view-rules.ts"
       - "functions/message-push/notification-rules.js"
+      - "src/components/auth-panel.tsx"
+      - "src/lib/cloudflare-auth-client.ts"
+      - "src/lib/sanad-api.ts"
+      - "src/lib/sanad-runtime.ts"
+      - "scripts/auth-registration-live-browser.mjs"
       - ".github/workflows/sanad-worker-staging.yml"
   workflow_dispatch:
 
