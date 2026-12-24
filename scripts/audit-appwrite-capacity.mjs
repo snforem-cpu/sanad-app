@@ -10,6 +10,10 @@ const headers = {
   "X-Appwrite-Key": apiKey,
 };
 
+function queryParam(method, values) {
+  return `queries[]=${encodeURIComponent(JSON.stringify({ method, values }))}`;
+}
+
 async function get(path) {
   const response = await fetch(endpoint + path, { headers });
   const body = await response.text();
@@ -19,7 +23,7 @@ async function get(path) {
   return JSON.parse(body);
 }
 
-const tablesResponse = await get(`/tablesdb/${databaseId}/tables?queries[]=${encodeURIComponent("limit(100)")}`);
+const tablesResponse = await get(`/tablesdb/${databaseId}/tables?${queryParam("limit", [100])}`);
 const tables = tablesResponse.tables || [];
 if (!tables.length) throw new Error("No tables returned; refusing to report an empty database as a valid audit.");
 
@@ -27,9 +31,9 @@ const report = [];
 for (const table of tables) {
   const tableId = encodeURIComponent(table.$id);
   const [rows, columns, indexes] = await Promise.all([
-    get(`/tablesdb/${databaseId}/tables/${tableId}/rows?queries[]=${encodeURIComponent("limit(1)")}`),
-    get(`/tablesdb/${databaseId}/tables/${tableId}/columns?queries[]=${encodeURIComponent("limit(100)")}`),
-    get(`/tablesdb/${databaseId}/tables/${tableId}/indexes?queries[]=${encodeURIComponent("limit(100)")}`),
+    get(`/tablesdb/${databaseId}/tables/${tableId}/rows?${queryParam("limit", [1])}`),
+    get(`/tablesdb/${databaseId}/tables/${tableId}/columns?${queryParam("limit", [100])}`),
+    get(`/tablesdb/${databaseId}/tables/${tableId}/indexes?${queryParam("limit", [100])}`),
   ]);
   report.push({
     table: table.$id,
