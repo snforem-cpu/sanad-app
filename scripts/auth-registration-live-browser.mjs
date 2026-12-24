@@ -116,7 +116,6 @@ try {
   username = savedBody.profile?.username || "";
   assert.ok(uid, "The saved profile must contain the Firebase UID");
   assert.ok(username, "The saved profile must contain the assigned username");
-  console.log("TEMPORARY_TEST_UID_FOR_D1_CLEANUP=" + uid);
   const publicProfile = await page.evaluate(async ({ base, name }) => {
     const response = await fetch(base + "/api/v1/profiles/by-username/" + encodeURIComponent(name), { cache: "no-store" });
     return { status: response.status, body: await response.json() };
