@@ -64,6 +64,7 @@ async function main(){
  }
  await ensureIndex("user_presence","user_presence_user_unique",["userId"],"unique");
  await ensureIndex("user_blocks","blocked_by_index",["blockedId"]);
+ await ensureIndex("user_blocks","blocker_by_index",["blockerId"]);
  await ensureIndex("reports","reporter_target_index",["reporterId","targetType","targetId"]);
  await ensureIndex("collaborations","listing_index",["listingId"]);
  await ensureIndex("collaborations","requester_index",["requesterId"]);
