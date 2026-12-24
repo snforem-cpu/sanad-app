@@ -10,7 +10,7 @@ const listing = (overrides = {}) => ({
   createdAt: "2026-01-01T00:00:00.000Z", ...overrides,
 });
 const context = (overrides = {}) => ({
-  following: new Set(), followedListings: new Set(), behaviorTopicWeights: new Map(),
+  following: new Set(), engagedListings: new Set(), behaviorTopicWeights: new Map(),
   ...overrides,
 });
 
@@ -35,7 +35,7 @@ test("followed creators and followed listings improve match ranking", () => {
   const ordinary = listing({ id: "b", kind: "offer", postType: "offer", ownerId: "other" });
   const followed = listing({ id: "c", kind: "offer", postType: "offer", ownerId: "followed" });
   const ranked = rankMatches(source, [ordinary, followed], context({
-    following: new Set(["followed"]), followedListings: new Set(["c"]),
+    following: new Set(["followed"]), engagedListings: new Set(["c"]),
   }));
   assert.equal(ranked[0].listing.id, "c");
 });
