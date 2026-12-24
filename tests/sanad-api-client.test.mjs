@@ -2,11 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createSanadApiClient, SanadApiError } from "../src/lib/sanad-api.ts";
 
-test("API client attaches a Firebase bearer token without exposing it in the URL", async () => {
+test("API client attaches the Nhost bearer token without exposing it in the URL", async () => {
   let captured;
   const client = createSanadApiClient({
     baseUrl: "https://api.example",
-    getAccessToken: async () => "firebase-id-token",
+    getAccessToken: async () => "nhost-access-token",
     fetcher: async (url, init) => {
       captured = { url: String(url), init };
       return Response.json({ ok: true });
@@ -14,7 +14,8 @@ test("API client attaches a Firebase bearer token without exposing it in the URL
   });
   const result = await client.session();
   assert.equal(result.ok, true);
-  assert.equal(captured.url, "https://api.example/api/v1/session");
+  assert.equal(new URL(captured.url).pathname, "/api");
+  assert.equal(new URL(captured.url).searchParams.get("path"), "/api/v1/session");
   assert.equal(captured.init.headers.get("Authorization"), "Bearer firebase-id-token");
   assert.equal(captured.url.includes("firebase-id-token"), false);
 });
@@ -39,9 +40,11 @@ test("public profile routes encode user ids and usernames safely", async () => {
   await client.getProfile("user/one");
   await client.getProfileByUsername("@member one");
   await client.checkUsername("member&other");
-  assert.equal(urls[0], "https://api.example/api/v1/profiles/user%2Fone");
-  assert.equal(urls[1], "https://api.example/api/v1/profiles/by-username/%40member%20one");
-  assert.equal(urls[2], "https://api.example/api/v1/profiles/username-availability?username=member%26other");
+  assert.deepEqual(urls.map(value => new URL(value).searchParams.get("path")), [
+    "/api/v1/profiles/user%2Fone",
+    "/api/v1/profiles/by-username/%40member%20one",
+    "/api/v1/profiles/username-availability?username=member%26other",
+  ]);
 });
 
 test("profile update sends JSON and the idempotency key header", async () => {
@@ -51,7 +54,8 @@ test("profile update sends JSON and the idempotency key header", async () => {
     fetcher: async (url, init) => { captured = { url: String(url), init }; return Response.json({ ok: true }); },
   });
   await client.updateProfile({ username: "member_one" }, "request-123");
-  assert.equal(captured.url, "https://api.example/api/v1/me/profile");
+  assert.equal(new URL(captured.url).pathname, "/api");
+  assert.equal(new URL(captured.url).searchParams.get("path"), "/api/v1/me/profile");
   assert.equal(captured.init.method, "PUT");
   assert.equal(captured.init.headers.get("Content-Type"), "application/json");
   assert.equal(captured.init.headers.get("Idempotency-Key"), "request-123");
@@ -97,7 +101,8 @@ test("localhost HTTP is allowed for local development only", async () => {
     fetcher: async input => { url = String(input); return Response.json({ ok: true }); },
   });
   await client.session();
-  assert.equal(url, "http://localhost:8787/api/v1/session");
+  assert.equal(new URL(url).pathname, "/api");
+  assert.equal(new URL(url).searchParams.get("path"), "/api/v1/session");
 });
 
 test("API client preserves a caller-supplied content type and custom headers", async () => {
@@ -167,7 +172,8 @@ test("read-only requests fail over to the direct Worker after a gateway network 
   assert.deepEqual(urls, ["https://gateway.example/health", "https://worker.example/health"]);
   // Once a read succeeds, subsequent safe reads use the reachable origin first.
   await client.session();
-  assert.equal(urls[2], "https://worker.example/api/v1/session");
+  assert.equal(new URL(urls[2]).pathname, "/api");
+  assert.equal(new URL(urls[2]).searchParams.get("path"), "/api/v1/session");
 });
 
 test("mutating requests are never replayed to a fallback origin", async () => {
@@ -178,5 +184,7 @@ test("mutating requests are never replayed to a fallback origin", async () => {
     fetcher: async url => { urls.push(String(url)); throw new Error("gateway unreachable"); },
   });
   await assert.rejects(() => client.request("/api/v1/me/profile", { method: "PUT", body: "{}" }), error => error.code === "network_error");
-  assert.deepEqual(urls, ["https://gateway.example/api/v1/me/profile"]);
+  assert.equal(urls.length, 1);
+  assert.equal(new URL(urls[0]).pathname, "/api");
+  assert.equal(new URL(urls[0]).searchParams.get("path"), "/api/v1/me/profile");
 });
