@@ -98,10 +98,12 @@ try {
   const registrationResponse = page.waitForResponse(response =>
     response.url().startsWith(apiBase) &&
     new URL(response.url()).pathname.endsWith("/api/v1/auth/register") &&
-    response.request().method() === "POST" && response.status() === 201
+    response.request().method() === "POST"
   );
   await page.getByRole("button", { name: "إنشاء حسابي في سند" }).click();
-  const registered = await (await registrationResponse).json();
+  const registrationHttp = await registrationResponse;
+  const registered = await registrationHttp.json();
+  assert.equal(registrationHttp.status(), 201, "Cloudflare Auth registration failed: " + JSON.stringify(registered));
   assert.equal(registered.ok, true, "Cloudflare Auth must create the account");
   assert.ok(registered.token, "Cloudflare Auth must return a session token");
   uid = registered.identity?.$id || "";
