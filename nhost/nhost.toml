@@ -20,3 +20,7 @@ allowedUrls = ["https://snforem-cpu.github.io/sanad-app/", "https://snforem-cpu.
 
 [observability.grafana]
 adminPassword = "{{ secrets.GRAFANA_ADMIN_PASSWORD }}"
+
+[auth.method.emailPassword]
+emailVerificationRequired = true
+passwordMinLength = 8
