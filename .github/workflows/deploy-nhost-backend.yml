@@ -57,6 +57,12 @@ jobs:
             unset JWT_SECRET
             echo "Created the missing Nhost JWT signing secret without exposing its value."
           fi
+      - name: Inspect the linked cloud resource profile without changing the committed config
+        run: |
+          cp nhost/nhost.toml /tmp/sanad-committed-nhost.toml
+          npm exec --yes --package=@nhost/cli -- nhost config pull --subdomain "${NHOST_SUBDOMAIN}" --yes
+          grep -n -A10 -B2 'resources' nhost/nhost.toml || true
+          cp /tmp/sanad-committed-nhost.toml nhost/nhost.toml
       - name: Validate Nhost project configuration
         run: npm exec --yes --package=@nhost/cli -- nhost config validate --subdomain "${NHOST_SUBDOMAIN}"
       - name: Deploy this migration branch to the connected Nhost project
