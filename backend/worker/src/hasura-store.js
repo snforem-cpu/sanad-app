@@ -65,7 +65,8 @@ export function createHasuraStore(options = {}) {
 
   async function execute(sql, params = []) {
     const statement = bindSqlParameters(sql, params);
-    const response = await fetcher(endpoint + "/v2/query", {
+    const queryUrl = new URL("/v2/query", endpoint).toString();
+    const response = await fetcher(queryUrl, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
