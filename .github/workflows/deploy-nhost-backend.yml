@@ -41,7 +41,8 @@ jobs:
           grep -n -A14 -B2 'jwtSecrets' /tmp/nhost-example.toml || true
       - name: Inspect Nhost Cloud secret-management operations
         run: |
-          npm exec --yes --package=@nhost/cli -- nhost cloud graphql schema --search "secret"
+          npm exec --yes --package=@nhost/cli -- nhost cloud graphql schema > /tmp/cloud-schema.json
+          node -e "const s=require('/tmp/cloud-schema.json'); console.log(JSON.stringify({queries:s.query?.filter(x=>/secret/i.test(x.name)),mutations:s.mutation?.filter(x=>/secret/i.test(x.name))},null,2))"
           npm exec --yes --package=@nhost/cli -- nhost secrets create --help
       - name: Validate Nhost project configuration
         run: npm exec --yes --package=@nhost/cli -- nhost config validate --subdomain "${NHOST_SUBDOMAIN}"
