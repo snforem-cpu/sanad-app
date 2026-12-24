@@ -20,6 +20,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Ensure SANAD database exists
+        env:
+          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
+          APPWRITE_PROJECT_ID: 6b2d2fbc00318dc7526e
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+        run: |
+          set -euo pipefail
+          headers=( -H "X-Appwrite-Project: ${APPWRITE_PROJECT_ID}" -H "X-Appwrite-Key: ${APPWRITE_API_KEY}" -H "Content-Type: application/json" )
+          status=$(curl -sS -o /tmp/sanad-db.json -w "%{http_code}" "${APPWRITE_ENDPOINT}/tablesdb/sanad" "${headers[@]}")
+          if [ "$status" = "404" ]; then
+            status=$(curl -sS -o /tmp/sanad-db-create.json -w "%{http_code}" -X POST "${APPWRITE_ENDPOINT}/tablesdb/sanad" "${headers[@]}" --data '{"name":"SANAD","enabled":true}')
+          fi
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::error::Could not ensure SANAD database (HTTP $status)."
+            cat /tmp/sanad-db.json 2>/dev/null || true
+            cat /tmp/sanad-db-create.json 2>/dev/null || true
+            exit 1
+          fi
+          echo "SANAD database is available."
       - name: Install Appwrite server SDK
         run: npm install --no-save --no-package-lock node-appwrite
       - name: Configure SANAD database, Listings, and Replies tables
