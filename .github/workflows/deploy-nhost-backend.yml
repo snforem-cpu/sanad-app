@@ -74,6 +74,35 @@ jobs:
           ensure_random_secret GRAFANA_ADMIN_PASSWORD
           ensure_value_secret B2_KEY_ID "${B2_KEY_ID}"
           ensure_value_secret B2_APPLICATION_KEY "${B2_APPLICATION_KEY}"
+      - name: Verify Grafana secret resolves before deployment
+        shell: bash
+        run: |
+          set -euo pipefail
+          render_config() {
+            npm exec --yes --package=@nhost/cli -- nhost config show --subdomain "${NHOST_SUBDOMAIN}" > /tmp/nhost-rendered-config.toml
+          }
+          is_grafana_password_resolved() {
+            node -e '
+              const fs = require("node:fs");
+              const text = fs.readFileSync("/tmp/nhost-rendered-config.toml", "utf8");
+              const match = text.match(/adminPassword\\s*=\\s*(?:"((?:\\\\.|[^"])*)"|\x27((?:\\\\.|[^\x27])*)\x27)/);
+              const value = match && (match[1] ?? match[2]);
+              process.exit(value && value.trim().length >= 16 && !/\\{\\{\\s*secrets\\./.test(value) ? 0 : 1);
+            '
+          }
+          if ! render_config || ! is_grafana_password_resolved; then
+            echo "Grafana password secret is missing or unresolved; repairing it in Nhost Cloud."
+            value="$(openssl rand -hex 32)"
+            if grep -q 'GRAFANA_ADMIN_PASSWORD' /tmp/nhost-secret-names.txt; then
+              npm exec --yes --package=@nhost/cli -- nhost secrets update GRAFANA_ADMIN_PASSWORD "${value}" --subdomain "${NHOST_SUBDOMAIN}"
+            else
+              npm exec --yes --package=@nhost/cli -- nhost secrets create GRAFANA_ADMIN_PASSWORD "${value}" --subdomain "${NHOST_SUBDOMAIN}"
+            fi
+            unset value
+            render_config
+          fi
+          is_grafana_password_resolved
+          echo "Grafana password secret resolves successfully; value withheld."
       - name: Inspect the linked cloud resource profile without changing the committed config
         run: |
           cp nhost/nhost.toml /tmp/sanad-committed-nhost.toml
