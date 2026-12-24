@@ -40,23 +40,23 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in $(seq 1 12); do
-            if curl --silent --show-error --max-time 10 https://sanad-api-gateway.pages.dev/health | jq -e '.ok == true and .service == "sanad-api"' >/dev/null; then
-              echo "Production API gateway health passed."
+            if curl --silent --show-error --max-time 10 https://sanad-api.snforem.workers.dev/health | jq -e '.ok == true and .service == "sanad-api"' >/dev/null; then
+              echo "Production Worker health passed."
               exit 0
             fi
             sleep 5
           done
-          echo "Production API gateway health check failed."
+          echo "Production Worker health check failed."
           exit 1
-      - name: Build SANAD frontend against the production Pages gateway
+      - name: Build SANAD frontend against the production Worker API
         run: npm run build
         env:
           GITHUB_PAGES: "true"
-          NEXT_PUBLIC_SANAD_API_URL: "https://sanad-api-gateway.pages.dev"
+          NEXT_PUBLIC_SANAD_API_URL: "https://sanad-api.snforem.workers.dev"
       - name: Run real Chromium production account lifecycle test
         shell: bash
         env:
-          NEXT_PUBLIC_SANAD_API_URL: https://sanad-api-gateway.pages.dev
+          NEXT_PUBLIC_SANAD_API_URL: https://sanad-api.snforem.workers.dev
           SANAD_AUTH_TEST_EMAIL: sanad-live-browser-production${{ github.run_id }}@example.com
         run: |
           set -euo pipefail
