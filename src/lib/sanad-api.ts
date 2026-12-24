@@ -113,6 +113,11 @@ export function createSanadApiClient(options: {
 
   return {
     request,
+    registerAccount: (input: { email: string; password: string; displayName: string }) =>
+      request("/api/v1/auth/register", { method: "POST", body: JSON.stringify(input), timeoutMs: 30000 }),
+    loginAccount: (input: { email: string; password: string }) =>
+      request("/api/v1/auth/login", { method: "POST", body: JSON.stringify(input), timeoutMs: 30000 }),
+    logoutAccount: () => request("/api/v1/auth/logout", { method: "POST", timeoutMs: 10000 }),
     health: () => request("/health", { timeoutMs: 10000 }),
     session: () => request("/api/v1/session"),
     getMyProfile: () => request("/api/v1/me/profile"),
