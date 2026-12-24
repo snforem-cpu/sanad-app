@@ -1,8 +1,10 @@
 name: SANAD Read-only Capacity Audit
 
 on:
+  workflow_dispatch:
   push:
     branches:
+      - main
       - capacity/audit-2026-12-24
     paths:
       - ".github/workflows/sanad-readonly-capacity-audit.yml"
