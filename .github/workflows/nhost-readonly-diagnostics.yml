@@ -19,23 +19,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Inspect Nhost Cloud app and service schema
+      - name: Read SANAD app lifecycle state and deployment logs
         shell: bash
         run: |
           set -euo pipefail
-          echo "=== CLOUD GRAPHQL SCHEMA ==="
-          npm exec --yes --package=@nhost/cli -- nhost cloud graphql schema --depth 4 > /tmp/cloud-schema.json
-          node <<'NODE'
-          const s = require('/tmp/cloud-schema.json');
-          console.log('schema keys:', Object.keys(s));
-          for (const k of Object.keys(s)) {
-            if (Array.isArray(s[k])) console.log(k + ':', s[k].map(x => x.name).join(', '));
-            else console.log(k + ':', JSON.stringify(s[k]).slice(0, 12000));
-          }
-          NODE
-          echo
-          echo "=== SANAD PROJECT LIST ==="
-          npm exec --yes --package=@nhost/cli -- nhost cloud graphql request 'query { apps(limit: 100) { id name } }'
+          echo "=== SANAD APP STATE AND STATE HISTORY ==="
+          npm exec --yes --package=@nhost/cli -- nhost cloud graphql request 'query { app(id: "e88903a4-fb68-4386-ac00-6062ed1c5885") { id name subdomain desiredState appStates(limit: 20, order_by: {createdAt: desc}) { id stateId message createdAt } } }'
           echo
           echo "=== FAILED DEPLOYMENT LOGS ==="
           npm exec --yes --package=@nhost/cli -- nhost deployments logs "${FAILED_DEPLOYMENT_ID}" --subdomain "${NHOST_SUBDOMAIN}" --timeout 45s
