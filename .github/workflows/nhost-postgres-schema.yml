@@ -1,0 +1,73 @@
+name: SANAD Nhost PostgreSQL migration validation
+
+on:
+  push:
+    branches: [migration/nhost-backend]
+    paths:
+      - "nhost/migrations/**"
+      - ".github/workflows/nhost-postgres-schema.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-postgres-schema:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: sanad_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sanad_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: sanad_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply the exact Nhost PostgreSQL migration
+        run: psql -v ON_ERROR_STOP=1 -f nhost/migrations/default/1766574000000_sanad_domain_schema/up.sql
+      - name: Verify domain schema and Nhost profile trigger
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          DECLARE
+            expected text[] := ARRAY[
+              'listings','replies','interactions','question_followers','conversations',
+              'messages','user_presence','reports','user_blocks','collaborations','reviews',
+              'notifications','social_posts','social_follows','social_reactions','social_comments',
+              'user_profiles','username_aliases','feed_events','support_tickets','support_messages',
+              'support_events','username_reservations','notification_outbox','api_rate_limits',
+              'idempotency_keys','media_upload_intents','push_subscriptions','background_jobs'
+            ];
+            missing text[];
+          BEGIN
+            SELECT array_agg(t) INTO missing
+            FROM unnest(expected) AS t
+            WHERE to_regclass('public.' || t) IS NULL;
+            IF missing IS NOT NULL THEN
+              RAISE EXCEPTION 'Missing SANAD tables: %', missing;
+            END IF;
+            IF NOT EXISTS (
+              SELECT 1 FROM pg_trigger
+              WHERE tgname = 'sanad_auth_user_profile_after_insert' AND NOT tgisinternal
+            ) THEN
+              RAISE EXCEPTION 'Nhost Auth profile bootstrap trigger is missing';
+            END IF;
+          END $$;
+          SELECT count(*) AS sanad_domain_tables
+          FROM information_schema.tables
+          WHERE table_schema = 'public' AND table_type = 'BASE TABLE';
+          SQL
