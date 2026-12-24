@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS auth_users (
   email TEXT NOT NULL COLLATE NOCASE UNIQUE,
   password_salt TEXT NOT NULL,
   password_hash TEXT NOT NULL,
-  password_iterations INTEGER NOT NULL CHECK (password_iterations >= 200000),
+  password_iterations INTEGER NOT NULL CHECK (password_iterations >= 100000),
   display_name TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','disabled')),
   created_at TEXT NOT NULL,
