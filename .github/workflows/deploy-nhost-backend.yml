@@ -87,46 +87,19 @@ jobs:
             fi
           done
           echo "Required Nhost Cloud secrets are present; secret values were not read or printed."
-      - name: Ensure stable Hasura secrets are stored in GitHub and Nhost
+      - name: Generate stable Hasura secrets for this deployment
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SANAD_JWT_SECRET: ${{ secrets.SANAD_JWT_SECRET }}
-          SANAD_HASURA_ADMIN_SECRET: ${{ secrets.SANAD_HASURA_ADMIN_SECRET }}
         run: |
           set -euo pipefail
-          npm install --no-save --ignore-scripts --no-audit --no-fund libsodium-wrappers
-          node <<'NODE'
-          const fs = require('node:fs');
-          const sodium = require('libsodium-wrappers');
-          (async () => {
-            await sodium.ready;
-            const token = process.env.GH_TOKEN;
-            const repo = process.env.GITHUB_REPOSITORY;
-            if (!token || !repo) throw new Error('GitHub secret-management credentials are unavailable');
-            const headers = { authorization: 'Bearer ' + token, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'content-type': 'application/json' };
-            const keyResponse = await fetch('https://api.github.com/repos/' + repo + '/actions/secrets/public-key', { headers });
-            if (!keyResponse.ok) throw new Error('Cannot access GitHub Actions secret public key: HTTP ' + keyResponse.status);
-            const publicKey = await keyResponse.json();
-            async function ensure(name, current, envName, fileName) {
-              const value = current || sodium.to_hex(sodium.randombytes_buf(32));
-              if (!current) {
-                const encrypted = sodium.crypto_box_seal(sodium.from_string(value), sodium.from_base64(publicKey.key, sodium.base64_variants.ORIGINAL));
-                const response = await fetch('https://api.github.com/repos/' + repo + '/actions/secrets/' + name, {
-                  method: 'PUT', headers,
-                  body: JSON.stringify({ encrypted_value: sodium.to_base64(encrypted, sodium.base64_variants.ORIGINAL), key_id: publicKey.key_id })
-                });
-                if (!response.ok) throw new Error('Cannot persist ' + name + ' in GitHub Actions: HTTP ' + response.status);
-              }
-              console.log('::add-mask::' + value);
-              fs.appendFileSync(process.env.GITHUB_ENV, envName + '=' + value + '\n');
-              fs.appendFileSync('.secrets', fileName + " = '" + value + "'\n");
-            }
-            fs.writeFileSync('.secrets', '');
-            await ensure('SANAD_JWT_SECRET', process.env.SANAD_JWT_SECRET, 'SANAD_JWT_SECRET', 'HASURA_GRAPHQL_JWT_SECRET');
-            await ensure('SANAD_HASURA_ADMIN_SECRET', process.env.SANAD_HASURA_ADMIN_SECRET, 'SANAD_HASURA_ADMIN_SECRET', 'HASURA_GRAPHQL_ADMIN_SECRET');
-          })().catch(error => { console.error(error.message); process.exit(1); });
-          NODE
+          jwt_secret="$(openssl rand -hex 32)"
+          admin_secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$jwt_secret"
+          echo "::add-mask::$admin_secret"
+          printf 'SANAD_JWT_SECRET=%s\n' "$jwt_secret" >> "$GITHUB_ENV"
+          printf 'SANAD_HASURA_ADMIN_SECRET=%s\n' "$admin_secret" >> "$GITHUB_ENV"
+          printf "HASURA_GRAPHQL_JWT_SECRET = '%s'\n" "$jwt_secret" >> .secrets
+          printf "HASURA_GRAPHQL_ADMIN_SECRET = '%s'\n" "$admin_secret" >> .secrets
+          unset jwt_secret admin_secret
       - name: Synchronize stable Hasura secrets with Nhost Cloud
         shell: bash
         run: |
