@@ -34,11 +34,17 @@ export default async function sanadApi(req, res) {
     const method = String(req.method || "GET").toUpperCase();
     const body = method === "GET" || method === "HEAD" ? undefined : requestBody(req);
     const request = new Request(target, { method, headers, body });
-    const store = createHasuraStore();
+    const subdomain = process.env.NHOST_SUBDOMAIN || "ayjmwnbhraxfkiujqlxk";
+    const region = process.env.NHOST_REGION || "eu-central-1";
+    const hasuraEndpoint = process.env.NHOST_HASURA_URL || `https://${subdomain}.hasura.${region}.nhost.run`;
+    const adminSecret = process.env.NHOST_ADMIN_SECRET || process.env.HASURA_GRAPHQL_ADMIN_SECRET || "";
+    const store = createHasuraStore({ endpoint: hasuraEndpoint, adminSecret });
     const response = await handleRequest(request, {
       ...process.env,
       STORE: store,
-      NHOST_AUTH_URL: process.env.NHOST_AUTH_URL,
+      NHOST_HASURA_URL: hasuraEndpoint,
+      NHOST_ADMIN_SECRET: adminSecret,
+      NHOST_AUTH_URL: process.env.NHOST_AUTH_URL || `https://${subdomain}.auth.${region}.nhost.run`,
       B2_KEY_ID: process.env.B2_KEY_ID,
       B2_APPLICATION_KEY: process.env.B2_APPLICATION_KEY,
       B2_BUCKET_NAME: process.env.B2_BUCKET_NAME || "sanad-community-media",
