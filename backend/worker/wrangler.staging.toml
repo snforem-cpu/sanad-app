@@ -4,7 +4,6 @@ compatibility_date = "2026-12-23"
 workers_dev = true # staging public endpoint verified after API smoke tests # keep staging private until end-to-end smoke checks pass; managed via migration branch
 
 [vars]
-FIREBASE_PROJECT_ID = "sanad-cb730"
 ALLOWED_ORIGINS = "https://snforem-cpu.github.io"
 B2_BUCKET_NAME = "sanad-community-media"
 B2_REGION = "eu-central-003"
