@@ -17,7 +17,7 @@ jobs:
         env:
           APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
           APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
-          APPWRITE_PROJECT_ID: 6b263b09001dc986c50a
+          APPWRITE_PROJECT_ID: 6b2d2fbc00318dc7526e
           APPWRITE_HOSTNAME: snforem-cpu.github.io
         run: |
           set -euo pipefail
