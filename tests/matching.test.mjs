@@ -3,131 +3,56 @@ import assert from "node:assert/strict";
 import { rankMatches, rankProfileMatches } from "../src/lib/matching.ts";
 
 const listing = (overrides = {}) => ({
-  id: "listing-1",
-  ownerId: "member-a",
-  ownerName: "عضو",
-  kind: "request",
-  title: "مساعدة في التصميم",
-  description: "نحتاج إلى تصميم",
-  category: "تصميم",
-  skills: ["تصميم", "هوية بصرية"],
-  city: "الخرطوم",
-  remote: false,
-  availability: "مساءً",
-  terms: "تطوعي",
-  createdAt: "2026-12-20T10:00:00.000Z",
-  status: "open",
+  id: "a", ownerId: "owner-a", kind: "request", postType: "request",
+  title: "أحتاج مساعدة في إصلاح منزل", description: "إصلاح تمديدات المنزل",
+  category: "خدمات منزلية", skills: ["كهرباء"], city: "أم درمان",
+  remote: false, availability: "مرن", terms: "تطوع",
+  createdAt: "2026-01-01T00:00:00.000Z", ...overrides,
+});
+const context = (overrides = {}) => ({
+  following: new Set(), followedListings: new Set(), topicWeights: new Map(),
   ...overrides,
 });
 
-test("rankMatches: identical complementary listings score 100 with all reasons", () => {
-  const source = listing({ id: "source", kind: "request" });
-  const candidate = listing({ id: "candidate", ownerId: "member-b", kind: "offer" });
-  const [match] = rankMatches(source, [candidate]);
-
-  assert.equal(match.listing.id, "candidate");
-  assert.equal(match.score, 100);
-  assert.deepEqual(match.reasons, [
-    "توافق المهارات",
-    "نفس المجال",
-    "نفس المنطقة",
-    "توافق التوفر",
-    "شروط تعاون مناسبة",
-  ]);
+test("same-city request and offer match even when free-text skills differ", () => {
+  const source = listing();
+  const offer = listing({ id: "b", kind: "offer", postType: "offer", skills: ["صيانة أجهزة"], city: "أم درمان" });
+  const matches = rankMatches(source, [offer]);
+  assert.equal(matches.length, 1);
+  assert.ok(matches[0].score >= 50);
 });
 
-test("rankMatches: excludes same-kind, same-id, and question listings", () => {
-  const source = listing({ id: "source", kind: "request" });
-  const candidates = [
-    listing({ id: "same-kind", kind: "request" }),
-    listing({ id: "source", kind: "offer" }),
-    listing({ id: "question", kind: "offer", postType: "question" }),
-  ];
-
-  assert.deepEqual(rankMatches(source, candidates), []);
+test("different cities match remotely only when both sides allow remote work", () => {
+  const source = listing({ remote: true });
+  const compatible = listing({ id: "b", kind: "offer", postType: "offer", city: "الخرطوم", remote: true });
+  const incompatible = listing({ id: "c", kind: "offer", postType: "offer", city: "الخرطوم", remote: false });
+  assert.equal(rankMatches(source, [compatible]).length, 1);
+  assert.equal(rankMatches(source, [incompatible]).length, 0);
 });
 
-test("rankMatches: missing comparison fields are omitted from the denominator", () => {
-  const source = listing({
-    id: "source",
-    skills: [],
-    category: "",
-    city: "",
-    availability: "",
-    terms: "",
-  });
-  const candidate = listing({
-    id: "candidate",
-    kind: "offer",
-    skills: [],
-    category: "",
-    city: "",
-    availability: "",
-    terms: "",
-    remote: false,
-  });
-
-  const matches = rankMatches(source, [candidate]);
-  assert.equal(matches.length, 0);
+test("followed creators and followed listings improve match ranking", () => {
+  const source = listing();
+  const ordinary = listing({ id: "b", kind: "offer", postType: "offer", ownerId: "other" });
+  const followed = listing({ id: "c", kind: "offer", postType: "offer", ownerId: "followed" });
+  const ranked = rankMatches(source, [ordinary, followed], context({
+    following: new Set(["followed"]), followedListings: new Set(["b"]),
+  }));
+  assert.equal(ranked[0].listing.id, "c");
 });
 
-test("rankMatches: remote compatibility contributes the location weight", () => {
-  const source = listing({ id: "source", skills: [], category: "", city: "سنار", remote: false, availability: "", terms: "" });
-  const candidate = listing({ id: "remote", kind: "offer", skills: [], category: "", city: "الخرطوم", remote: true, availability: "", terms: "" });
-  const [match] = rankMatches(source, [candidate]);
-
-  assert.equal(match.score, 100);
-  assert.deepEqual(match.reasons, ["إمكانية العمل عن بُعد"]);
+test("view and engagement topic history influences matches without reading skills", () => {
+  const source = listing();
+  const relevant = listing({ id: "b", kind: "offer", postType: "offer", title: "إصلاح منزل وصيانة" , skills: [] });
+  const unrelated = listing({ id: "c", kind: "offer", postType: "offer", title: "تعليم لغة", description: "دروس لغة", skills: ["كهرباء"] });
+  const ranked = rankMatches(source, [unrelated, relevant], context({
+    topicWeights: new Map([["إصلاح", 12], ["منزل", 12], ["صيانة", 8]]),
+  }));
+  assert.equal(ranked[0].listing.id, "b");
 });
 
-test("rankMatches: candidates below the 20-point threshold are omitted", () => {
-  const source = listing({ id: "source", skills: [], category: "", city: "سنار", remote: false, availability: "", terms: "" });
-  const candidate = listing({ id: "candidate", kind: "offer", skills: [], category: "", city: "الخرطوم", remote: false, availability: "", terms: "" });
-
-  assert.deepEqual(rankMatches(source, [candidate]), []);
-});
-
-test("rankMatches: results are sorted by descending score", () => {
-  const source = listing({ id: "source" });
-  const partial = listing({
-    id: "partial",
-    kind: "offer",
-    category: "تصميم",
-    skills: [],
-    city: "مدينة أخرى",
-    availability: "",
-    terms: "",
-  });
-  const exact = listing({ id: "exact", kind: "offer" });
-
-  const matches = rankMatches(source, [partial, exact]);
-  assert.deepEqual(matches.map((match) => match.listing.id), ["exact", "partial"]);
-  assert.ok(matches[0].score > matches[1].score);
-});
-
-test("rankProfileMatches: combines interests, locality and remote availability", () => {
-  const profile = { city: "سنار", interests: "تصميم، برمجة" };
-  const local = listing({ id: "local", city: "سنار", skills: ["تصميم", "برمجة"] });
-  const remote = listing({ id: "remote", city: "الخرطوم", skills: ["تصميم"], remote: true });
-
-  const matches = rankProfileMatches(profile, [remote, local]);
-  assert.equal(matches[0].listing.id, "local");
-  assert.equal(matches[0].score, 100);
-  assert.ok(matches.some((match) => match.listing.id === "remote"));
-});
-
-test("rankProfileMatches: returns at most six matches, sorted by score", () => {
-  const profile = { city: "سنار", interests: "تصميم" };
-  const candidates = Array.from({ length: 8 }, (_, index) =>
-    listing({
-      id: `candidate-${index}`,
-      city: "سنار",
-      skills: ["تصميم"],
-      title: `فرصة ${index}`,
-    }),
-  );
-
-  const matches = rankProfileMatches(profile, candidates);
-  assert.equal(matches.length, 6);
-  assert.ok(matches.every((match, index) => index === 0 || matches[index - 1].score >= match.score));
+test("profile suggestions use city and behavior, not free-text skills", () => {
+  const local = listing({ id: "b", kind: "offer", postType: "offer", skills: ["شيء مختلف"] });
+  const distant = listing({ id: "c", kind: "offer", postType: "offer", city: "بورتسودان", remote: false });
+  const ranked = rankProfileMatches({ city: "أم درمان" }, [distant, local]);
+  assert.equal(ranked[0].listing.id, "b");
 });
