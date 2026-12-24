@@ -1,7 +1,7 @@
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { randomUUID } from "node:crypto";
-import { validatePostUpload, validatePublicPostMediaReference, canDeletePostMedia } from "./rules.js";
+import { validatePostUpload, validatePublicPostMediaReference, canDeletePostMedia } from "../_shared/media-storage/rules.js";
 
 const SIGNED_METADATA_HEADERS = new Set(["x-amz-meta-owner", "x-amz-meta-purpose"]);
 
