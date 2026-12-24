@@ -36,6 +36,7 @@ jobs:
         env:
           GITHUB_PAGES: "true"
           NEXT_PUBLIC_SANAD_API_URL: https://sanad-api.snforem.workers.dev
+          SANAD_TEST_DEPLOYED_SITE: "true"
         run: |
           set -euo pipefail
           npm install --no-save --no-package-lock playwright
@@ -79,7 +80,7 @@ jobs:
           const cleanup = await fetch(base + "/api/v1/test/cleanup", {
             method: "POST",
             headers: { "Content-Type": "application/json", Origin: origin },
-            body: JSON.stringify({ email: "sanad-live-browser-cleanup-probe@example.com" }),
+            body: JSON.stringify({ email: "sanad-live-browser-cleanupprobe@example.com" }),
             signal: AbortSignal.timeout(25000),
           });
           const cleanupBody = await cleanup.json().catch(() => ({}));
