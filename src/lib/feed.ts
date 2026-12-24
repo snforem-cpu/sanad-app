@@ -16,8 +16,8 @@ type FeedEvent = Models.Row & {
 };
 export type FeedContext = {
   userId: string; city: string; interests: string[];
-  following: Set<string>; followedListings: Set<string>; topicWeights: Map<string, number>;
-  behaviorTopicWeights: Map<string, number>;
+  following: Set<string>; followedListings: Set<string>; engagedListings: Set<string>;
+  topicWeights: Map<string, number>; behaviorTopicWeights: Map<string, number>;
   seenPostIds: Set<string>; ownerImpressions: Map<string, number>;
 };
 
@@ -64,6 +64,7 @@ export async function loadFeedContext(): Promise<FeedContext | null> {
       interests: splitTopics(profile?.interests || ""),
       following: new Set(follows.rows.map(row => row.ownerId)),
       followedListings: new Set(questionFollows.rows.map(row => row.listingId)),
+      engagedListings: new Set(events.rows.filter(event => event.targetType === "listing" && ["open", "impression", "like", "follow"].includes(event.eventType)).map(event => event.targetId)),
       topicWeights,
       behaviorTopicWeights,
       seenPostIds: new Set(events.rows.filter(event => event.targetType === "social_post" && event.eventType === "impression").map(event => event.targetId)),
