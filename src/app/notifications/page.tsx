@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import {ArrowRight,Bell,CheckCheck,Clock,Heart,MessageCircle,UserPlus,Share2,HelpCircle,BriefcaseBusiness,RefreshCw} from "lucide-react";
-import {getCurrentSanadUser} from "@/lib/sanad-runtime";
+import {appwriteAccount,appwriteClient} from "@/lib/appwrite";
 import {listMyNotifications,markAllNotificationsRead,markNotificationRead,type Notice} from "@/lib/community";
 import AuthPanel from "@/components/auth-panel";
 import AccountProfileButton from "@/components/account-profile-button";
@@ -9,8 +9,8 @@ const kinds:Record<string,{label:string;icon:typeof Bell;color:string}>={profile
 export default function NotificationsPage(){
  const [items,setItems]=useState<Notice[]>([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const unread=items.filter(x=>!x.read).length;
- async function refresh(){setLoading(true);setError("");try{if(!(await getCurrentSanadUser())){setItems([]);setError("سجّل الدخول لعرض إشعارات حسابك.");return;}setItems(await listMyNotifications());}catch(e){setItems([]);setError(e instanceof Error&&/user|session|auth/i.test(e.message)?"سجّل الدخول لعرض إشعارات حسابك.":"تعذر تحميل الإشعارات. تحقق من الاتصال ثم أعد المحاولة.");}finally{setLoading(false);}}
- useEffect(()=>{const auth=()=>void refresh();const focus=()=>void refresh();window.addEventListener("sanad-auth-changed",auth);window.addEventListener("focus",focus);void refresh();const timer=window.setInterval(()=>void refresh(),30000);return()=>{window.removeEventListener("sanad-auth-changed",auth);window.removeEventListener("focus",focus);window.clearInterval(timer);};},[]);
+ async function refresh(){setLoading(true);setError("");try{await appwriteAccount.get();setItems(await listMyNotifications());}catch(e){setItems([]);setError(e instanceof Error&&/user|session|auth/i.test(e.message)?"سجّل الدخول لعرض إشعارات حسابك.":"تعذر تحميل الإشعارات. تحقق من الاتصال ثم أعد المحاولة.");}finally{setLoading(false);}}
+ useEffect(()=>{let active=true;let stop:(()=>void)|null=null;const connect=async()=>{try{const user=await appwriteAccount.get();if(!active)return;stop=appwriteClient.subscribe("databases.sanad.tables.notifications.rows",event=>{const row=event.payload as {recipientId?:string};if(row?.recipientId===user.$id)void refresh();});void refresh();}catch{if(active)setLoading(false);}};void connect();const auth=()=>{stop?.();stop=null;void connect();};window.addEventListener("sanad-auth-changed",auth);return()=>{active=false;stop?.();window.removeEventListener("sanad-auth-changed",auth);};},[]);
  function destination(n:Notice){if(n.targetType==="conversation"||n.type==="message")return "../?openConversation="+encodeURIComponent(n.targetId);if(n.targetType==="support_ticket")return "../support/?ticket="+encodeURIComponent(n.targetId);if(n.targetType==="listing")return "../?openQuestion="+encodeURIComponent(n.targetId);if(n.targetType==="social_post")return "../?openPost="+encodeURIComponent(n.targetId);if(n.targetType==="collaboration")return "../collaborations/";if(n.targetType==="profile")return "../profile/?id="+encodeURIComponent(n.targetId);return "../";}
  async function openNotice(n:Notice){setItems(old=>old.map(x=>x.id===n.id?{...x,read:true}:x));try{await markNotificationRead(n.id);}catch{setItems(old=>old.map(x=>x.id===n.id?{...x,read:false}:x));}window.location.href=destination(n);}
  async function readAll(){setBusy(true);setError("");try{await markAllNotificationsRead();setItems(old=>old.map(x=>({...x,read:true})));}catch{setError("تعذر تحديث حالة الإشعارات. حاول مرة أخرى.");}finally{setBusy(false);}}

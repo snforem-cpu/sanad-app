@@ -1,9 +1,4 @@
-import { randomBytes } from "node:crypto";
 import { Client, ID, Messaging, Permission, Query, Role, TablesDB } from "node-appwrite";
-import { normalizeMessageBody, isValidMessageBody, getConversationParticipants, sortParticipantPair, validateDirectTarget, validateListingConversationTarget, canMarkDelivered } from "./rules.js";
-import { isSupportStatus, validateSupportTicketInput, isValidSupportMessageBody, hasActiveDuplicateReport } from "./support-rules.js";
-import { normalizeMemberNotification } from "./notification-rules.js";
-import { safeEqual, signAdminToken, verifyAdminToken } from "./admin-session-rules.js";
 
 const DATABASE_ID = "sanad";
 const CONVERSATIONS_TABLE_ID = "conversations";
@@ -21,16 +16,46 @@ export default async ({ req, res, log, error }) => {
     const message = req.bodyJson;
 
     // Private support desk: admin access is independent from ordinary SANAD accounts.
+    const crypto = await import("node:crypto");
     const adminPassword = process.env.SANAD_ADMIN_PASSWORD || "";
     const sessionSecret = process.env.SANAD_ADMIN_SESSION_SECRET || "";
     const adminAttempts = globalThis.__sanadAdminAttempts || (globalThis.__sanadAdminAttempts = new Map());
     const supportNow = () => new Date().toISOString();
+    const safeEqual = (left, right) => {
+      const a = Buffer.from(String(left || ""));
+      const b = Buffer.from(String(right || ""));
+      return a.length === b.length && crypto.timingSafeEqual(a, b);
+    };
+    const signAdminToken = (payload) => {
+      const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
+      const signature = crypto.createHmac("sha256", sessionSecret).update(encoded).digest("base64url");
+      return encoded + "." + signature;
+    };
+    const verifyAdminToken = (token) => {
+      if (!sessionSecret || typeof token !== "string") return false;
+      const [encoded, signature] = token.split(".");
+      if (!encoded || !signature) return false;
+      const expected = crypto.createHmac("sha256", sessionSecret).update(encoded).digest("base64url");
+      if (!safeEqual(signature, expected)) return false;
+      try {
+        const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
+        return payload.role === "admin" && Number(payload.exp) > Date.now();
+      } catch { return false; }
+    };
     if (message?.action === "create-notification") {
       const actorId = req.headers["x-appwrite-user-id"];
       if (!actorId) return res.json({ ok: false, error: "authentication-required" }, 401);
-      const validation = normalizeMemberNotification(actorId, message);
-      if (!validation.ok) return res.json({ ok: false, error: "invalid-notification" }, 400);
-      const { recipientId, type, targetType, targetId, title, body } = validation.notification;
+      const recipientId = String(message.recipientId || "");
+      const type = String(message.type || "");
+      const targetType = String(message.targetType || "");
+      const targetId = String(message.targetId || "");
+      const title = String(message.title || "").trim().slice(0, 160);
+      const body = String(message.body || "").trim().slice(0, 500);
+      if (!recipientId || recipientId === actorId || !targetId || !title || !body ||
+          !["profile_follow", "social_like", "social_comment", "social_share", "listing_like", "reply_like", "question_follow", "question_answer", "message"].includes(type) ||
+          !["profile", "social_post", "listing", "reply", "conversation"].includes(targetType)) {
+        return res.json({ ok: false, error: "invalid-notification" }, 400);
+      }
       const existing = await tables.listRows({
         databaseId: DATABASE_ID, tableId: "notifications",
         queries: [Query.equal("recipientId", [recipientId]), Query.equal("actorId", [actorId]),
@@ -47,6 +72,7 @@ export default async ({ req, res, log, error }) => {
     }
 
     const supportAction = message?.action;
+    const supportStatuses = ["new", "in_progress", "waiting_user", "resolved", "closed"];
     const getSupportMessages = async (ticketId) => {
       const result = await tables.listRows({
         databaseId: DATABASE_ID, tableId: "support_messages",
@@ -77,11 +103,11 @@ export default async ({ req, res, log, error }) => {
         return res.json({ ok: false, error: "invalid-admin-credentials" }, 401);
       }
       adminAttempts.delete(ip);
-      const token = signAdminToken({ role: "admin", exp: Date.now() + 8 * 60 * 60 * 1000 }, sessionSecret);
+      const token = signAdminToken({ role: "admin", exp: Date.now() + 8 * 60 * 60 * 1000 });
       return res.json({ ok: true, token, expiresIn: 28800 });
     }
     if (["admin-list", "admin-users", "admin-get", "admin-reply", "admin-status"].includes(supportAction)) {
-      if (!verifyAdminToken(message?.adminToken, sessionSecret)) return res.json({ ok: false, error: "admin-session-invalid" }, 401);
+      if (!verifyAdminToken(message?.adminToken)) return res.json({ ok: false, error: "admin-session-invalid" }, 401);
       if (supportAction === "admin-users") {
         const result = await tables.listRows({
           databaseId: DATABASE_ID, tableId: "user_profiles",
@@ -106,7 +132,7 @@ export default async ({ req, res, log, error }) => {
       if (supportAction === "admin-get") return res.json({ ok: true, ticket, messages: await getSupportMessages(ticketId), events: await getSupportEvents(ticketId) });
       if (supportAction === "admin-status") {
         const status = String(message.status || "");
-        if (!isSupportStatus(status)) return res.json({ ok: false, error: "invalid-status" }, 400);
+        if (!supportStatuses.includes(status)) return res.json({ ok: false, error: "invalid-status" }, 400);
         const previousStatus = ticket.status;
         const changedAt = supportNow();
         const updated = await tables.updateRow({ databaseId: DATABASE_ID, tableId: "support_tickets", rowId: ticketId, data: { status, updatedAt: changedAt } });
@@ -114,7 +140,7 @@ export default async ({ req, res, log, error }) => {
         return res.json({ ok: true, ticket: updated });
       }
       const body = String(message.body || "").trim();
-      if (!isValidSupportMessageBody(body)) return res.json({ ok: false, error: "invalid-message" }, 400);
+      if (!body || body.length > 4000) return res.json({ ok: false, error: "invalid-message" }, 400);
       const createdAt = supportNow();
       const created = await tables.createRow({
         databaseId: DATABASE_ID, tableId: "support_messages", rowId: ID.unique(),
@@ -153,7 +179,7 @@ export default async ({ req, res, log, error }) => {
         const subject = String(message.subject || "").trim();
         const details = String(message.details || "").trim();
         const targetReference = String(message.targetReference || "").trim().slice(0, 500);
-        if (validateSupportTicketInput(category, subject, details)) {
+        if (!["report", "complaint", "technical", "suggestion"].includes(category) || subject.length < 3 || subject.length > 180 || details.length < 10 || details.length > 4000) {
           return res.json({ ok: false, error: "invalid-ticket" }, 400);
         }
         let requesterName = "";
@@ -166,12 +192,12 @@ export default async ({ req, res, log, error }) => {
             databaseId: DATABASE_ID, tableId: "support_tickets",
             queries: [Query.equal("requesterId", [actorId]), Query.equal("category", ["report"]), Query.equal("targetReference", [targetReference]), Query.limit(20)],
           });
-          if (hasActiveDuplicateReport(prior.rows)) {
+          if (prior.rows.some((row) => !["resolved", "closed"].includes(row.status))) {
             return res.json({ ok: false, error: "duplicate-report" }, 409);
           }
         }
         const createdAt = supportNow();
-        const ticketNumber = "SAN-" + Date.now().toString(36).toUpperCase() + "-" + randomBytes(2).toString("hex").toUpperCase();
+        const ticketNumber = "SAN-" + Date.now().toString(36).toUpperCase() + "-" + crypto.randomBytes(2).toString("hex").toUpperCase();
         const ticket = await tables.createRow({
           databaseId: DATABASE_ID, tableId: "support_tickets", rowId: ID.unique(),
           data: { ticketNumber, requesterId: actorId, requesterName, category, subject, details, targetReference, status: "new", createdAt, updatedAt: createdAt },
@@ -209,7 +235,7 @@ export default async ({ req, res, log, error }) => {
 
     // User-initiated messaging actions run with the function's scoped server key.
     // The caller identity is supplied by Appwrite from the authenticated execution session.
-    if (["start-conversation", "start-direct-conversation", "send-message", "mark-delivered", "mark-read"].includes(message?.action)) {
+    if (message?.action === "start-conversation" || message?.action === "start-direct-conversation" || message?.action === "send-message") {
       const actorId = req.headers["x-appwrite-user-id"];
       if (!actorId) return res.json({ ok: false, error: "authentication-required" }, 401);
 
@@ -223,12 +249,12 @@ export default async ({ req, res, log, error }) => {
 
       if (message.action === "start-direct-conversation") {
         const targetId = String(message.targetUserId || "");
-        const targetError = validateDirectTarget(actorId, targetId);
-        if (targetError) return res.json({ ok: false, error: targetError }, 400);
+        if (!targetId) return res.json({ ok: false, error: "recipient-required" }, 400);
+        if (targetId === actorId) return res.json({ ok: false, error: "cannot-contact-self" }, 400);
         if (await blocked(actorId, targetId)) return res.json({ ok: false, error: "blocked-between-members" }, 403);
 
         // Store direct chats under a stable participant pair so both users reopen the same thread.
-        const [firstId, secondId] = sortParticipantPair(actorId, targetId);
+        const [firstId, secondId] = [actorId, targetId].sort();
         const existing = await tables.listRows({
           databaseId: DATABASE_ID,
           tableId: CONVERSATIONS_TABLE_ID,
@@ -267,27 +293,22 @@ export default async ({ req, res, log, error }) => {
         if (!listingId) return res.json({ ok: false, error: "listing-required" }, 400);
         const listing = await tables.getRow({ databaseId: DATABASE_ID, tableId: "listings", rowId: listingId });
         const ownerId = listing.ownerId;
-        const listingError = validateListingConversationTarget(actorId, ownerId, listing.postType);
-        if (listingError) return res.json({ ok: false, error: listingError }, 400);
+        if (!ownerId || ownerId === actorId) return res.json({ ok: false, error: "cannot-contact-self" }, 400);
+        if (listing.postType === "question") return res.json({ ok: false, error: "private-messaging-not-available-for-questions" }, 400);
         if (await blocked(actorId, ownerId)) return res.json({ ok: false, error: "blocked-between-members" }, 403);
 
-        const [firstId, secondId] = sortParticipantPair(actorId, ownerId);
         const existing = await tables.listRows({
           databaseId: DATABASE_ID, tableId: CONVERSATIONS_TABLE_ID,
-          queries: [
-            Query.equal("listingId", [listingId]),
-            Query.equal("participantOneId", [firstId]),
-            Query.equal("participantTwoId", [secondId]),
-            Query.limit(1),
-          ],
+          queries: [Query.equal("listingId", [listingId]), Query.limit(100)],
         });
-        if (existing.rows[0]) return res.json({ ok: true, conversation: existing.rows[0], existing: true });
+        const match = existing.rows.find((row) => Array.isArray(row.participantIds) && row.participantIds.includes(actorId) && row.participantIds.includes(ownerId));
+        if (match) return res.json({ ok: true, conversation: match, existing: true });
 
         const now = new Date().toISOString();
-        const participants = [firstId, secondId];
+        const participants = [actorId, ownerId];
         const conversation = await tables.createRow({
           databaseId: DATABASE_ID, tableId: CONVERSATIONS_TABLE_ID, rowId: ID.unique(),
-          data: { listingId, listingTitle: listing.title, participantIds: participants, participantOneId: firstId, participantTwoId: secondId, createdAt: now, updatedAt: now },
+          data: { listingId, listingTitle: listing.title, participantIds: participants, participantOneId: actorId, participantTwoId: ownerId, createdAt: now, updatedAt: now },
           permissions: [
             Permission.read(Role.user(actorId)), Permission.read(Role.user(ownerId)),
             Permission.update(Role.user(actorId)), Permission.update(Role.user(ownerId)),
@@ -301,8 +322,8 @@ export default async ({ req, res, log, error }) => {
         if (!messageId) return res.json({ ok: false, error: "message-required" }, 400);
         const row = await tables.getRow({ databaseId: DATABASE_ID, tableId: MESSAGES_TABLE_ID, rowId: messageId });
         const conversation = await tables.getRow({ databaseId: DATABASE_ID, tableId: CONVERSATIONS_TABLE_ID, rowId: row.conversationId });
-        const participants = getConversationParticipants(conversation);
-        if (!canMarkDelivered(actorId, row.senderId, participants)) return res.json({ ok: false, error: "not-a-recipient" }, 403);
+        const participants = Array.isArray(conversation.participantIds) ? conversation.participantIds : [conversation.participantOneId, conversation.participantTwoId].filter(Boolean);
+        if (!participants.includes(actorId) || row.senderId === actorId) return res.json({ ok: false, error: "not-a-recipient" }, 403);
         if (!row.deliveredAt) await tables.updateRow({ databaseId: DATABASE_ID, tableId: MESSAGES_TABLE_ID, rowId: messageId, data: { deliveredAt: new Date().toISOString() } });
         return res.json({ ok: true });
       }
@@ -322,8 +343,8 @@ export default async ({ req, res, log, error }) => {
       }
 
       const conversationId = String(message.conversationId || "");
-      const body = normalizeMessageBody(message.body);
-      if (!conversationId || !isValidMessageBody(body)) return res.json({ ok: false, error: "invalid-message" }, 400);
+      const body = String(message.body || "").trim();
+      if (!conversationId || body.length < 1 || body.length > 3000) return res.json({ ok: false, error: "invalid-message" }, 400);
       const conversation = await tables.getRow({ databaseId: DATABASE_ID, tableId: CONVERSATIONS_TABLE_ID, rowId: conversationId });
       const participants = Array.isArray(conversation.participantIds) ? conversation.participantIds : [conversation.participantOneId, conversation.participantTwoId].filter(Boolean);
       if (!participants.includes(actorId)) return res.json({ ok: false, error: "not-a-participant" }, 403);
@@ -460,7 +481,9 @@ export default async ({ req, res, log, error }) => {
       rowId: conversationId,
     });
 
-    const participants = getConversationParticipants(conversation);
+    const participants = Array.isArray(conversation.participantIds)
+      ? conversation.participantIds
+      : [conversation.participantOneId, conversation.participantTwoId].filter(Boolean);
 
     if (!participants.includes(senderId)) {
       log("Skipped message: sender is not a conversation participant.");

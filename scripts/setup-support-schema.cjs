@@ -1,7 +1,7 @@
 const { Client, TablesDB, Permission, Role, Query } = require("node-appwrite");
 
 const endpoint = process.env.APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1";
-const projectId = process.env.APPWRITE_PROJECT_ID || "6b263b09001dc986c50a";
+const projectId = process.env.APPWRITE_PROJECT_ID || "6b2d2fbc00318dc7526e";
 const apiKey = process.env.APPWRITE_API_KEY;
 const databaseId = "sanad";
 if (!apiKey) throw new Error("APPWRITE_API_KEY is required.");

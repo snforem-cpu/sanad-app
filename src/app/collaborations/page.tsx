@@ -2,7 +2,7 @@
 import { useEffect,useMemo,useState } from "react";
 import { ArrowRight,BriefcaseBusiness,CheckCircle2,Clock3 } from "lucide-react";
 import AuthPanel from "@/components/auth-panel";
-import { getCurrentSanadUser } from "@/lib/sanad-runtime";
+import { appwriteAccount } from "@/lib/appwrite";
 import { listListings } from "@/lib/listings";
 import type { Listing } from "@/lib/matching";
 
@@ -11,7 +11,7 @@ export default function CollaborationsPage(){
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");
  const [filter,setFilter]=useState<"all"|"open"|"completed">("all");
- useEffect(()=>{let active=true;async function load(){setLoading(true);setError("");try{const currentUser=await getCurrentSanadUser();if(!currentUser)throw new Error("authentication-required");const all=await listListings();if(active)setItems(all.filter(item=>item.ownerId===currentUser.$id&&(item.postType??item.kind)!=="question").sort((a,b)=>new Date(b.createdAt).getTime()-new Date(a.createdAt).getTime()));}catch{if(active)setError("سجّل الدخول لعرض طلباتك وعروضك، أو تعذر تحميلها حالياً.");}finally{if(active)setLoading(false);}}void load();return()=>{active=false;};},[]);
+ useEffect(()=>{let active=true;async function load(){setLoading(true);setError("");try{const user=await appwriteAccount.get();const all=await listListings();if(active)setItems(all.filter(item=>item.ownerId===user.$id&&(item.postType??item.kind)!=="question").sort((a,b)=>new Date(b.createdAt).getTime()-new Date(a.createdAt).getTime()));}catch{if(active)setError("سجّل الدخول لعرض طلباتك وعروضك، أو تعذر تحميلها حالياً.");}finally{if(active)setLoading(false);}}void load();return()=>{active=false;};},[]);
  const visible=useMemo(()=>items.filter(item=>filter==="all"||(item.status??"open")===filter),[items,filter]);
  const openCount=items.filter(x=>x.status!=="completed").length;
  const completedCount=items.filter(x=>x.status==="completed").length;
