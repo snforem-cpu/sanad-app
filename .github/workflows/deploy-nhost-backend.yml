@@ -1,0 +1,48 @@
+name: Deploy SANAD Nhost backend branch
+
+on:
+  push:
+    branches: [migration/nhost-backend]
+    paths:
+      - "nhost/**"
+      - "functions/**"
+      - "package.json"
+      - "src/lib/nhost-client.ts"
+      - ".github/workflows/deploy-nhost-backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sanad-nhost-migration
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NHOST_PAT: ${{ secrets.NHOST_PAT }}
+      NHOST_SUBDOMAIN: ayjmwnbhraxfkiujqlxk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate Nhost deployment credentials
+        run: |
+          set -euo pipefail
+          test -n "${NHOST_PAT}"
+          echo "Nhost deployment credential is present."
+      - name: Validate Nhost project configuration
+        run: npm exec --yes --package=@nhost/cli -- nhost config validate --subdomain "${NHOST_SUBDOMAIN}"
+      - name: Deploy this migration branch to the connected Nhost project
+        run: npm exec --yes --package=@nhost/cli -- nhost deployments new --ref "${GITHUB_SHA}" --subdomain "${NHOST_SUBDOMAIN}" --follow --timeout 10m
+      - name: Verify Nhost Auth and Functions health
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 20 "https://${NHOST_SUBDOMAIN}.auth.eu-central-1.nhost.run/v1/healthz"
+          echo
+          curl --fail --silent --show-error --max-time 20 "https://${NHOST_SUBDOMAIN}.functions.eu-central-1.nhost.run/v1/health"
+          echo
