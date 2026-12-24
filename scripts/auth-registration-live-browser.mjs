@@ -101,8 +101,21 @@ try {
 
   await page.goto(appUrl, { waitUntil: "domcontentloaded" });
   console.log("BROWSER STEP: " + (useDeployedSite ? "published GitHub Pages application loaded without asset interception" : "local build served under GitHub Pages origin"));
-  await page.getByRole("button", { name: /دخول/ }).first().click();
-  await page.getByRole("dialog").waitFor();
+  const desktopLogin = page.getByRole("button", { name: "دخول / حساب جديد" });
+  if (await desktopLogin.count()) {
+    await desktopLogin.first().click();
+  } else {
+    await page.getByRole("button", { name: "فتح القائمة" }).click();
+    await page.getByRole("button", { name: /دخول/ }).last().click();
+  }
+  await page.locator('[role="dialog"][aria-modal="true"]').waitFor({ timeout: 15000 }).catch(async error => {
+    const diagnostic = await page.evaluate(() => ({
+      buttons: Array.from(document.querySelectorAll("button")).filter(b => /دخول/.test(b.innerText)).map(b => ({ text: b.innerText, visible: !!(b.offsetWidth || b.offsetHeight) })),
+      authPanelPresent: !!document.querySelector('[role="dialog"]'),
+      body: document.body.innerText.slice(0, 1200),
+    }));
+    throw new Error("Signup dialog did not open after clicking the visible login control: " + JSON.stringify(diagnostic) + " | " + error.message);
+  });
   console.log("BROWSER STEP: signup dialog opened");
   await page.getByLabel("الاسم المعروض").fill(displayName);
   await page.getByLabel("البريد الإلكتروني").fill(email);
