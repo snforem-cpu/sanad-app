@@ -10,7 +10,7 @@ for (const key of required) {
 }
 
 const endpoint = process.env.APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1";
-const projectId = process.env.APPWRITE_PROJECT_ID || "6b263b09001dc986c50a";
+const projectId = process.env.APPWRITE_PROJECT_ID || "6b2d2fbc00318dc7526e";
 const functionId = process.env.APPWRITE_FUNCTION_ID || "sanad-media-storage";
 const functionName = "SANAD Backblaze Media Storage";
 const apiKey = process.env.APPWRITE_API_KEY;
