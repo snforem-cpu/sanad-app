@@ -81,7 +81,7 @@ jobs:
           grep -n -A10 -B2 'resources' nhost/nhost.toml || true
           cp /tmp/sanad-committed-nhost.toml nhost/nhost.toml
       - name: Deploy this migration branch to the connected Nhost project
-        run: npm exec --yes --package=@nhost/cli -- nhost deployments new --ref "${GITHUB_SHA}" --subdomain "${NHOST_SUBDOMAIN}" --follow --timeout 10m
+        run: npm exec --yes --package=@nhost/cli -- nhost deployments new "${GITHUB_SHA}" --message "Deploy SANAD Nhost migration" --subdomain "${NHOST_SUBDOMAIN}" --follow --timeout 10m
       - name: Verify Nhost Auth and Functions health
         run: |
           set -euo pipefail
