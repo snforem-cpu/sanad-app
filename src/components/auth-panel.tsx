@@ -6,7 +6,6 @@ import { ArrowLeft, Eye, EyeOff, HeartHandshake, LockKeyhole, LogOut, Mail, Shie
 import { nhost, signOutNhostSession } from "@/lib/nhost-client";
 import { generatePKCEPair } from "@nhost/nhost-js/auth";
 import { sanadApi } from "@/lib/sanad-runtime";
-import { SanadApiError } from "@/lib/sanad-api";
 
 export default function AuthPanel() {
   const [user, setUser] = useState<{ $id: string; name: string; email: string } | null>(null);
