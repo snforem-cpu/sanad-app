@@ -6,7 +6,7 @@ on:
       - "experiments/sanad-zero/experiment_39/**"
       - ".github/workflows/sanad-zero-experiment-39.yml"
 jobs:
-  swap-restart:
+  swap-slots:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,18 +19,18 @@ jobs:
           gcc -m32 -ffreestanding -fno-pie -fno-pic -c boot.S -o boot.o
           ld -m elf_i386 -T linker.ld -nostdlib -o kernel.elf boot.o kernel.o
           grub-file --is-x86-multiboot2 kernel.elf
-      - name: Build boot media and persistent swap disk
+      - name: Build boot media and swap disk
         run: |
           mkdir -p /tmp/sanad39/boot/grub
           cp experiments/sanad-zero/experiment_39/kernel.elf /tmp/sanad39/boot/kernel.elf
           printf '%s\n' 'set timeout=0' 'set default=0' 'menuentry "SANAD Experiment 39" { multiboot2 /boot/kernel.elf; boot }' > /tmp/sanad39/boot/grub/grub.cfg
           grub-mkrescue -o /tmp/sanad39.iso /tmp/sanad39
           truncate -s 8M /tmp/sanad39-swap.img
-      - name: Persistent swap reconstruction validation
+      - name: Swap slot lifecycle validation
         shell: bash
         run: |
           set +e
-          timeout 30s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad39.iso -boot d -drive if=none,id=sanaddisk,format=raw,file=/tmp/sanad39-swap.img -device ide-hd,drive=sanaddisk,bus=ide.0,unit=0 -display none -serial stdio -monitor none -no-reboot > /tmp/sanad39.log 2>&1
+          timeout 25s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad39.iso -boot d -drive if=none,id=sanaddisk,format=raw,file=/tmp/sanad39-swap.img -device ide-hd,drive=sanaddisk,bus=ide.0,unit=0 -display none -serial stdio -monitor none -no-reboot > /tmp/sanad39.log 2>&1
           rc=$?
           set -e
           cat /tmp/sanad39.log
@@ -40,7 +40,7 @@ jobs:
             "ATA SWAP EVICTION AND PAGE-IN RESTORE WITH DATA INTEGRITY: PASS" \
             "SWAP CHECKSUM DETECTS DISK CORRUPTION AND ACCEPTS REPAIRED PAGE: PASS" \
             "DUAL-COPY SWAP METADATA RECOVERY AFTER CORRUPTION: PASS" \
-            "SIMULATED COLD-START RECONSTRUCTION FROM DISK METADATA AND SWAP PAGES: PASS" \
+            "SWAP SLOT ALLOCATION, OWNERSHIP, DOUBLE-FREE REJECTION AND REUSE: PASS" \
             "EXPERIMENT 39 RESULT: PASS" \
             "EXPERIMENT 39 COMPLETE"; do
             grep -Fq "$marker" /tmp/sanad39.log || { echo "MISSING TEST MARKER: $marker"; exit 1; }
@@ -49,4 +49,4 @@ jobs:
             echo "UNEXPECTED VALIDATION FAILURE"
             exit 1
           fi
-          echo "EXPERIMENT 39 VERIFIED: disk metadata reload and page-by-page restart reconstruction."
+          echo "EXPERIMENT 39 VERIFIED: persistent slot ownership, release and reuse."
