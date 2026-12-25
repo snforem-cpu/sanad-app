@@ -1,0 +1,96 @@
+name: SANAD Zero Experiment 27
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/experiment_27/**"
+      - ".github/workflows/sanad-zero-experiment-27.yml"
+
+jobs:
+  journaled-filesystem:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install boot and emulator tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-multilib binutils grub-pc-bin grub-common xorriso qemu-system-x86
+
+      - name: Build freestanding kernel
+        run: |
+          cd experiments/sanad-zero/experiment_27
+          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -c kernel.c -o kernel.o
+          gcc -m32 -ffreestanding -fno-pie -c boot.S -o boot.o
+          ld -m elf_i386 -T linker.ld -nostdlib -o kernel.elf boot.o kernel.o
+          grub-file --is-x86-multiboot2 kernel.elf
+
+      - name: Create bootable image and disk
+        run: |
+          mkdir -p /tmp/sanad-iso/boot/grub
+          cp experiments/sanad-zero/experiment_27/kernel.elf /tmp/sanad-iso/boot/kernel.elf
+          cat > /tmp/sanad-iso/boot/grub/grub.cfg <<'EOF'
+          set timeout=0
+          set default=0
+          menuentry "SANAD Experiment 27" {
+              multiboot2 /boot/kernel.elf
+              boot
+          }
+          EOF
+          grub-mkrescue -o /tmp/sanad-experiment-27.iso /tmp/sanad-iso
+          truncate -s 8M /tmp/sanad-experiment-27-disk.img
+
+      - name: First boot formats and injects power loss
+        shell: bash
+        run: |
+          set +e
+          timeout 5s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad-experiment-27.iso -boot d -drive if=none,id=sanaddisk,format=raw,file=/tmp/sanad-experiment-27-disk.img -device ide-hd,drive=sanaddisk,bus=ide.0,unit=0 -display none -serial stdio -monitor none -no-reboot > /tmp/sanad-27-boot1.log 2>&1
+          status=$?
+          set -e
+          cat /tmp/sanad-27-boot1.log
+          grep -q "FILESYSTEM FORMAT: PASS" /tmp/sanad-27-boot1.log
+          grep -q "WRITE-AHEAD JOURNAL: PREPARED AND DURABLE" /tmp/sanad-27-boot1.log
+          grep -q "CRASH INJECTION: POWER LOSS BEFORE HOME-BLOCK APPLY" /tmp/sanad-27-boot1.log
+          test "$status" -eq 124
+
+      - name: Reboot and recover prepared transaction
+        shell: bash
+        run: |
+          set +e
+          timeout 5s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad-experiment-27.iso -boot d -drive if=none,id=sanaddisk,format=raw,file=/tmp/sanad-experiment-27-disk.img -device ide-hd,drive=sanaddisk,bus=ide.0,unit=0 -display none -serial stdio -monitor none -no-reboot > /tmp/sanad-27-boot2.log 2>&1
+          status=$?
+          set -e
+          cat /tmp/sanad-27-boot2.log
+          grep -q "JOURNAL PAYLOAD CHECKSUM: PASS" /tmp/sanad-27-boot2.log
+          grep -q "JOURNAL RECOVERY: PREPARED TRANSACTION REPLAYED" /tmp/sanad-27-boot2.log
+          grep -q "FILESYSTEM TRANSACTION: COMMITTED" /tmp/sanad-27-boot2.log
+          test "$status" -eq 124
+
+      - name: Reboot and verify persistent file
+        shell: bash
+        run: |
+          set +e
+          timeout 5s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad-experiment-27.iso -boot d -drive if=none,id=sanaddisk,format=raw,file=/tmp/sanad-experiment-27-disk.img -device ide-hd,drive=sanaddisk,bus=ide.0,unit=0 -display none -serial stdio -monitor none -no-reboot > /tmp/sanad-27-boot3.log 2>&1
+          status=$?
+          set -e
+          cat /tmp/sanad-27-boot3.log
+          grep -q "FILE READ AFTER REBOOT: PASS" /tmp/sanad-27-boot3.log
+          grep -q "FILESYSTEM METADATA AND CONTENT INTEGRITY: PASS" /tmp/sanad-27-boot3.log
+          grep -q "EXPERIMENT 27 RESULT: PASS" /tmp/sanad-27-boot3.log
+          test "$status" -eq 124
+
+      - name: Corrupt journal payload and verify rejection
+        shell: bash
+        run: |
+          cp /tmp/sanad-experiment-27-disk.img /tmp/sanad-experiment-27-corrupt.img
+          printf '\\x00' | dd of=/tmp/sanad-experiment-27-corrupt.img bs=1 seek=$((202*512+100)) count=1 conv=notrunc status=none
+          set +e
+          timeout 5s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad-experiment-27.iso -boot d -drive if=none,id=sanaddisk,format=raw,file=/tmp/sanad-experiment-27-corrupt.img -device ide-hd,drive=sanaddisk,bus=ide.0,unit=0 -display none -serial stdio -monitor none -no-reboot > /tmp/sanad-27-corrupt.log 2>&1
+          status=$?
+          set -e
+          cat /tmp/sanad-27-corrupt.log
+          grep -q "JOURNAL PAYLOAD CHECKSUM: REJECTED" /tmp/sanad-27-corrupt.log
+          test "$status" -eq 124
+          echo "EXPERIMENT 27 VERIFIED: format, durable journal, injected crash, reboot recovery, persistent file verification, and corruption rejection."
