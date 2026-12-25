@@ -29,6 +29,20 @@ export async function uploadPostImage(file: File): Promise<string> {
   return signed.key;
 }
 
+export async function uploadProfileImageToB2(kind: "avatar" | "cover", file: File): Promise<string> {
+  const signed = await invoke({ action: "create-upload", purpose: kind, contentType: file.type, size: file.size });
+  if (!signed.uploadUrl || !signed.key || !signed.uploadHeaders) throw new Error("لم يتم استلام بيانات رفع الصورة.");
+  const uploaded = await fetch(signed.uploadUrl, { method: "PUT", headers: signed.uploadHeaders, body: file });
+  if (!uploaded.ok) throw new Error("تعذر رفع الصورة إلى مساحة التخزين.");
+  return signed.key;
+}
+
+export async function getProfileImageUrl(kind: "avatar" | "cover", key: string): Promise<string> {
+  const result = await invoke({ action: "create-profile-view", kind, key });
+  if (!result.viewUrl) throw new Error("تعذر إنشاء رابط عرض صورة الملف الشخصي.");
+  return result.viewUrl;
+}
+
 export async function getPublicPostImageUrl(postId: string, key: string): Promise<string> {
   const result = await invoke({ action: "create-view", postId, key });
   if (!result.viewUrl) throw new Error("تعذر إنشاء رابط عرض الصورة.");
