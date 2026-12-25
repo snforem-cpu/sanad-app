@@ -16,7 +16,8 @@ static inline uint8_t inb(uint16_t p){uint8_t v;__asm__ volatile("inb %1,%0":"=a
 static void say(const char*s){while(*s){while(!(inb(COM+5)&32)){}outb(COM,*s++);}}
 static void die(const char*s){say(s);for(;;)__asm__ volatile("cli;hlt");}
 static void expect(int ok,const char*s){if(!ok)die(s);}
-static void ok(const char*s){say(s);say(": PASS\r\n");}\nstatic void hex32(uint32_t v){const char*d="0123456789ABCDEF";for(int i=7;i>=0;i--){char x=d[(v>>(i*4))&15u];while(!(inb(COM+5)&32)){}outb(COM,x);}}
+static void ok(const char*s){say(s);say(": PASS\r\n");}
+static void hex32(uint32_t v){const char*d="0123456789ABCDEF";for(int i=7;i>=0;i--){char x=d[(v>>(i*4))&15u];while(!(inb(COM+5)&32)){}outb(COM,x);}}
 static void zero(void*p){uint8_t*b=p;for(uint32_t i=0;i<PAGE;i++)b[i]=0;}
 
 typedef struct __attribute__((packed)){uint16_t off_lo,selector;uint8_t zero,flags;uint16_t off_hi;} IdtGate;
