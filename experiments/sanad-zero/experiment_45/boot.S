@@ -175,6 +175,8 @@ user_fault_resume:
 
 .global task_a_entry
 .global task_b_entry
+.global task_a_fault_resume
+.global task_b_fault_resume
 .extern task_a_counter
 .extern task_b_counter
  .align 4096
