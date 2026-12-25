@@ -1,0 +1,55 @@
+name: SANAD Zero Experiment 32
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/experiment_32/**"
+      - ".github/workflows/sanad-zero-experiment-32.yml"
+jobs:
+  redundant-superblocks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y gcc-multilib binutils grub-pc-bin grub-common xorriso mtools qemu-system-x86
+      - name: Build freestanding kernel
+        run: |
+          cd experiments/sanad-zero/experiment_32
+          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -c kernel.c -o kernel.o
+          gcc -m32 -ffreestanding -fno-pie -c boot.S -o boot.o
+          ld -m elf_i386 -T linker.ld -nostdlib -o kernel.elf boot.o kernel.o
+          grub-file --is-x86-multiboot2 kernel.elf
+      - name: Build boot media
+        run: |
+          mkdir -p /tmp/sanad32/boot/grub
+          cp experiments/sanad-zero/experiment_32/kernel.elf /tmp/sanad32/boot/kernel.elf
+          printf '%s\n' 'set timeout=0' 'set default=0' 'menuentry "SANAD Experiment 32" { multiboot2 /boot/kernel.elf; boot }' > /tmp/sanad32/boot/grub/grub.cfg
+          grub-mkrescue -o /tmp/sanad32.iso /tmp/sanad32
+          truncate -s 8M /tmp/sanad32.img
+      - name: Dual-superblock crash and fallback validation
+        shell: bash
+        run: |
+          set -e
+          boot() {
+            disk="$1"; name="$2"; expected="$3"
+            set +e
+            timeout 5s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad32.iso -boot d -drive if=none,id=disk,format=raw,file="$disk" -device ide-hd,drive=disk,bus=ide.0,unit=0 -display none -serial stdio -monitor none -no-reboot > "/tmp/s32-$name.log" 2>&1
+            rc=$?
+            set -e
+            cat "/tmp/s32-$name.log"
+            grep -q "$expected" "/tmp/s32-$name.log"
+            test "$rc" -eq 124
+          }
+          boot /tmp/sanad32.img first "GENERATION 1 COMMITTED"
+          boot /tmp/sanad32.img second "GENERATION 2 COMMITTED"
+          boot /tmp/sanad32.img interrupted "CRASH INJECTION: NEW BITMAP DURABLE, SUPERBLOCK NOT COMMITTED"
+          boot /tmp/sanad32.img recovered "GENERATION 3 COMMITTED AFTER RECOVERY"
+          boot /tmp/sanad32.img final "EXPERIMENT 32 RESULT: PASS"
+          grep -q "FALLBACK TO GENERATION 2 AFTER INCOMPLETE COMMIT: PASS" /tmp/s32-recovered.log
+          cp /tmp/sanad32.img /tmp/sanad32-bad-super.img
+          python3 -c 'p="/tmp/sanad32-bad-super.img";f=open(p,"r+b");f.seek(300*512+100);b=f.read(1);f.seek(300*512+100);f.write(bytes([b[0]^255]));f.close()'
+          boot /tmp/sanad32-bad-super.img bad-super "FALLBACK TO GENERATION 2 AFTER INCOMPLETE COMMIT: PASS"
+          cp /tmp/sanad32.img /tmp/sanad32-bad-bitmap.img
+          python3 -c 'p="/tmp/sanad32-bad-bitmap.img";f=open(p,"r+b");f.seek(302*512+100);b=f.read(1);f.seek(302*512+100);f.write(bytes([b[0]^255]));f.close()'
+          boot /tmp/sanad32-bad-bitmap.img bad-bitmap "FALLBACK TO GENERATION 2 AFTER INCOMPLETE COMMIT: PASS"
+          echo "EXPERIMENT 32 VERIFIED: dual superblocks, generation selection, interrupted commit recovery, and active metadata corruption fallback."
