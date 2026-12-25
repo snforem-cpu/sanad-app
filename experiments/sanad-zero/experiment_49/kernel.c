@@ -421,7 +421,7 @@ void double_fault_handler(uint32_t error,uint32_t*saved_eip){
 
 static uint32_t file_checksum(const uint8_t*p,uint32_t n){uint32_t h=2166136261u;for(uint32_t i=0;i<n;i++){h^=p[i];h*=16777619u;}return h;}
 static uint32_t file_header_checksum(const FileMeta*m){const uint8_t*p=(const uint8_t*)m;uint32_t h=2166136261u;for(uint32_t i=0;i<24u;i++){h^=p[i];h*=16777619u;}return h;}
-static int file_meta_valid(const FileMeta*m,uint32_t owner){return m->magic==FILE_MAGIC&&m->version==FILE_VERSION&&m->owner==owner&&m->length>0u&&m->length<=512u&&m->header_checksum==file_header_checksum(m);}
+static int file_meta_valid(const FileMeta*m,uint32_t owner){return m->magic==FILE_MAGIC&&m->version==FILE_VERSION&&m->owner==owner&&m->length>0u&&m->length<=512u&&m->generation>0u&&m->header_checksum==file_header_checksum(m);}
 static int file_meta_load(uint32_t owner,FileMeta*out,uint32_t*active){
  if(owner>=2u)return 0;
  int ra=ata_sector(FILE_META_BASE+owner*2u,file_meta_a,0);
