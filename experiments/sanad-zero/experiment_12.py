@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """SANAD ZERO experiment 12: request-scoped single-shard mutation.
 
+Workflow entry point is intentionally isolated from the production application.
+
 A fresh process handles one request, reads only the selected shard, writes a
 new immutable shard version, and updates a checksummed manifest. The recovery
 runner validates the manifest and every shard without needing the seed files.
