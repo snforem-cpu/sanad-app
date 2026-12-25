@@ -1,0 +1,62 @@
+name: SANAD Zero Experiment 25
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/experiment_25/**"
+      - ".github/workflows/sanad-zero-experiment-25.yml"
+
+jobs:
+  kernel-resource-management:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install boot and emulator tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-multilib binutils grub-pc-bin grub-common xorriso mtools qemu-system-x86
+
+      - name: Build freestanding kernel
+        run: |
+          cd experiments/sanad-zero/experiment_25
+          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -c kernel.c -o kernel.o
+          gcc -m32 -ffreestanding -fno-pie -c boot.S -o boot.o
+          ld -m elf_i386 -T linker.ld -nostdlib -o kernel.elf boot.o kernel.o
+          grub-file --is-x86-multiboot2 kernel.elf
+          file kernel.elf
+          readelf -h kernel.elf
+
+      - name: Create bootable ISO
+        run: |
+          mkdir -p /tmp/sanad-iso/boot/grub
+          cp experiments/sanad-zero/experiment_25/kernel.elf /tmp/sanad-iso/boot/kernel.elf
+          cat > /tmp/sanad-iso/boot/grub/grub.cfg <<'EOF'
+          set timeout=0
+          set default=0
+          menuentry "SANAD Experiment 25" {
+              multiboot2 /boot/kernel.elf
+              boot
+          }
+          EOF
+          grub-mkrescue -o /tmp/sanad-experiment-25.iso /tmp/sanad-iso
+          test -s /tmp/sanad-experiment-25.iso
+
+      - name: Boot kernel and verify resource managers
+        shell: bash
+        run: |
+          set +e
+          timeout 10s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad-experiment-25.iso -boot d -display none -serial stdio -monitor none -no-reboot > /tmp/sanad-experiment-25.log 2>&1
+          qemu_status=$?
+          set -e
+          cat /tmp/sanad-experiment-25.log
+          grep -q "KERNEL PAGE ALLOCATOR: PASS" /tmp/sanad-experiment-25.log
+          grep -q "KERNEL RAM BLOCK STORE: PASS" /tmp/sanad-experiment-25.log
+          grep -q "KERNEL COOPERATIVE TASK SCHEDULER: PASS" /tmp/sanad-experiment-25.log
+          grep -q "EXPERIMENT 25 RESULT: PASS" /tmp/sanad-experiment-25.log
+          grep -q "KERNEL IDLE: HALT LOOP ENTERED" /tmp/sanad-experiment-25.log
+          test "$qemu_status" -eq 124
+          echo "EXPERIMENT 25 VERIFIED: page allocation, volatile RAM block I/O, and cooperative task dispatch passed."
+          echo "This does not yet provide persistent disk storage, preemptive multitasking, or independence from physical hardware."
