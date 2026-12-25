@@ -63,8 +63,8 @@ extern uint64_t gdt_tss_descriptor;
 typedef struct __attribute__((packed)){uint32_t prev,esp0,ss0,esp1,ss1,esp2,ss2,cr3,eip,eflags,eax,ecx,edx,ebx,esp,ebp,esi,edi,es,cs,ss,ds,fs,gs,ldt;uint16_t trap,iomap;} Tss32;
 static Tss32 tss;
 static uint8_t user_stack[PAGE] __attribute__((aligned(PAGE)));
-static struct __attribute__((aligned(PAGE))){volatile uint32_t shared;uint8_t pad[PAGE-4u];} user_page;
-static volatile uint32_t user_protected_word __attribute__((aligned(PAGE)));
+struct __attribute__((aligned(PAGE))){volatile uint32_t shared;uint8_t pad[PAGE-4u];} user_page;
+volatile uint32_t user_protected_word __attribute__((aligned(PAGE)));
 static volatile uint32_t expect_user_fault,user_fault_seen;
 
 static void set_gate(uint32_t n,void(*fn)(void)){uint32_t a=(uint32_t)(uintptr_t)fn;idt[n].off_lo=(uint16_t)a;idt[n].selector=0x08;idt[n].zero=0;idt[n].flags=0x8E;idt[n].off_hi=(uint16_t)(a>>16);}
