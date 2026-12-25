@@ -346,7 +346,7 @@ static void allow_user_page(uint32_t address){
 __attribute__((noreturn)) static void enter_user_mode(void){
  uint32_t sp=(uint32_t)(uintptr_t)(user_stack+PAGE);
  uint32_t ip=(uint32_t)(uintptr_t)user_entry;
- __asm__ volatile("pushl $0x23; pushl %0; pushfl; popl %%eax;  pushl %%eax; pushl $0x1B; pushl %1; iret"::"r"(sp),"r"(ip):"eax","memory");
+ __asm__ volatile("pushl $0x23; pushl %0; pushfl; popl %%eax; orl $0x200,%%eax; pushl %%eax; pushl $0x1B; pushl %1; iret"::"r"(sp),"r"(ip):"eax","memory");
  __builtin_unreachable();
 }
 void invalid_tss_handler(uint32_t error,uint32_t*eip){(void)error;(void)eip;die("INVALID TSS FAULT DURING RING3 TRANSITION\\r\\n");}
