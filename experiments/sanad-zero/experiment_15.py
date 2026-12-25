@@ -24,6 +24,7 @@ def check(condition, message):
     print(f"PASS: {message}")
 
 def experiment_a_content_addressed_storage(root):
+    root.mkdir(parents=True, exist_ok=True)
     print("\n[15A] Content-addressed storage and reconstruction")
     records = [{"id": i, "kind": ("post", "comment", "profile")[i % 3],
                 "payload": {"value": f"record-{i}", "version": i % 7}}
@@ -73,6 +74,7 @@ def experiment_b_ephemeral_compute():
     return task_count, sha(canonical(second))
 
 def experiment_c_journal_recovery(root):
+    root.mkdir(parents=True, exist_ok=True)
     print("\n[15C] Recovery after loss of derived state")
     journal = root / "journal.bin"
     events = [{"seq": i, "key": f"k{i % 257}", "value": i * 17}
