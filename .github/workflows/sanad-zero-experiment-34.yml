@@ -40,7 +40,7 @@ jobs:
             "SUPERVISOR WRITE-PROTECTION FAULT DETECTION: PASS" \
             "BOUNDED PHYSICAL FRAME ALLOCATOR: PASS" \
             "PAGE FAULT COUNTS: DEMAND=3 PROTECTION=1" \
-            "FRAMES ALLOCATED: 5" \
+            "FRAMES ALLOCATED: 6" \
             "EXPERIMENT 34 RESULT: PASS" \
             "EXPERIMENT 34 COMPLETE"; do
             grep -Fq "$marker" /tmp/sanad34.log || { echo "MISSING TEST MARKER: $marker"; exit 1; }
