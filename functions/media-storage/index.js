@@ -102,10 +102,10 @@ export default async ({ req, res, log, error }) => {
 
     if (action === "create-profile-view") {
       stage = "create-profile-view-validate";
-      if (!userId) return json(res, 401, { ok: false, error: "authentication-required" });
+      const profileUserId = String(body.userId || "");
       const key = String(body.key || "");
       const kind = String(body.kind || "");
-      if (!["avatar", "cover"].includes(kind) || !key || key.length > 700 || !key.startsWith(userId + "/" + kind + "/") || key.includes("..")) {
+      if (!profileUserId || profileUserId.length > 128 || !["avatar", "cover"].includes(kind) || !key || key.length > 700 || !key.startsWith(profileUserId + "/" + kind + "/") || key.includes("..")) {
         return json(res, 403, { ok: false, error: "invalid-profile-media-key" });
       }
       const apiKey = process.env.SANAD_API_KEY || "";
@@ -113,7 +113,7 @@ export default async ({ req, res, log, error }) => {
       const endpoint = (process.env.SANAD_ENDPOINT || "https://fra.cloud.appwrite.io/v1").replace(/\\/$/, "");
       if (!apiKey || !projectId) return json(res, 503, { ok: false, error: "media-verification-unavailable" });
       stage = "fetch-profile-row";
-      const profileResponse = await fetch(endpoint + "/tablesdb/sanad/tables/user_profiles/rows/" + encodeURIComponent(userId), {
+      const profileResponse = await fetch(endpoint + "/tablesdb/sanad/tables/user_profiles/rows/" + encodeURIComponent(profileUserId), {
         headers: { "X-Appwrite-Project": projectId, "X-Appwrite-Key": apiKey },
       });
       if (!profileResponse.ok) return json(res, 404, { ok: false, error: "profile-not-found" });
