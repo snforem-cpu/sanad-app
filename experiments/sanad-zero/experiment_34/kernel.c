@@ -44,6 +44,7 @@ static void paging_init(void){
  uint32_t cr0;__asm__ volatile("mov %%cr0,%0":"=r"(cr0));cr0|=CR0_PG|CR0_WP;__asm__ volatile("mov %0,%%cr0"::"r"(cr0):"memory");
 }
 void page_fault_handler(uint32_t address,uint32_t error){
+ say("PAGE FAULT ENTRY CR2=0x");hex32(address);say(" ERROR=0x");hex32(error);say("\r\n");
  if((error&1u)!=0u){
   if(expected_protection && address==TEST_BASE+0x8000u && (error&2u)){uint32_t idx=(address>>12)&1023u;demand_table[idx]|=PTE_W;expected_protection=0;protection_faults++;return;}
   die("UNEXPECTED PRESENT-PAGE PROTECTION FAULT\r\n");
