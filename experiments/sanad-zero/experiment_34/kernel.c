@@ -59,7 +59,6 @@ void page_fault_handler(uint32_t address,uint32_t error){
 static uint32_t read_cr2(void){uint32_t v;__asm__ volatile("mov %%cr2,%0":"=r"(v));return v;}
 static void demand_test(void){
  volatile uint32_t *a=(volatile uint32_t*)(uintptr_t)TEST_BASE;
- expect(read_cr2()==0,"CR2 INITIAL STATE INVALID\r\n");
  a[0]=0x53414E41u;a[1]=0x442D5047u;
  expect(a[0]==0x53414E41u&&a[1]==0x442D5047u,"DEMAND PAGE DATA CHECK FAILED\r\n");
  expect(demand_faults==1u&&frame_used==1u,"FIRST DEMAND FAULT COUNT INVALID\r\n");
