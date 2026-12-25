@@ -1,0 +1,71 @@
+name: SANAD ZERO - Experiment 11 (Verified compaction and source deletion)
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/experiment_11.py"
+      - ".github/workflows/sanad-zero-experiment-11.yml"
+permissions:
+  contents: read
+jobs:
+  ephemeral-workers:
+    name: Build immutable segment ${ matrix.worker }
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        worker: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Generate independent event segment
+        run: python experiments/sanad-zero/experiment_11.py worker --worker ${ matrix.worker } --output-dir out/segments
+      - name: Persist immutable source segment
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanad-zero-e11-worker-${ matrix.worker }
+          path: out/segments/
+          if-no-files-found: error
+          retention-days: 7
+  verified-compaction:
+    name: Compact, verify, then delete source segments
+    needs: ephemeral-workers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download source segments
+        uses: actions/download-artifact@v4
+        with:
+          path: raw/
+          pattern: sanad-zero-e11-worker-*
+          merge-multiple: true
+      - name: Verify, compact, verify again, then delete originals
+        run: python experiments/sanad-zero/experiment_11.py compact --input-dir raw/ --output-dir compacted/
+      - name: Publish only verified compacted state
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanad-zero-e11-compacted
+          path: compacted/
+          if-no-files-found: error
+          retention-days: 7
+  cold-recovery:
+    name: Recover using compacted state only on a new runner
+    needs: verified-compaction
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download compacted snapshots only
+        uses: actions/download-artifact@v4
+        with:
+          name: sanad-zero-e11-compacted
+          path: compacted/
+      - name: Rebuild and verify without original segments
+        run: python experiments/sanad-zero/experiment_11.py recover --input-dir compacted/
