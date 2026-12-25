@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   workers:
-    name: "Ephemeral worker \${{ matrix.shard }}"
+    name: "Ephemeral worker ${{ matrix.shard }}"
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -24,11 +24,11 @@ jobs:
         with:
           python-version: "3.12"
       - name: Process one independent shard
-        run: python experiments/sanad-zero/experiment_7.py worker --shard "\${{ matrix.shard }}" --out out
+        run: python experiments/sanad-zero/experiment_7.py worker --shard "${{ matrix.shard }}" --out out
       - name: Persist worker output
         uses: actions/upload-artifact@v4
         with:
-          name: sanad-zero-shard-\${{ matrix.shard }}
+          name: sanad-zero-shard-${{ matrix.shard }}
           path: out/
           if-no-files-found: error
           retention-days: 7
