@@ -1,0 +1,14 @@
+name: SANAD Zero Experiment 22
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/experiment_22.py"
+      - ".github/workflows/sanad-zero-experiment-22.yml"
+jobs:
+  native-bytecode-vm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run native bytecode VM experiment
+        run: python3 experiments/sanad-zero/experiment_22.py
