@@ -58,7 +58,6 @@ void page_fault_handler(uint32_t address,uint32_t error){
  uint32_t *frame=alloc_frame();if(!frame)die("PHYSICAL FRAME POOL EXHAUSTED\r\n");
  pt[idx]=phys(frame)|PTE_P|PTE_W;demand_faults++;
 }
-static uint32_t read_cr2(void){uint32_t v;__asm__ volatile("mov %%cr2,%0":"=r"(v));return v;}
 static void demand_test(void){
  volatile uint32_t *a=(volatile uint32_t*)(uintptr_t)TEST_BASE;
  a[0]=0x53414E41u;a[1]=0x442D5047u;
