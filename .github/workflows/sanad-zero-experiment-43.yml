@@ -30,11 +30,10 @@ jobs:
         shell: bash
         run: |
           set +e
-          timeout -k 5s 55s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad43.iso -boot d -drive if=none,id=sanaddisk,format=raw,file=/tmp/sanad43-swap.img -device ide-hd,drive=sanaddisk,bus=ide.0,unit=0 -display none -serial stdio -monitor none -no-reboot -d int,cpu_reset -D /tmp/sanad43-qemu.log > /tmp/sanad43.log 2>&1
+          timeout -k 1s 15s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad43.iso -boot d -drive if=none,id=sanaddisk,format=raw,file=/tmp/sanad43-swap.img -device ide-hd,drive=sanaddisk,bus=ide.0,unit=0 -display none -serial stdio -monitor none -no-reboot > /tmp/sanad43.log 2>&1
           rc=$?
           set -e
           cat /tmp/sanad43.log
-          tail -n 100 /tmp/sanad43-qemu.log || true
           test "$rc" -eq 124
           for marker in \
             "INDEPENDENT ADDRESS SPACES, SAME VIRTUAL ADDRESS AND PRIVATE DATA: PASS" \
