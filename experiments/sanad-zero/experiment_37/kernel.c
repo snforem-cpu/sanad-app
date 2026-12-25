@@ -113,18 +113,18 @@ void page_fault_handler(uint32_t address,uint32_t error){
 static uint32_t page_checksum(const uint8_t*p){uint32_t h=2166136261u;for(uint32_t i=0;i<PAGE;i++){h^=p[i];h*=16777619u;}return h;}
 static uint32_t value_for(uint32_t i){return 0x53410000u|(i*0x101u+0x37u);}
 static void swap_corruption_test(void){
- expect(pages[0].state==2u,"CORRUPTION TEST REQUIRES SWAPPED PAGE ZERO\\r\\n");
+ expect(pages[1].state==2u,"CORRUPTION TEST REQUIRES SWAPPED PAGE ONE\\r\\n");
  uint16_t saved[256],probe[256];
- uint32_t lba=SWAP_LBA_BASE;
+ uint32_t test_index=1u;uint32_t lba=SWAP_LBA_BASE+test_index*SECTORS_PER_PAGE;
  expect(ata_sector(lba,saved,0),"CORRUPTION TEST INITIAL READ FAILED\\r\\n");
  for(uint32_t i=0;i<256;i++){probe[i]=saved[i];}
  probe[19]^=0x0040u;
  expect(ata_sector(lba,probe,1),"CORRUPTION TEST INJECTION WRITE FAILED\\r\\n");
  uint32_t*tmp=alloc_frame();expect(tmp!=0,"CORRUPTION TEST FRAME ALLOCATION FAILED\\r\\n");
- expect(!swap_page_in(0,tmp),"CORRUPTED SWAP PAGE WAS ACCEPTED\\r\\n");
+ expect(!swap_page_in(test_index,tmp),"CORRUPTED SWAP PAGE WAS ACCEPTED\\r\\n");
  expect(ata_sector(lba,saved,1),"CORRUPTION TEST RESTORE WRITE FAILED\\r\\n");
- expect(swap_page_in(0,tmp),"VALID SWAP PAGE REJECTED AFTER REPAIR\\r\\n");
- expect(((uint32_t*)tmp)[0]==value_for(0)&&((uint32_t*)tmp)[1023]==~value_for(0),"REPAIRED SWAP DATA MISMATCH\\r\\n");
+ expect(swap_page_in(test_index,tmp),"VALID SWAP PAGE REJECTED AFTER REPAIR\\r\\n");
+ expect(((uint32_t*)tmp)[0]==value_for(test_index)&&((uint32_t*)tmp)[1023]==~value_for(test_index),"REPAIRED SWAP DATA MISMATCH\\r\\n");
  expect(free_frame(tmp),"CORRUPTION TEST FRAME FREE FAILED\\r\\n");
  ok("SWAP CHECKSUM DETECTS DISK CORRUPTION AND ACCEPTS REPAIRED PAGE");
 }
