@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {ArrowRight,Check,CheckCheck,MessageCircle,MoreHorizontal,Search,Send,X} from "lucide-react";
 import {appwriteAccount} from "@/lib/appwrite";
-import {getConversationProfiles,getConversationPresence ,listLatestMessages,type ConversationProfile,type PresenceRecord,listMessages,listMyConversations,markMessageDelivered,subscribeToIncomingMessages,sendMessage,type Conversation,type DirectMessage} from "@/lib/messaging";
+import {getConversationProfiles,getConversationPresence,listLatestMessages,type ConversationProfile,type PresenceRecord,listMessages,listMyConversations,markMessageDelivered,subscribeToIncomingMessages,sendMessage,type Conversation,type DirectMessage} from "@/lib/messaging";
 import {socialMediaUrl} from "@/lib/social";
 import {getProfileImageUrl} from "@/lib/media-storage";
 
