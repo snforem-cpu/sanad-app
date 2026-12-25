@@ -47,7 +47,7 @@ page_fault_stub:
  add $4,%esp
  iret
 
-.section .text
+.section .usertext,"ax"
 .align 4096
 .global user_entry
 .global user_fault_resume
