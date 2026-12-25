@@ -442,7 +442,7 @@ static int user_range_valid(uint32_t task,uint32_t address,uint32_t length){
   uint32_t pde=page>>10,index=page&1023u;
   if(pde>=4u||!(task_page_directories[task][pde]&PTE_U))return 0;
   uint32_t pte=task_identity_tables[task][pde][index];
-  if((pte&(PTE_P|PTE_U))!=(PTE_P|PTE_U))return 0;
+  if((pte&(PTE_P|PTE_U|PTE_W))!=(PTE_P|PTE_U|PTE_W))return 0;
  }
  return 1;
 }
@@ -537,6 +537,9 @@ void syscall_handler(TaskFrame*frame){
    if(!task_fault_seen[0]||!task_fault_seen[1])die("CROSS-TASK MEMORY PROTECTION WAS NOT ENFORCED\r\n");
    if(!post_exit_ticks)die("SECOND TASK DID NOT CONTINUE AFTER FIRST EXIT\r\n");
    if(!ipc_sent[0]||!ipc_sent[1]||!ipc_received[0]||!ipc_received[1])die("IPC MESSAGE EXCHANGE INCOMPLETE\r\n");
+   if(file_write_ok[0]!=1u||file_write_ok[1]!=1u||file_read_ok[0]!=1u||file_read_ok[1]!=1u)die("USER FILE SYSCALL COUNTS INVALID\\r\\n");
+   if(!file_acl_reject[0]||!file_acl_reject[1])die("PER-TASK FILE OWNERSHIP WAS NOT ENFORCED\\r\\n");
+   if(!file_verify_disk(0u,0xA11CEu)||!file_verify_disk(1u,0xB0Bu))die("ATA FILE DATA OR METADATA RELOAD FAILED\\r\\n");
    if(ipc_sent_value[0]!=0xA11CEu||ipc_sent_value[1]!=0xB0Bu||ipc_received_value[0]!=0xB0Bu||ipc_received_value[1]!=0xA11CEu)die("IPC MESSAGE CONTENT MISMATCH\r\n");
    ok("SYSTEM CALL GETPID RETURNED CORRECT TASK IDS");
    ok("KERNEL-MEDIATED IPC SEND/RECEIVE BETWEEN ISOLATED TASKS");
@@ -593,5 +596,5 @@ void kernel_main(void){
  ring3_test();
  say("ATA SWAP SECTOR WRITES: ");if(ata_writes>=16u)say("PASS\r\n");else die("ATA SWAP WRITE COUNT FAILED\r\n");
  say("ATA SWAP SECTOR READS: ");if(ata_reads>=16u)say("PASS\r\n");else die("ATA SWAP READ COUNT FAILED\r\n");
- say("EXPERIMENT 47 RESULT: PASS\r\n");die("EXPERIMENT 47 COMPLETE\r\n");
+ say("EXPERIMENT 48 RESULT: PASS\r\n");die("EXPERIMENT 48 COMPLETE\r\n");
 }
