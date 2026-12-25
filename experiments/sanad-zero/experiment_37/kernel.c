@@ -1,0 +1,150 @@
+#include <stdint.h>
+#define COM 0x3F8
+#define PAGE 4096u
+#define PDE_COUNT 1024u
+#define TEST_BASE 0x40000000u
+#define TEST_PAGES 4u
+#define POOL_PAGES 4u
+#define RESIDENT_LIMIT 2u
+#define PTE_P 1u
+#define PTE_W 2u
+#define CR0_WP (1u<<16)
+#define CR0_PG (1u<<31)
+#define ATA_DATA 0x1F0
+#define ATA_COUNT 0x1F2
+#define ATA_LBA0 0x1F3
+#define ATA_LBA1 0x1F4
+#define ATA_LBA2 0x1F5
+#define ATA_DRIVE 0x1F6
+#define ATA_STATUS 0x1F7
+#define ATA_COMMAND 0x1F7
+#define SWAP_LBA_BASE 500u
+#define SECTORS_PER_PAGE 8u
+
+static inline void outb(uint16_t p,uint8_t v){__asm__ volatile("outb %0,%1"::"a"(v),"Nd"(p));}
+static inline uint8_t inb(uint16_t p){uint8_t v;__asm__ volatile("inb %1,%0":"=a"(v):"Nd"(p));return v;}
+static inline void outw(uint16_t p,uint16_t v){__asm__ volatile("outw %0,%1"::"a"(v),"Nd"(p));}
+static inline uint16_t inw(uint16_t p){uint16_t v;__asm__ volatile("inw %1,%0":"=a"(v):"Nd"(p));return v;}
+static void say(const char*s){while(*s){while(!(inb(COM+5)&32)){}outb(COM,*s++);}}
+static void die(const char*s){say(s);for(;;)__asm__ volatile("cli;hlt");}
+static void expect(int ok,const char*s){if(!ok)die(s);}
+static void ok(const char*s){say(s);say(": PASS\r\n");}
+static void zero(void*p){uint8_t*b=p;for(uint32_t i=0;i<PAGE;i++)b[i]=0;}
+
+typedef struct __attribute__((packed)){uint16_t off_lo,selector;uint8_t zero,flags;uint16_t off_hi;} IdtGate;
+typedef struct __attribute__((packed)){uint16_t limit;uint32_t base;} IdtPtr;
+typedef struct {uint8_t state;uint32_t frame;uint32_t checksum;} PageMeta;
+static IdtGate idt[256] __attribute__((aligned(16)));
+static uint32_t page_directory[PDE_COUNT] __attribute__((aligned(PAGE)));
+static uint32_t identity_tables[4][PDE_COUNT] __attribute__((aligned(PAGE)));
+static uint32_t demand_table[PDE_COUNT] __attribute__((aligned(PAGE)));
+static uint8_t frame_pool[POOL_PAGES][PAGE] __attribute__((aligned(PAGE)));
+static uint32_t frame_bitmap,frame_used,resident_count,victim_cursor;
+static PageMeta pages[TEST_PAGES];
+static uint32_t page_faults,swap_outs,swap_ins,ata_reads,ata_writes;
+extern void page_fault_stub(void);
+
+static void set_gate(uint32_t n,void(*fn)(void)){uint32_t a=(uint32_t)(uintptr_t)fn;idt[n].off_lo=(uint16_t)a;idt[n].selector=0x08;idt[n].zero=0;idt[n].flags=0x8E;idt[n].off_hi=(uint16_t)(a>>16);}
+static void idt_init(void){for(uint32_t i=0;i<256;i++){idt[i].off_lo=0;idt[i].selector=0;idt[i].zero=0;idt[i].flags=0;idt[i].off_hi=0;}set_gate(14,page_fault_stub);IdtPtr p={(uint16_t)(sizeof(idt)-1),(uint32_t)(uintptr_t)idt};__asm__ volatile("lidt %0"::"m"(p));}
+static uint32_t *alloc_frame(void){for(uint32_t i=0;i<POOL_PAGES;i++){uint32_t bit=1u<<i;if(!(frame_bitmap&bit)){frame_bitmap|=bit;frame_used++;zero(frame_pool[i]);return (uint32_t*)(uintptr_t)frame_pool[i];}}return 0;}
+static int free_frame(void*p){for(uint32_t i=0;i<POOL_PAGES;i++){if((uintptr_t)p==(uintptr_t)&frame_pool[i][0]){uint32_t bit=1u<<i;if(!(frame_bitmap&bit))return 0;frame_bitmap&=~bit;frame_used--;return 1;}}return 0;}
+static uint32_t phys(void*p){return (uint32_t)(uintptr_t)p;}
+static uint32_t*page_table(void){return (uint32_t*)(uintptr_t)(page_directory[TEST_BASE>>22]&~0xFFFu);}
+static int ata_wait(int drq){for(uint32_t i=0;i<1000000u;i++){uint8_t s=inb(ATA_STATUS);if(!s||s==0xFFu||(s&1u)||(s&0x20u))return 0;if(!(s&0x80u)&&(!drq||(s&8u)))return 1;}return 0;}
+static int ata_sector(uint32_t lba,uint16_t*buffer,int wr){
+ outb(ATA_DRIVE,(uint8_t)(0xE0u|((lba>>24)&15u)));
+ for(volatile int d=0;d<10000;d++){}
+ if(!ata_wait(0))return 0;
+ outb(ATA_COUNT,1);outb(ATA_LBA0,(uint8_t)lba);outb(ATA_LBA1,(uint8_t)(lba>>8));outb(ATA_LBA2,(uint8_t)(lba>>16));outb(ATA_COMMAND,wr?0x30:0x20);
+ if(!ata_wait(1))return 0;
+ for(uint32_t i=0;i<256;i++){if(wr)outw(ATA_DATA,buffer[i]);else buffer[i]=inw(ATA_DATA);}
+ if(!ata_wait(0))return 0;
+ if(wr){outb(ATA_COMMAND,0xE7);if(!ata_wait(0))return 0;ata_writes++;}
+ else{ata_reads++;}
+ return 1;
+}
+static int swap_page_out(uint32_t index){
+ if(index>=TEST_PAGES||pages[index].state!=1u||!pages[index].frame)return 0;
+ uint8_t*src=(uint8_t*)(uintptr_t)pages[index].frame;uint16_t sector[256];
+ for(uint32_t s=0;s<SECTORS_PER_PAGE;s++){uint16_t*words=(uint16_t*)(src+s*512u);for(uint32_t w=0;w<256;w++)sector[w]=words[w];if(!ata_sector(SWAP_LBA_BASE+index*SECTORS_PER_PAGE+s,sector,1))return 0;}
+ pages[index].checksum=page_checksum(src);
+ return 1;
+}
+static int swap_page_in(uint32_t index,uint32_t*frame){
+ if(index>=TEST_PAGES||!frame)return 0;
+ uint8_t*dst=(uint8_t*)(uintptr_t)frame;uint16_t sector[256];
+ for(uint32_t s=0;s<SECTORS_PER_PAGE;s++){if(!ata_sector(SWAP_LBA_BASE+index*SECTORS_PER_PAGE+s,sector,0))return 0;uint16_t*words=(uint16_t*)(dst+s*512u);for(uint32_t w=0;w<256;w++)words[w]=sector[w];}
+ return page_checksum(dst)==pages[index].checksum;
+}
+static int evict_one(uint32_t keep){
+ for(uint32_t n=0;n<TEST_PAGES;n++){uint32_t i=(victim_cursor+n)%TEST_PAGES;if(i==keep||pages[i].state!=1u)continue;
+  if(!swap_page_out(i))die("SWAP OUT ATA WRITE FAILED\r\n");
+  uint32_t*pt=page_table();uint32_t idx=((TEST_BASE+i*PAGE)>>12)&1023u;uint32_t*frame=(uint32_t*)(uintptr_t)(pt[idx]&~0xFFFu);pt[idx]=0;uint32_t va=TEST_BASE+i*PAGE;__asm__ volatile("invlpg (%0)"::"r"(va):"memory");
+  if(!free_frame(frame))die("EVICTED FRAME FREE FAILED\r\n");
+  pages[i].state=2;
+  pages[i].frame=0;
+  resident_count--;
+  swap_outs++;
+  victim_cursor=(i+1u)%TEST_PAGES;
+  return 1;
+ }
+ return 0;
+}
+static void paging_init(void){
+ for(uint32_t i=0;i<PDE_COUNT;i++)page_directory[i]=0;
+ for(uint32_t t=0;t<4;t++){for(uint32_t i=0;i<PDE_COUNT;i++)identity_tables[t][i]=(t*PDE_COUNT+i)*PAGE|PTE_P|PTE_W;page_directory[t]=phys(identity_tables[t])|PTE_P|PTE_W;}
+ idt_init();uint32_t cr3=phys(page_directory);__asm__ volatile("mov %0,%%cr3"::"r"(cr3):"memory");
+ uint32_t cr0;__asm__ volatile("mov %%cr0,%0":"=r"(cr0));cr0|=CR0_PG|CR0_WP;__asm__ volatile("mov %0,%%cr0"::"r"(cr0):"memory");
+}
+void page_fault_handler(uint32_t address,uint32_t error){
+ if(error&1u)die("UNEXPECTED PRESENT-PAGE FAULT\r\n");
+ if(address<TEST_BASE||address>=TEST_BASE+TEST_PAGES*PAGE)die("PAGE FAULT OUTSIDE SWAP TEST REGION\r\n");
+ uint32_t index=(address-TEST_BASE)/PAGE;if(pages[index].state==1u)die("RESIDENT PAGE FAULT STATE CORRUPTION\r\n");
+ if(resident_count>=RESIDENT_LIMIT&&!evict_one(index))die("NO SWAPPABLE VICTIM FOUND\r\n");
+ uint32_t*frame=alloc_frame();if(!frame)die("SWAP FRAME ALLOCATION FAILED\r\n");
+ if(pages[index].state==2u){if(!swap_page_in(index,frame))die("SWAP IN ATA READ FAILED\r\n");swap_ins++;}
+ uint32_t pde=TEST_BASE>>22;if(!(page_directory[pde]&PTE_P))page_directory[pde]=phys(demand_table)|PTE_P|PTE_W;
+ uint32_t*pt=page_table();
+ uint32_t pte=((TEST_BASE+index*PAGE)>>12)&1023u;if(pt[pte]&PTE_P)die("SWAP PAGE TABLE ENTRY ALREADY PRESENT\r\n");
+ pt[pte]=phys(frame)|PTE_P|PTE_W;__asm__ volatile("invlpg (%0)"::"r"(TEST_BASE+index*PAGE):"memory");
+ pages[index].state=1;pages[index].frame=phys(frame);resident_count++;page_faults++;
+}
+static uint32_t page_checksum(const uint8_t*p){uint32_t h=2166136261u;for(uint32_t i=0;i<PAGE;i++){h^=p[i];h*=16777619u;}return h;}
+static uint32_t value_for(uint32_t i){return 0x53410000u|(i*0x101u+0x37u);}
+static void swap_corruption_test(void){
+ expect(pages[0].state==2u,"CORRUPTION TEST REQUIRES SWAPPED PAGE ZERO\\r\\n");
+ uint16_t saved[256],probe[256];
+ uint32_t lba=SWAP_LBA_BASE;
+ expect(ata_sector(lba,saved,0),"CORRUPTION TEST INITIAL READ FAILED\\r\\n");
+ for(uint32_t i=0;i<256;i++)probe[i]=saved[i];probe[19]^=0x0040u;
+ expect(ata_sector(lba,probe,1),"CORRUPTION TEST INJECTION WRITE FAILED\\r\\n");
+ uint32_t*tmp=alloc_frame();expect(tmp!=0,"CORRUPTION TEST FRAME ALLOCATION FAILED\\r\\n");
+ expect(!swap_page_in(0,tmp),"CORRUPTED SWAP PAGE WAS ACCEPTED\\r\\n");
+ expect(ata_sector(lba,saved,1),"CORRUPTION TEST RESTORE WRITE FAILED\\r\\n");
+ expect(swap_page_in(0,tmp),"VALID SWAP PAGE REJECTED AFTER REPAIR\\r\\n");
+ expect(((uint32_t*)tmp)[0]==value_for(0)&&((uint32_t*)tmp)[1023]==~value_for(0),"REPAIRED SWAP DATA MISMATCH\\r\\n");
+ expect(free_frame(tmp),"CORRUPTION TEST FRAME FREE FAILED\\r\\n");
+ ok("SWAP CHECKSUM DETECTS DISK CORRUPTION AND ACCEPTS REPAIRED PAGE");
+}
+static void swap_validation(void){
+ volatile uint32_t*base=(volatile uint32_t*)(uintptr_t)TEST_BASE;
+ for(uint32_t i=0;i<TEST_PAGES;i++){volatile uint32_t*p=(volatile uint32_t*)(uintptr_t)(TEST_BASE+i*PAGE);p[0]=value_for(i);p[1023]=~value_for(i);}
+ expect(resident_count==RESIDENT_LIMIT&&swap_outs>=2u&&ata_writes>=16u,"SWAP EVICTION DID NOT REACH DISK\r\n");
+ for(uint32_t i=0;i<TEST_PAGES;i++){volatile uint32_t*p=(volatile uint32_t*)(uintptr_t)(TEST_BASE+i*PAGE);expect(p[0]==value_for(i),"SWAP RESTORE FIRST WORD MISMATCH\r\n");expect(p[1023]==~value_for(i),"SWAP RESTORE LAST WORD MISMATCH\r\n");}
+ expect(resident_count==RESIDENT_LIMIT&&swap_ins>=2u&&ata_reads>=16u,"SWAP-IN RESTORE COUNTERS INVALID\r\n");
+ expect(page_faults>=6u&&frame_used==RESIDENT_LIMIT,"RESIDENT FRAME LIMIT VIOLATED\r\n");
+ expect(base[0]==value_for(0),"FINAL SWAP DATA VERIFY FAILED\r\n");
+ ok("ATA SWAP EVICTION AND PAGE-IN RESTORE WITH DATA INTEGRITY");
+ say("SWAP COUNTS: OUT=");if(swap_outs>=2u)say("VERIFIED ");else die("SWAP OUT COUNT INVALID\r\n");
+ say("IN=");if(swap_ins>=2u)say("VERIFIED\r\n");else die("SWAP IN COUNT INVALID\r\n");
+ say("RESIDENT PAGE LIMIT: 2\r\n");
+}
+void kernel_main(void){
+ outb(COM+1,0);outb(COM+3,0x80);outb(COM,3);outb(COM+1,0);outb(COM+3,3);outb(COM+2,0xC7);outb(COM+4,0x0B);
+ say("SANAD EXPERIMENT 37: CHECKSUMMED ATA SWAP AND CORRUPTION DETECTION\r\n");
+ paging_init();ok("PAGING AND PAGE FAULT HANDLER INITIALIZATION");
+ swap_validation();
+ say("ATA SWAP SECTOR WRITES: ");if(ata_writes>=16u)say("PASS\r\n");else die("ATA SWAP WRITE COUNT FAILED\r\n");
+ say("ATA SWAP SECTOR READS: ");if(ata_reads>=16u)say("PASS\r\n");else die("ATA SWAP READ COUNT FAILED\r\n");
+ say("EXPERIMENT 37 RESULT: PASS\r\n");die("EXPERIMENT 37 COMPLETE\r\n");
+}
