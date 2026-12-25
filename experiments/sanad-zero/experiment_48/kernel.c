@@ -533,6 +533,10 @@ void syscall_handler(TaskFrame*frame){
   if(task_exited[next]){
    scheduler_active=0;
    if(!getpid_seen[0]||!getpid_seen[1])die("GETPID WAS NOT EXECUTED BY BOTH TASKS\r\n");
+   say("TASK EXIT A=");say_hex(task_exit_status[0]);say(" B=");say_hex(task_exit_status[1]);say("\r\n");
+   say("GETPID A=");say_hex(getpid_seen[0]);say(" B=");say_hex(getpid_seen[1]);say("\r\n");
+   say("FILE WRITE A=");say_hex(file_write_ok[0]);say(" B=");say_hex(file_write_ok[1]);say(" READ A=");say_hex(file_read_ok[0]);say(" B=");say_hex(file_read_ok[1]);say("\r\n");
+   say("FILE ACL A=");say_hex(file_acl_reject[0]);say(" B=");say_hex(file_acl_reject[1]);say("\r\n");
    if(task_exit_status[0]||task_exit_status[1])die("USER TASK REPORTED IPC OR PID FAILURE\r\n");
    if(!task_fault_seen[0]||!task_fault_seen[1])die("CROSS-TASK MEMORY PROTECTION WAS NOT ENFORCED\r\n");
    if(!post_exit_ticks)die("SECOND TASK DID NOT CONTINUE AFTER FIRST EXIT\r\n");
