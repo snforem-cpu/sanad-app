@@ -37,8 +37,8 @@ export async function uploadProfileImageToB2(kind: "avatar" | "cover", file: Fil
   return signed.key;
 }
 
-export async function getProfileImageUrl(kind: "avatar" | "cover", key: string): Promise<string> {
-  const result = await invoke({ action: "create-profile-view", kind, key });
+export async function getProfileImageUrl(kind: "avatar" | "cover", key: string, userId: string): Promise<string> {
+  const result = await invoke({ action: "create-profile-view", kind, key, userId });
   if (!result.viewUrl) throw new Error("تعذر إنشاء رابط عرض صورة الملف الشخصي.");
   return result.viewUrl;
 }
