@@ -27,6 +27,12 @@ function textTopics(value: string) {
   return splitTopics(value).filter(topic => topic.length >= 2);
 }
 
+async function deterministicEventId(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("").slice(0, 32);
+}
+
 export async function loadFeedContext(): Promise<FeedContext | null> {
   try {
     const user = await appwriteAccount.get();
@@ -87,13 +93,21 @@ export async function recordFeedEvent(input: {
     if (recorded.has(key)) return;
     recorded.add(key);
     if (recorded.size > 500) recorded.clear();
+
+    // Impressions are deduplicated across tabs, reloads and devices for one member/content/day.
+    // Meaningful actions (like, comment, share, follow, open) retain unique event rows.
+    const now = Date.now();
+    const rowId = input.eventType === "impression" && typeof crypto !== "undefined" && crypto.subtle
+      ? ID.custom(await deterministicEventId(key + ":" + Math.floor(now / 86_400_000)))
+      : ID.unique();
+
     await db.createRow<FeedEvent>({
-      databaseId: DATABASE_ID, tableId: EVENTS, rowId: ID.unique(),
+      databaseId: DATABASE_ID, tableId: EVENTS, rowId,
       data: {
         userId: user.$id, eventType: input.eventType, targetType: input.targetType,
         targetId: input.targetId, ownerId: input.ownerId || "", city: input.city || "",
         topics: (input.topics || []).slice(0, 12).join("|"),
-        createdAt: new Date().toISOString(),
+        createdAt: new Date(now).toISOString(),
       },
       permissions: [
         Permission.read(Role.user(user.$id)), Permission.update(Role.user(user.$id)),
