@@ -146,7 +146,7 @@ void page_fault_handler(uint32_t address,uint32_t error){
  uint32_t index=(address-TEST_BASE)/PAGE;if(pages[index].state==1u)die("RESIDENT PAGE FAULT STATE CORRUPTION\r\n");
  if(resident_count>=RESIDENT_LIMIT&&!evict_one(index))die("NO SWAPPABLE VICTIM FOUND\r\n");
  uint32_t*frame=alloc_frame();if(!frame)die("SWAP FRAME ALLOCATION FAILED\r\n");
- if(pages[index].state==2u){if(!swap_page_in(index,frame))die("SWAP IN ATA READ FAILED\r\n");swap_ins++;}
+ if(pages[index].state==2u){if(!swap_page_in(index,frame))die("SWAP IN ATA READ FAILED\r\n");if(!swap_release_slot(index))die("SWAP SLOT RELEASE COMMIT FAILED\r\n");swap_ins++;}
  uint32_t pde=TEST_BASE>>22;if(!(page_directory[pde]&PTE_P))page_directory[pde]=phys(demand_table)|PTE_P|PTE_W;
  uint32_t*pt=page_table();
  uint32_t pte=((TEST_BASE+index*PAGE)>>12)&1023u;if(pt[pte]&PTE_P)die("SWAP PAGE TABLE ENTRY ALREADY PRESENT\r\n");
