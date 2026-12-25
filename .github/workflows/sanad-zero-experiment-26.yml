@@ -1,0 +1,73 @@
+name: SANAD Zero Experiment 26
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/experiment_26/**"
+      - ".github/workflows/sanad-zero-experiment-26.yml"
+
+jobs:
+  memory-map-and-persistent-disk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install boot and emulator tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-multilib binutils grub-pc-bin grub-common xorriso mtools qemu-system-x86
+
+      - name: Build freestanding kernel
+        run: |
+          cd experiments/sanad-zero/experiment_26
+          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -c kernel.c -o kernel.o
+          gcc -m32 -ffreestanding -fno-pie -c boot.S -o boot.o
+          ld -m elf_i386 -T linker.ld -nostdlib -o kernel.elf boot.o kernel.o
+          grub-file --is-x86-multiboot2 kernel.elf
+
+      - name: Create bootable ISO and persistent test disk
+        run: |
+          mkdir -p /tmp/sanad-iso/boot/grub
+          cp experiments/sanad-zero/experiment_26/kernel.elf /tmp/sanad-iso/boot/kernel.elf
+          cat > /tmp/sanad-iso/boot/grub/grub.cfg <<'EOF'
+          set timeout=0
+          set default=0
+          menuentry "SANAD Experiment 26" {
+              multiboot2 /boot/kernel.elf
+              boot
+          }
+          EOF
+          grub-mkrescue -o /tmp/sanad-experiment-26.iso /tmp/sanad-iso
+          truncate -s 8M /tmp/sanad-persistent-disk.img
+
+      - name: First boot writes persistent sector
+        shell: bash
+        run: |
+          set +e
+          timeout 8s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad-experiment-26.iso -boot d -drive file=/tmp/sanad-persistent-disk.img,format=raw,if=ide,index=0 -display none -serial stdio -monitor none -no-reboot > /tmp/sanad-boot1.log 2>&1
+          status=$?
+          set -e
+          cat /tmp/sanad-boot1.log
+          grep -q "MULTIBOOT USABLE MEMORY MAP: PASS" /tmp/sanad-boot1.log
+          grep -q "PHYSICAL PAGE ALLOCATOR: PASS" /tmp/sanad-boot1.log
+          grep -q "PERSISTENT DISK: FIRST BOOT WRITE AND READBACK PASS" /tmp/sanad-boot1.log
+          grep -q "EXPERIMENT 26 RESULT: PASS" /tmp/sanad-boot1.log
+          test "$status" -eq 124
+
+      - name: Reboot and verify data survived
+        shell: bash
+        run: |
+          set +e
+          timeout 8s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad-experiment-26.iso -boot d -drive file=/tmp/sanad-persistent-disk.img,format=raw,if=ide,index=0 -display none -serial stdio -monitor none -no-reboot > /tmp/sanad-boot2.log 2>&1
+          status=$?
+          set -e
+          cat /tmp/sanad-boot2.log
+          grep -q "MULTIBOOT USABLE MEMORY MAP: PASS" /tmp/sanad-boot2.log
+          grep -q "PHYSICAL PAGE ALLOCATOR: PASS" /tmp/sanad-boot2.log
+          grep -q "PERSISTENT DISK: EXISTING DATA VERIFIED AFTER REBOOT" /tmp/sanad-boot2.log
+          grep -q "EXPERIMENT 26 RESULT: PASS" /tmp/sanad-boot2.log
+          test "$status" -eq 124
+          echo "EXPERIMENT 26 VERIFIED: firmware boot memory map, map-bounded physical page allocation, ATA sector persistence across two VM boots."
+          echo "The runner still supplies physical CPU, RAM and storage; this experiment does not eliminate hardware."
