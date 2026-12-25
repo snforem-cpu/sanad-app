@@ -1,0 +1,78 @@
+name: SANAD ZERO - Experiment 13 (Stateless distributed request execution)
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/experiment_13.py"
+      - ".github/workflows/sanad-zero-experiment-13.yml"
+permissions:
+  contents: read
+jobs:
+  prepare:
+    name: Create immutable request envelope
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare initial state and 256 independent requests
+        run: python experiments/sanad-zero/experiment_13.py prepare --output-dir prepared/
+      - name: Publish immutable input bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanad-zero-e13-input
+          path: prepared/
+          if-no-files-found: error
+          retention-days: 7
+
+  ephemeral-workers:
+    name: Stateless request worker ${{ matrix.worker }}
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        worker: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download immutable task envelope
+        uses: actions/download-artifact@v4
+        with:
+          name: sanad-zero-e13-input
+          path: input/
+      - name: Execute assigned requests in this temporary worker
+        run: python experiments/sanad-zero/experiment_13.py worker --input-dir input/ --output-dir results/ --worker ${{ matrix.worker }}
+      - name: Publish immutable worker result
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanad-zero-e13-worker-${{ matrix.worker }}
+          path: results/
+          if-no-files-found: error
+          retention-days: 7
+
+  cold-recovery:
+    name: Rebuild state on a fresh independent runner
+    needs: ephemeral-workers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download original immutable input
+        uses: actions/download-artifact@v4
+        with:
+          name: sanad-zero-e13-input
+          path: recovered/
+      - name: Download all independent worker results
+        uses: actions/download-artifact@v4
+        with:
+          path: recovered/
+          pattern: sanad-zero-e13-worker-*
+          merge-multiple: true
+      - name: Recover without any worker process or shared database
+        run: python experiments/sanad-zero/experiment_13.py recover --input-dir recovered/
