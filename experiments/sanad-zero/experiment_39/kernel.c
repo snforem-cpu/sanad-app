@@ -101,7 +101,9 @@ static int slot_allocate(uint32_t owner,uint32_t*out){
  if(owner>=TEST_PAGES||!out)return 0;
  for(uint32_t i=0;i<TEST_PAGES;i++)if(!(swap_meta.slot_bitmap&(1u<<i))){
   swap_meta.slot_bitmap|=1u<<i;swap_meta.slot_owner[i]=owner+1u;
-  if(!metadata_commit())return 0;*out=i;return 1;
+  if(!metadata_commit())return 0;
+   *out=i;
+   return 1;
  }
  return 0;
 }
@@ -231,6 +233,7 @@ void kernel_main(void){
  ok("DUAL-COPY SWAP METADATA INITIALIZATION");
  paging_init();ok("PAGING AND PAGE FAULT HANDLER INITIALIZATION");
  swap_validation();
+ slot_allocator_validation();
  say("ATA SWAP SECTOR WRITES: ");if(ata_writes>=16u)say("PASS\r\n");else die("ATA SWAP WRITE COUNT FAILED\r\n");
  say("ATA SWAP SECTOR READS: ");if(ata_reads>=16u)say("PASS\r\n");else die("ATA SWAP READ COUNT FAILED\r\n");
  say("EXPERIMENT 39 RESULT: PASS\r\n");die("EXPERIMENT 39 COMPLETE\r\n");
