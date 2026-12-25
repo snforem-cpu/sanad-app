@@ -41,9 +41,9 @@ export default async ({ req, res, log, error }) => {
       if (!userId) return json(res, 401, { ok: false, error: "authentication-required" });
       const contentType = String(body.contentType || "").toLowerCase();
       const size = Number(body.size || 0);
-      if (body.purpose !== "post") return json(res, 400, { ok: false, error: "unsupported-media-purpose" });
-      const purpose = "post";
-      const limit = MAX_POST_IMAGE;
+      const purpose = String(body.purpose || "");
+      if (!["post", "avatar", "cover"].includes(purpose)) return json(res, 400, { ok: false, error: "unsupported-media-purpose" });
+      const limit = purpose === "post" ? MAX_POST_IMAGE : 8 * 1024 * 1024;
       if (!ALLOWED_IMAGE_TYPES.has(contentType)) {
         return json(res, 400, { ok: false, error: "unsupported-image-type" });
       }
@@ -80,7 +80,7 @@ export default async ({ req, res, log, error }) => {
       if (!key.includes("/post/")) return json(res, 403, { ok: false, error: "invalid-post-media-key" });
       const apiKey = process.env.SANAD_API_KEY || "";
       const projectId = process.env.SANAD_PROJECT_ID || "";
-      const endpoint = (process.env.SANAD_ENDPOINT || "https://fra.cloud.appwrite.io/v1").replace(/\/$/, "");
+      const endpoint = process.env.SANAD_ENDPOINT || "https://fra.cloud.appwrite.io/v1";
       if (!apiKey || !projectId) return json(res, 503, { ok: false, error: "media-verification-unavailable" });
       stage = "fetch-public-row";
       const rowResponse = await fetch(endpoint + "/tablesdb/sanad/tables/social_posts/rows/" + encodeURIComponent(postId), {
@@ -99,11 +99,37 @@ export default async ({ req, res, log, error }) => {
       return json(res, 200, { ok: true, viewUrl, expiresIn: 3600 });
     }
 
+
+    if (action === "create-profile-view") {
+      stage = "create-profile-view-validate";
+      const profileUserId = String(body.userId || "");
+      const key = String(body.key || "");
+      const kind = String(body.kind || "");
+      if (!profileUserId || profileUserId.length > 128 || !["avatar", "cover"].includes(kind) || !key || key.length > 700 || !key.startsWith(profileUserId + "/" + kind + "/") || key.includes("..")) {
+        return json(res, 403, { ok: false, error: "invalid-profile-media-key" });
+      }
+      const apiKey = process.env.SANAD_API_KEY || "";
+      const projectId = process.env.SANAD_PROJECT_ID || "";
+      const endpoint = process.env.SANAD_ENDPOINT || "https://fra.cloud.appwrite.io/v1";
+      if (!apiKey || !projectId) return json(res, 503, { ok: false, error: "media-verification-unavailable" });
+      stage = "fetch-profile-row";
+      const profileResponse = await fetch(endpoint + "/tablesdb/sanad/tables/user_profiles/rows/" + encodeURIComponent(profileUserId), {
+        headers: { "X-Appwrite-Project": projectId, "X-Appwrite-Key": apiKey },
+      });
+      if (!profileResponse.ok) return json(res, 404, { ok: false, error: "profile-not-found" });
+      const profile = await profileResponse.json();
+      const expected = kind === "avatar" ? profile.avatarId : profile.coverId;
+      if (expected !== key) return json(res, 403, { ok: false, error: "profile-media-not-attached" });
+      stage = "sign-profile-view-url";
+      const viewUrl = await getSignedUrl(s3, new GetObjectCommand({ Bucket: bucket, Key: key }), { expiresIn: 3600 });
+      return json(res, 200, { ok: true, viewUrl, expiresIn: 3600 });
+    }
+
     if (action === "delete") {
       stage = "delete";
       if (!userId) return json(res, 401, { ok: false, error: "authentication-required" });
       const key = String(body.key || "");
-      if (!key || !key.startsWith(userId + "/post/") || key.includes("..")) {
+      if (!key || !["post", "avatar", "cover"].some(purpose => key.startsWith(userId + "/" + purpose + "/")) || key.includes("..")) {
         return json(res, 403, { ok: false, error: "media-owner-mismatch" });
       }
       await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
