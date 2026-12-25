@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SANAD ZERO experiment 11: verified compaction before source deletion."""
+"""SANAD ZERO experiment 11: verified compaction before source deletion.\n\nThe destructive step is gated by a full checksum and state-digest round trip.\n"""
 import argparse, gzip, hashlib, json, shutil, tempfile, time
 from pathlib import Path
 SCHEMA="sanad-zero-e11-v1"; WORKERS=8; ITEMS=128; TOTAL=WORKERS*ITEMS; PARTS=16
