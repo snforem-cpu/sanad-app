@@ -104,3 +104,5 @@ def main():
     else: recover(args.input_dir)
 
 if __name__ == "__main__": main()
+
+# Trigger workflow after adding the workflow definition.
