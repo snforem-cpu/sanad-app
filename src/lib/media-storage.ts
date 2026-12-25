@@ -37,10 +37,22 @@ export async function uploadProfileImageToB2(kind: "avatar" | "cover", file: Fil
   return signed.key;
 }
 
+const profileImageCache = new Map<string, { url: string; expiresAt: number }>();
+const profileImagePending = new Map<string, Promise<string>>();
+
 export async function getProfileImageUrl(kind: "avatar" | "cover", key: string, userId: string): Promise<string> {
-  const result = await invoke({ action: "create-profile-view", kind, key, userId });
-  if (!result.viewUrl) throw new Error("تعذر إنشاء رابط عرض صورة الملف الشخصي.");
-  return result.viewUrl;
+  const cacheKey = userId + ":" + kind + ":" + key;
+  const cached = profileImageCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now() + 60_000) return cached.url;
+  const pending = profileImagePending.get(cacheKey);
+  if (pending) return pending;
+  const request = invoke({ action: "create-profile-view", kind, key, userId }).then(result => {
+    if (!result.viewUrl) throw new Error("تعذر إنشاء رابط عرض صورة الملف الشخصي.");
+    profileImageCache.set(cacheKey, { url: result.viewUrl, expiresAt: Date.now() + 50 * 60_000 });
+    return result.viewUrl;
+  }).finally(() => profileImagePending.delete(cacheKey));
+  profileImagePending.set(cacheKey, request);
+  return request;
 }
 
 export async function getPublicPostImageUrl(postId: string, key: string): Promise<string> {
