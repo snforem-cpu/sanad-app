@@ -63,6 +63,7 @@ static int ata_sector(uint32_t lba,uint16_t*buffer,int wr){
  else{ata_reads++;}
  return 1;
 }
+static uint32_t page_checksum(const uint8_t*p);
 static int swap_page_out(uint32_t index){
  if(index>=TEST_PAGES||pages[index].state!=1u||!pages[index].frame)return 0;
  uint8_t*src=(uint8_t*)(uintptr_t)pages[index].frame;uint16_t sector[256];
@@ -116,7 +117,8 @@ static void swap_corruption_test(void){
  uint16_t saved[256],probe[256];
  uint32_t lba=SWAP_LBA_BASE;
  expect(ata_sector(lba,saved,0),"CORRUPTION TEST INITIAL READ FAILED\\r\\n");
- for(uint32_t i=0;i<256;i++)probe[i]=saved[i];probe[19]^=0x0040u;
+ for(uint32_t i=0;i<256;i++){probe[i]=saved[i];}
+ probe[19]^=0x0040u;
  expect(ata_sector(lba,probe,1),"CORRUPTION TEST INJECTION WRITE FAILED\\r\\n");
  uint32_t*tmp=alloc_frame();expect(tmp!=0,"CORRUPTION TEST FRAME ALLOCATION FAILED\\r\\n");
  expect(!swap_page_in(0,tmp),"CORRUPTED SWAP PAGE WAS ACCEPTED\\r\\n");
@@ -134,6 +136,7 @@ static void swap_validation(void){
  expect(resident_count==RESIDENT_LIMIT&&swap_ins>=2u&&ata_reads>=16u,"SWAP-IN RESTORE COUNTERS INVALID\r\n");
  expect(page_faults>=6u&&frame_used==RESIDENT_LIMIT,"RESIDENT FRAME LIMIT VIOLATED\r\n");
  expect(base[0]==value_for(0),"FINAL SWAP DATA VERIFY FAILED\r\n");
+ swap_corruption_test();
  ok("ATA SWAP EVICTION AND PAGE-IN RESTORE WITH DATA INTEGRITY");
  say("SWAP COUNTS: OUT=");if(swap_outs>=2u)say("VERIFIED ");else die("SWAP OUT COUNT INVALID\r\n");
  say("IN=");if(swap_ins>=2u)say("VERIFIED\r\n");else die("SWAP IN COUNT INVALID\r\n");
