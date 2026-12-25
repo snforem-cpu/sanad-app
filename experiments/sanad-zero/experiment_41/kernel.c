@@ -251,6 +251,7 @@ static void swap_validation(void){
  expect(resident_count==RESIDENT_LIMIT&&swap_ins>=2u&&ata_reads>=16u,"SWAP-IN RESTORE COUNTERS INVALID\r\n");
  expect(page_faults>=6u&&frame_used==RESIDENT_LIMIT,"RESIDENT FRAME LIMIT VIOLATED\r\n");
  expect(base[0]==value_for(0),"FINAL SWAP DATA VERIFY FAILED\r\n");
+ swap_slot_stress_test();
  swap_corruption_test();
  metadata_recovery_test();
  simulated_restart_recovery_test();
