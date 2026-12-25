@@ -34,8 +34,16 @@ static uint8_t ata_status;
 static int ata_wait(int drq){
  for(uint32_t i=0;i<1000000u;i++){
   uint8_t s=inb(ATA_STATUS);ata_status=s;
-  if(s==0u||s==0xFFu||(s&1u))return 0;
+  if(s==0u||s==0xFFu||(s&1u)||(s&0x20u))return 0;
   if((s&0x80u)==0&&(!drq||(s&8u)))return 1;
+ }
+ return 0;
+}
+static int ata_wait_idle(void){
+ for(uint32_t i=0;i<1000000u;i++){
+  uint8_t s=inb(ATA_STATUS);ata_status=s;
+  if(s==0u||s==0xFFu||(s&1u)||(s&0x20u))return 0;
+  if((s&0x80u)==0&&(s&8u)==0)return 1;
  }
  return 0;
 }
@@ -49,7 +57,8 @@ static int ata_sector(uint32_t lba,uint16_t *buf,int wr){
  outb(ATA_COMMAND,wr?0x30:0x20);
  if(!ata_wait(1))return 0;
  for(uint32_t i=0;i<256u;i++){if(wr)outw(ATA_DATA,buf[i]);else buf[i]=inw(ATA_DATA);}
- if(wr){if(!ata_wait(0))return 0;outb(ATA_COMMAND,0xE7);if(!ata_wait(0))return 0;}
+ if(!ata_wait_idle())return 0;
+ if(wr){outb(ATA_COMMAND,0xE7);if(!ata_wait_idle())return 0;}
  return 1;
 }
 static uint16_t sector[256];
