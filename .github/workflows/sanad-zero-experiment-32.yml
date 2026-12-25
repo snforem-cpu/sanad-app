@@ -52,4 +52,11 @@ jobs:
           cp /tmp/sanad32.img /tmp/sanad32-bad-bitmap.img
           python3 -c 'p="/tmp/sanad32-bad-bitmap.img";f=open(p,"r+b");f.seek(302*512+100);b=f.read(1);f.seek(302*512+100);f.write(bytes([b[0]^255]));f.close()'
           boot /tmp/sanad32-bad-bitmap.img bad-bitmap "FALLBACK TO GENERATION 2 AFTER INCOMPLETE COMMIT: PASS"
-          echo "EXPERIMENT 32 VERIFIED: dual superblocks, generation selection, interrupted commit recovery, and active metadata corruption fallback."
+          grep -q "RECOVERY REUSED DURABLE GENERATION 3 DATA: PASS" /tmp/s32-bad-bitmap.log
+          for log in /tmp/s32-first.log /tmp/s32-second.log /tmp/s32-interrupted.log /tmp/s32-recovered.log /tmp/s32-final.log /tmp/s32-bad-super.log /tmp/s32-bad-bitmap.log; do
+            if grep -q "DATA WRITE FAIL\\|DATA READ FAIL\\|PERSISTENT DATA CHECKSUM REJECTED" "$log"; then
+              echo "UNEXPECTED STORAGE ERROR IN $log"
+              exit 1
+            fi
+          done
+          echo "EXPERIMENT 32 VERIFIED: dual superblocks, interrupted commit recovery, durable-data reuse, and both corruption fallbacks."
