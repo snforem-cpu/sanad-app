@@ -25,11 +25,12 @@ const definitions = [
   { tableId: "replies", key: "listingId_createdAt_index", columns: ["listingId", "createdAt"], type: "key" },
   { tableId: "replies", key: "ownerId_createdAt_index", columns: ["ownerId", "createdAt"], type: "key" },
   { tableId: "messages", key: "conversationId_createdAt_index", columns: ["conversationId", "createdAt"], type: "key" },
+  { tableId: "feed_events", key: "ownerId_eventType_createdAt_index", columns: ["ownerId", "eventType", "createdAt"], orders: ["ASC", "ASC", "DESC"], type: "key" },
 ];
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function ensureIndex({ tableId, key, columns, type }) {
+async function ensureIndex({ tableId, key, columns, orders, type }) {
   const current = await tables.listIndexes({ databaseId, tableId, total: false });
   let index = current.indexes.find((item) => item.$id === key || item.key === key);
 
@@ -46,7 +47,7 @@ async function ensureIndex({ tableId, key, columns, type }) {
       key,
       type,
       columns,
-      orders: columns.map(() => "ASC"),
+      orders: orders || columns.map(() => "ASC"),
     });
     console.log(`Created index: ${tableId}.${key}`);
   }

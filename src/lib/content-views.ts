@@ -73,14 +73,21 @@ export async function recordContentView(input: {
 export async function listOwnedContentViews(ownerId: string): Promise<ViewEvent[]> {
   const rows: ViewEvent[] = [];
   let offset = 0;
+  const pageSize = 100;
   while (true) {
     const page = await db.listRows<ViewEvent>({
       databaseId: DATABASE_ID,
       tableId: EVENTS,
-      queries: [Query.limit(100), Query.offset(offset)],
+      queries: [
+        Query.equal("ownerId", [ownerId]),
+        Query.equal("eventType", ["view"]),
+        Query.orderDesc("createdAt"),
+        Query.limit(pageSize),
+        Query.offset(offset),
+      ],
     });
-    rows.push(...page.rows.filter(row => row.eventType === "view" && row.ownerId === ownerId));
-    if (page.rows.length < 100) break;
+    rows.push(...page.rows);
+    if (page.rows.length < pageSize) break;
     offset += page.rows.length;
   }
   return rows;
