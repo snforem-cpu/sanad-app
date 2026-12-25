@@ -1,0 +1,26 @@
+name: SANAD Peer Browser Lab Validation
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/browser-peer/**"
+      - ".github/workflows/sanad-peer-browser-lab.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate browser JavaScript syntax
+        run: node --check experiments/sanad-zero/browser-peer/peer.js
+      - name: Verify standalone page wiring
+        run: |
+          grep -q 'peer.js' experiments/sanad-zero/browser-peer/index.html
+          grep -q 'indexedDB.open' experiments/sanad-zero/browser-peer/peer.js
+          grep -q 'RTCPeerConnection' experiments/sanad-zero/browser-peer/peer.js
+          grep -q 'createDataChannel' experiments/sanad-zero/browser-peer/peer.js
+          echo "BROWSER PEER LAB STATIC VALIDATION: PASS"
