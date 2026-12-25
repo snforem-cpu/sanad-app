@@ -85,7 +85,7 @@ jobs:
         shell: bash
         run: |
           cp /tmp/sanad-experiment-27-disk.img /tmp/sanad-experiment-27-corrupt.img
-          printf '\\x00' | dd of=/tmp/sanad-experiment-27-corrupt.img bs=1 seek=$((202*512+100)) count=1 conv=notrunc status=none
+          dd if=/dev/zero of=/tmp/sanad-experiment-27-corrupt.img bs=1 seek=$((202*512+100)) count=1 conv=notrunc status=none
           set +e
           timeout 5s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad-experiment-27.iso -boot d -drive if=none,id=sanaddisk,format=raw,file=/tmp/sanad-experiment-27-corrupt.img -device ide-hd,drive=sanaddisk,bus=ide.0,unit=0 -display none -serial stdio -monitor none -no-reboot > /tmp/sanad-27-corrupt.log 2>&1
           status=$?
