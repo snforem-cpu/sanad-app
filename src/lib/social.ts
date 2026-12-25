@@ -32,8 +32,8 @@ async function hydrateSharedPosts(rows:SocialPost[]):Promise<SocialPost[]>{
 }
 export async function currentSocialUser(){return appwriteAccount.get();}
 export async function listSocialPosts():Promise<SocialPost[]>{
- const rows:SocialPost[]=[];let offset=0;const pageSize=100;
- while(true){const page=await db.listRows<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,queries:[Query.orderDesc("$createdAt"),Query.limit(pageSize),Query.offset(offset)]});rows.push(...page.rows);if(page.rows.length<pageSize)break;offset+=page.rows.length;}
+ const rows:SocialPost[]=[];let cursor:string|undefined;const pageSize=100;
+ while(true){const queries=[Query.orderDesc("$createdAt"),Query.limit(pageSize),...(cursor?[Query.cursorAfter(cursor)]:[])];const page=await db.listRows<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,queries});rows.push(...page.rows);if(page.rows.length<pageSize)break;const last=page.rows[page.rows.length-1];if(!last)break;cursor=last.$id;}
  const r={rows};
  let blockedIds:string[]=[];
  try{const user=await appwriteAccount.get();const [outgoing,incoming]=await Promise.all([

@@ -72,23 +72,22 @@ export async function recordContentView(input: {
 
 export async function listOwnedContentViews(ownerId: string): Promise<ViewEvent[]> {
   const rows: ViewEvent[] = [];
-  let offset = 0;
+  let cursor: string | undefined;
   const pageSize = 100;
   while (true) {
-    const page = await db.listRows<ViewEvent>({
-      databaseId: DATABASE_ID,
-      tableId: EVENTS,
-      queries: [
-        Query.equal("ownerId", [ownerId]),
-        Query.equal("eventType", ["view"]),
-        Query.orderDesc("createdAt"),
-        Query.limit(pageSize),
-        Query.offset(offset),
-      ],
-    });
+    const queries = [
+      Query.equal("ownerId", [ownerId]),
+      Query.equal("eventType", ["view"]),
+      Query.orderDesc("createdAt"),
+      Query.limit(pageSize),
+      ...(cursor ? [Query.cursorAfter(cursor)] : []),
+    ];
+    const page = await db.listRows<ViewEvent>({ databaseId: DATABASE_ID, tableId: EVENTS, queries });
     rows.push(...page.rows);
     if (page.rows.length < pageSize) break;
-    offset += page.rows.length;
+    const last = page.rows[page.rows.length - 1];
+    if (!last) break;
+    cursor = last.$id;
   }
   return rows;
 }

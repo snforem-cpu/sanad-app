@@ -53,17 +53,16 @@ function toListing(row: ListingRow): Listing {
 
 export async function listListings(): Promise<Listing[]> {
   const rows: ListingRow[] = [];
-  let offset = 0;
+  let cursor: string | undefined;
   const pageSize = 100;
   while (true) {
-    const page = await tablesDB.listRows<ListingRow>({
-      databaseId: DATABASE_ID,
-      tableId: TABLE_ID,
-      queries: [Query.orderDesc("$createdAt"), Query.limit(pageSize), Query.offset(offset)],
-    });
+    const queries = [Query.orderDesc("$createdAt"), Query.limit(pageSize), ...(cursor ? [Query.cursorAfter(cursor)] : [])];
+    const page = await tablesDB.listRows<ListingRow>({ databaseId: DATABASE_ID, tableId: TABLE_ID, queries });
     rows.push(...page.rows);
     if (page.rows.length < pageSize) break;
-    offset += page.rows.length;
+    const last = page.rows[page.rows.length - 1];
+    if (!last) break;
+    cursor = last.$id;
   }
   let blockedIds:string[]=[];
   try{
