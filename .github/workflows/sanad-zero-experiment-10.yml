@@ -1,0 +1,54 @@
+name: SANAD ZERO - Experiment 10 (No resident application process)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/experiment_10.py"
+      - ".github/workflows/sanad-zero-experiment-10.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  request-workers:
+    name: Ephemeral request worker ${{ matrix.worker }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        worker: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Handle independent requests in fresh processes
+        run: |
+          python experiments/sanad-zero/experiment_10.py worker --worker ${{ matrix.worker }} --output-dir out/requests
+      - name: Persist immutable request results
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanad-zero-e10-worker-${{ matrix.worker }}
+          path: out/requests/
+          if-no-files-found: error
+          retention-days: 7
+
+  fresh-recovery:
+    name: Rebuild application state on a new runner
+    needs: request-workers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download all durable request results
+        uses: actions/download-artifact@v4
+        with:
+          path: recovered/
+          pattern: sanad-zero-e10-worker-*
+          merge-multiple: true
+      - name: Reconstruct and verify application state
+        run: |
+          python experiments/sanad-zero/experiment_10.py recover --input-dir recovered/
