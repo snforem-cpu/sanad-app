@@ -84,24 +84,24 @@ static void protection_test(void){
 }
 static void allocator_test(void){
  uint32_t before=frame_used;uint32_t *x=alloc_frame(),*y=alloc_frame();
- expect(x&&y&&x!=y&&frame_used==before+2u,"FRAME ALLOCATOR UNIQUENESS FAILED\\r\\n");
- ((uint8_t*)x)[17]=0xC7;expect(((uint8_t*)x)[17]==0xC7,"FRAME WRITE FAILED\\r\\n");
- expect(free_frame(x)&&!free_frame(x),"DOUBLE FREE WAS NOT REJECTED\\r\\n");
- uint32_t*z=alloc_frame();expect(z==x&&((uint8_t*)z)[17]==0,"FRAME REUSE OR ZEROING FAILED\\r\\n");
- expect(free_frame(z)&&free_frame(y)&&frame_used==before,"FRAME FREE ACCOUNTING FAILED\\r\\n");
+ expect(x&&y&&x!=y&&frame_used==before+2u,"FRAME ALLOCATOR UNIQUENESS FAILED\r\n");
+ ((uint8_t*)x)[17]=0xC7;expect(((uint8_t*)x)[17]==0xC7,"FRAME WRITE FAILED\r\n");
+ expect(free_frame(x)&&!free_frame(x),"DOUBLE FREE WAS NOT REJECTED\r\n");
+ uint32_t*z=alloc_frame();expect(z==x&&((uint8_t*)z)[17]==0,"FRAME REUSE OR ZEROING FAILED\r\n");
+ expect(free_frame(z)&&free_frame(y)&&frame_used==before,"FRAME FREE ACCOUNTING FAILED\r\n");
  ok("FRAME FREE, DOUBLE-FREE REJECTION, REUSE AND ZERO-ON-ALLOC");
 }
 static void mapping_test(void){
- const uint32_t va=TEST_BASE+0x10000u;uint32_t*f=alloc_frame();expect(f!=0,"MAPPING FRAME ALLOCATION FAILED\\r\\n");
- expect(map_page(va,f,PTE_W),"VIRTUAL PAGE MAP FAILED\\r\\n");
- volatile uint32_t*p=(volatile uint32_t*)(uintptr_t)va;*p=0xD15EA5E5u;expect(*p==0xD15EA5E5u,"MAPPED PAGE READ/WRITE FAILED\\r\\n");
- uint32_t*got=unmap_page(va);expect(got==f,"UNMAP RETURNED WRONG FRAME\\r\\n");
- expect(unmap_page(va)==0,"DUPLICATE UNMAP ACCEPTED\\r\\n");
- expect(free_frame(got),"UNMAPPED FRAME FREE FAILED\\r\\n");
- uint32_t*again=alloc_frame();expect(again==f&&((uint8_t*)again)[0]==0,"MAPPED FRAME REUSE NOT ZEROED\\r\\n");
- expect(map_page(va,again,PTE_W),"REMAPPING REUSED FRAME FAILED\\r\\n");
- expect(*p==0u,"REMAPPED PAGE DID NOT START ZEROED\\r\\n");*p=0xAABBCCDDu;expect(*p==0xAABBCCDDu,"REMAPPED PAGE DATA FAILED\\r\\n");
- expect(unmap_page(va)==again&&free_frame(again),"FINAL UNMAP/FREE FAILED\\r\\n");
+ const uint32_t va=TEST_BASE+0x10000u;uint32_t*f=alloc_frame();expect(f!=0,"MAPPING FRAME ALLOCATION FAILED\r\n");
+ expect(map_page(va,f,PTE_W),"VIRTUAL PAGE MAP FAILED\r\n");
+ volatile uint32_t*p=(volatile uint32_t*)(uintptr_t)va;*p=0xD15EA5E5u;expect(*p==0xD15EA5E5u,"MAPPED PAGE READ/WRITE FAILED\r\n");
+ uint32_t*got=unmap_page(va);expect(got==f,"UNMAP RETURNED WRONG FRAME\r\n");
+ expect(unmap_page(va)==0,"DUPLICATE UNMAP ACCEPTED\r\n");
+ expect(free_frame(got),"UNMAPPED FRAME FREE FAILED\r\n");
+ uint32_t*again=alloc_frame();expect(again==f&&((uint8_t*)again)[0]==0,"MAPPED FRAME REUSE NOT ZEROED\r\n");
+ expect(map_page(va,again,PTE_W),"REMAPPING REUSED FRAME FAILED\r\n");
+ expect(*p==0u,"REMAPPED PAGE DID NOT START ZEROED\r\n");*p=0xAABBCCDDu;expect(*p==0xAABBCCDDu,"REMAPPED PAGE DATA FAILED\r\n");
+ expect(unmap_page(va)==again&&free_frame(again),"FINAL UNMAP/FREE FAILED\r\n");
  ok("VIRTUAL MAP/UNMAP, TLB INVALIDATION AND FRAME RECYCLING");
 }
 void kernel_main(void){
@@ -109,8 +109,8 @@ void kernel_main(void){
  say("SANAD EXPERIMENT 35: PAGE MAPPING, UNMAPPING AND FRAME RECYCLING\r\n");
  paging_init();ok("PAGE DIRECTORY, IDENTITY MAP AND IDT INITIALIZATION");
  demand_test();protection_test();allocator_test();mapping_test();
- expect(frame_used==4u,"FINAL ACTIVE FRAME COUNT INVALID\\r\\n");
- say("PAGE FAULT COUNTS: DEMAND=3 PROTECTION=1\\r\\n");
- say("ACTIVE FRAMES AFTER RECYCLING: 4\\r\\n");
- say("EXPERIMENT 35 RESULT: PASS\\r\\n");die("EXPERIMENT 35 COMPLETE\\r\\n");
+ expect(frame_used==4u,"FINAL ACTIVE FRAME COUNT INVALID\r\n");
+ say("PAGE FAULT COUNTS: DEMAND=3 PROTECTION=1\r\n");
+ say("ACTIVE FRAMES AFTER RECYCLING: 4\r\n");
+ say("EXPERIMENT 35 RESULT: PASS\r\n");die("EXPERIMENT 35 COMPLETE\r\n");
 }
