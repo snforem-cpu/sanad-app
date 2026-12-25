@@ -25,7 +25,7 @@ static void die(const char*s){say(s);for(;;)__asm__ volatile("cli;hlt");}
 static int waitx(int drq){for(uint32_t i=0;i<1000000;i++){uint8_t s=inb(STATUS);if(!s||s==255||(s&1)||(s&32))return 0;if(!(s&128)&&(!drq||(s&8)))return 1;}return 0;}
 static int idle(void){for(uint32_t i=0;i<1000000;i++){uint8_t s=inb(STATUS);if(!s||s==255||(s&1)||(s&32))return 0;if(!(s&128)&&!(s&8))return 1;}return 0;}
 static int io(uint32_t l,uint16_t*b,int wr){outb(DRIVE,0xE0|((l>>24)&15));for(volatile int d=0;d<10000;d++){}if(!waitx(0))return 0;outb(COUNT,1);outb(LBA0,l);outb(LBA1,l>>8);outb(LBA2,l>>16);outb(CMD,wr?0x30:0x20);if(!waitx(1))return 0;for(uint32_t i=0;i<256;i++){if(wr)outw(DATA,b[i]);else b[i]=inw(DATA);}if(!idle())return 0;if(wr){outb(CMD,0xE7);if(!idle())return 0;}return 1;}
-static uint16_t sb[256],bm[256],ft[256],buf[256];
+static uint16_t sb[256],bm[256],ft[256],buf[256],expected[256];
 static void clear(uint16_t*x){for(int i=0;i<256;i++)x[i]=0;}
 static uint32_t hash(uint16_t*x){uint32_t h=2166136261u;uint8_t*p=(uint8_t*)x;for(int i=0;i<512;i++){h^=p[i];h*=16777619u;}return h;}
 static void checkio(int ok,const char*s){if(!ok)die(s);}
