@@ -90,7 +90,8 @@ void page_fault_handler(uint32_t address,uint32_t error){
  if(resident_count>=RESIDENT_LIMIT&&!evict_one(index))die("NO SWAPPABLE VICTIM FOUND\r\n");
  uint32_t*frame=alloc_frame();if(!frame)die("SWAP FRAME ALLOCATION FAILED\r\n");
  if(pages[index].state==2u){if(!swap_page_in(index,frame))die("SWAP IN ATA READ FAILED\r\n");swap_ins++;}
- uint32_t*pt=page_table();uint32_t pde=TEST_BASE>>22;if(!(page_directory[pde]&PTE_P))page_directory[pde]=phys(demand_table)|PTE_P|PTE_W;
+ uint32_t pde=TEST_BASE>>22;if(!(page_directory[pde]&PTE_P))page_directory[pde]=phys(demand_table)|PTE_P|PTE_W;
+ uint32_t*pt=page_table();
  uint32_t pte=((TEST_BASE+index*PAGE)>>12)&1023u;if(pt[pte]&PTE_P)die("SWAP PAGE TABLE ENTRY ALREADY PRESENT\r\n");
  pt[pte]=phys(frame)|PTE_P|PTE_W;__asm__ volatile("invlpg (%0)"::"r"(TEST_BASE+index*PAGE):"memory");
  pages[index].state=1;pages[index].frame=phys(frame);resident_count++;page_faults++;
