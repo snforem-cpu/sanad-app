@@ -160,7 +160,7 @@ static void paging_init(void){
 }
 void page_fault_handler(uint32_t address,uint32_t error,uint32_t*saved_eip){
  if(expect_user_fault&&(error&7u)==7u&&address==(uint32_t)(uintptr_t)&user_protected_word){
-  user_fault_seen=1u;expect_user_fault=0u;*saved_eip=(uint32_t)(uintptr_t)user_fault_resume;return;
+  say("EXPECTED USER PAGE FAULT CAUGHT\\r\\n");user_fault_seen=1u;expect_user_fault=0u;*saved_eip=(uint32_t)(uintptr_t)user_fault_resume;return;
  }
  if(error&1u)die("UNEXPECTED PRESENT-PAGE FAULT\r\n");
  if(address<TEST_BASE||address>=TEST_BASE+TEST_PAGES*PAGE)die("PAGE FAULT OUTSIDE SWAP TEST REGION\r\n");
@@ -341,11 +341,12 @@ void double_fault_handler(uint32_t error,uint32_t*saved_eip){
 }
 
 void syscall_handler(void){
- if(!user_fault_seen)die("RING3 SUPERVISOR WRITE WAS NOT BLOCKED\r\n");
- if(user_page.shared!=0xC0FFEE11u)die("RING3 USER DATA OR SYSCALL FAILED\r\n");
+ if(!user_fault_seen&&user_page.shared==0u){say("RING3 FIRST SYSCALL: PASS\\r\\n");return;}
+ if(!user_fault_seen)die("RING3 SUPERVISOR WRITE WAS NOT BLOCKED\\r\\n");
+ if(user_page.shared!=0xC0FFEE11u)die("RING3 USER DATA OR SYSCALL FAILED\\r\\n");
  ok("RING3 EXECUTION, USER MEMORY ACCESS AND SYSTEM CALL");
  ok("SUPERVISOR MEMORY WRITE BLOCKED BY PAGE PROTECTION");
- die("EXPERIMENT 43 RESULT: PASS\r\nEXPERIMENT 43 COMPLETE\r\n");
+ die("EXPERIMENT 43 RESULT: PASS\\r\\nEXPERIMENT 43 COMPLETE\\r\\n");
 }
 static void ring3_test(void){
  tss_init();
