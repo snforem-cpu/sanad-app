@@ -46,3 +46,5 @@ jobs:
           else
             echo "No report file was produced. Check the preceding step logs." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+# Initial diagnostic trigger
