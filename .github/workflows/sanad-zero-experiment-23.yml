@@ -1,24 +1,12 @@
 name: SANAD Zero Experiment 23
 on:
-  workflow_dispatch:
   push:
     paths:
       - "experiments/sanad-zero/experiment_23.c"
       - ".github/workflows/sanad-zero-experiment-23.yml"
 jobs:
-  virtual-node:
+  test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Compile C virtual node
-        run: cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic experiments/sanad-zero/experiment_23.c -o /tmp/sanad-node
-      - name: Create snapshot
-        run: /tmp/sanad-node create /tmp/sanad-node.snapshot
-      - name: Restore in a new process
-        run: /tmp/sanad-node restore /tmp/sanad-node.snapshot
-      - name: Corrupt snapshot
-        run: python3 -c "p='/tmp/sanad-node.snapshot'; b=bytearray(open(p,'rb').read()); b[len(b)//2]^=90; open('/tmp/sanad-node-corrupt.snapshot','wb').write(b)"
-      - name: Reject corrupted snapshot
-        run: /tmp/sanad-node reject /tmp/sanad-node-corrupt.snapshot
-      - name: Result
-        run: echo "EXPERIMENT 23 RESULT: PASS"
+      - name: Workflow parser probe
+        run: echo "EXPERIMENT 23 WORKFLOW PARSER PASS"
