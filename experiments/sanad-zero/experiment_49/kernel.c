@@ -1,0 +1,612 @@
+#include <stdint.h>
+#define COM 0x3F8
+#define PAGE 4096u
+#define PDE_COUNT 1024u
+#define TEST_BASE 0x40000000u
+#define TEST_PAGES 4u
+#define POOL_PAGES 4u
+#define RESIDENT_LIMIT 2u
+#define PTE_P 1u
+#define PTE_W 2u
+#define PTE_U 4u
+#define CR0_WP (1u<<16)
+#define CR0_PG (1u<<31)
+#define ATA_DATA 0x1F0
+#define ATA_COUNT 0x1F2
+#define ATA_LBA0 0x1F3
+#define ATA_LBA1 0x1F4
+#define ATA_LBA2 0x1F5
+#define ATA_DRIVE 0x1F6
+#define ATA_STATUS 0x1F7
+#define ATA_COMMAND 0x1F7
+#define SWAP_LBA_BASE 500u
+#define SWAP_META_LBA 480u
+#define SWAP_META_MAGIC 0x534D4554u
+#define SWAP_META_VERSION 1u
+#define FILE_META_BASE 640u
+#define FILE_DATA_BASE 650u
+#define FILE_MAGIC 0x53464C45u
+#define FILE_VERSION 1u
+#define SECTORS_PER_PAGE 8u
+
+static inline void outb(uint16_t p,uint8_t v){__asm__ volatile("outb %0,%1"::"a"(v),"Nd"(p));}
+static inline uint8_t inb(uint16_t p){uint8_t v;__asm__ volatile("inb %1,%0":"=a"(v):"Nd"(p));return v;}
+static inline void outw(uint16_t p,uint16_t v){__asm__ volatile("outw %0,%1"::"a"(v),"Nd"(p));}
+static inline uint16_t inw(uint16_t p){uint16_t v;__asm__ volatile("inw %1,%0":"=a"(v):"Nd"(p));return v;}
+static void say(const char*s){while(*s){while(!(inb(COM+5)&32)){}outb(COM,*s++);}}
+static void die(const char*s){say(s);for(;;)__asm__ volatile("cli;hlt");}
+static void expect(int ok,const char*s){if(!ok)die(s);}
+static void ok(const char*s){say(s);say(": PASS\r\n");}
+static void say_hex(uint32_t v){static const char h[]="0123456789ABCDEF";for(int i=7;i>=0;i--)outb(COM,(uint8_t)h[(v>>(i*4))&15u]);}
+static void zero(void*p){uint8_t*b=p;for(uint32_t i=0;i<PAGE;i++)b[i]=0;}
+
+typedef struct __attribute__((packed)){uint16_t off_lo,selector;uint8_t zero,flags;uint16_t off_hi;} IdtGate;
+typedef struct __attribute__((packed)){uint16_t limit;uint32_t base;} IdtPtr;
+typedef struct {uint8_t state;uint32_t frame;uint32_t checksum;} PageMeta;
+typedef struct __attribute__((packed)){uint32_t magic,version,generation,valid_mask,checksums[TEST_PAGES],checksum;uint8_t reserved[476];} SwapMeta;
+static IdtGate idt[256] __attribute__((aligned(16)));
+static uint32_t page_directory[PDE_COUNT] __attribute__((aligned(PAGE)));
+static uint32_t alternate_page_directory[PDE_COUNT] __attribute__((aligned(PAGE)));
+static uint32_t alternate_demand_table[PDE_COUNT] __attribute__((aligned(PAGE)));
+static uint32_t identity_tables[4][PDE_COUNT] __attribute__((aligned(PAGE)));
+static uint32_t demand_table[PDE_COUNT] __attribute__((aligned(PAGE)));
+static uint8_t frame_pool[POOL_PAGES][PAGE] __attribute__((aligned(PAGE)));
+static uint32_t frame_bitmap,frame_used,resident_count,victim_cursor;
+static PageMeta pages[TEST_PAGES];
+static uint32_t page_faults,swap_outs,swap_ins,ata_reads,ata_writes,ata_fail_stage,ata_fail_status,ata_fail_sector;
+static SwapMeta swap_meta,meta_work;
+static uint32_t meta_active,swap_slot_seen_mask,swap_slot_reuses;
+static uint16_t meta_sector[256] __attribute__((aligned(4)));
+static uint16_t meta_saved[256] __attribute__((aligned(4)));
+static uint16_t meta_backup[256] __attribute__((aligned(4)));
+extern void page_fault_stub(void);
+extern void syscall_stub(void);
+extern void general_protection_stub(void);
+extern void double_fault_stub(void);
+extern void timer_irq_stub(void);
+extern void invalid_tss_stub(void);
+extern void segment_not_present_stub(void);
+extern void stack_segment_stub(void);
+extern void user_entry(void);
+extern void task_a_entry(void);
+extern void task_b_entry(void);
+extern void task_a_fault_resume(void);
+extern void task_b_fault_resume(void);
+extern void user_fault_resume(void);
+extern uint32_t kernel_stack_top;
+extern uint64_t gdt_tss_descriptor;
+typedef struct __attribute__((packed)){uint16_t prev,res0;uint32_t esp0;uint16_t ss0,res1;uint32_t esp1;uint16_t ss1,res2;uint32_t esp2;uint16_t ss2,res3;uint32_t cr3,eip,eflags,eax,ecx,edx,ebx,esp,ebp,esi,edi;uint16_t es,res4,cs,res5,ss,res6,ds,res7,fs,res8,gs,res9,ldt,res10,trap,iomap;} Tss32;
+static Tss32 tss;
+typedef struct {uint32_t edi,esi,ebp,esp_dummy,ebx,edx,ecx,eax,gs,fs,es,ds,eip,cs,eflags,user_esp,ss;} TaskFrame;
+static TaskFrame task_frames[2];
+static uint32_t task_page_directories[2][PDE_COUNT] __attribute__((aligned(PAGE)));
+static uint32_t task_identity_tables[2][4][PDE_COUNT] __attribute__((aligned(PAGE)));
+static uint32_t task_cr3[2];
+static volatile uint32_t task_fault_seen[2];
+static volatile uint32_t task_exited[2],task_exit_status[2],getpid_seen[2],post_exit_ticks;
+static volatile uint32_t mailbox_ready[2],mailbox_value[2],ipc_sent[2],ipc_received[2],ipc_sent_value[2],ipc_received_value[2];
+static volatile uint32_t file_write_ok[2],file_read_ok[2],file_acl_reject[2];
+typedef struct __attribute__((packed)){uint32_t magic,version,owner,length,data_checksum,generation,header_checksum;uint8_t reserved[484];} FileMeta;
+static FileMeta file_meta_work;
+static uint16_t file_meta_a[256] __attribute__((aligned(4))),file_meta_b[256] __attribute__((aligned(4))),file_meta_check[256] __attribute__((aligned(4)));
+static uint8_t file_buffer[512] __attribute__((aligned(4)));
+static volatile uint32_t scheduler_current,scheduler_active;
+static uint8_t user_stack[PAGE] __attribute__((aligned(PAGE)));
+static uint8_t user_stack_b[PAGE] __attribute__((aligned(PAGE)));
+volatile uint32_t task_a_counter __attribute__((aligned(PAGE)));
+volatile uint32_t task_b_counter __attribute__((aligned(PAGE)));
+struct __attribute__((aligned(PAGE))){volatile uint32_t shared;uint8_t pad[PAGE-4u];} user_page;
+volatile uint32_t user_protected_word __attribute__((aligned(PAGE)));
+static volatile uint32_t expect_user_fault,user_fault_seen,timer_ticks;
+
+static void set_gate(uint32_t n,void(*fn)(void)){uint32_t a=(uint32_t)(uintptr_t)fn;idt[n].off_lo=(uint16_t)a;idt[n].selector=0x08;idt[n].zero=0;idt[n].flags=0x8E;idt[n].off_hi=(uint16_t)(a>>16);}
+static void idt_init(void){for(uint32_t i=0;i<256;i++){idt[i].off_lo=0;idt[i].selector=0;idt[i].zero=0;idt[i].flags=0;idt[i].off_hi=0;}set_gate(14,page_fault_stub);set_gate(13,general_protection_stub);set_gate(8,double_fault_stub);set_gate(0x20,timer_irq_stub);set_gate(10,invalid_tss_stub);set_gate(11,segment_not_present_stub);set_gate(12,stack_segment_stub);set_gate(0x80,syscall_stub);idt[0x80].flags=0xEE;IdtPtr p={(uint16_t)(sizeof(idt)-1),(uint32_t)(uintptr_t)idt};__asm__ volatile("lidt %0"::"m"(p));}
+static uint32_t *alloc_frame(void){for(uint32_t i=0;i<POOL_PAGES;i++){uint32_t bit=1u<<i;if(!(frame_bitmap&bit)){frame_bitmap|=bit;frame_used++;zero(frame_pool[i]);return (uint32_t*)(uintptr_t)frame_pool[i];}}return 0;}
+static int free_frame(void*p){for(uint32_t i=0;i<POOL_PAGES;i++){if((uintptr_t)p==(uintptr_t)&frame_pool[i][0]){uint32_t bit=1u<<i;if(!(frame_bitmap&bit))return 0;frame_bitmap&=~bit;frame_used--;return 1;}}return 0;}
+static uint32_t phys(void*p){return (uint32_t)(uintptr_t)p;}
+static uint32_t*page_table(void){return (uint32_t*)(uintptr_t)(page_directory[TEST_BASE>>22]&~0xFFFu);}
+static int ata_wait(int drq){for(uint32_t i=0;i<1000000u;i++){uint8_t s=inb(ATA_STATUS);if(!s||s==0xFFu||(s&1u)||(s&0x20u))return 0;if(!(s&0x80u)&&(!drq||(s&8u)))return 1;}return 0;}
+static int ata_sector(uint32_t lba,uint16_t*buffer,int wr){
+ outb(ATA_DRIVE,(uint8_t)(0xE0u|((lba>>24)&15u)));
+ for(volatile int d=0;d<10000;d++){}
+ if(!ata_wait(0)){ata_fail_stage=1;ata_fail_status=inb(ATA_STATUS);ata_fail_sector=lba;return 0;}
+ outb(ATA_COUNT,1);outb(ATA_LBA0,(uint8_t)lba);outb(ATA_LBA1,(uint8_t)(lba>>8));outb(ATA_LBA2,(uint8_t)(lba>>16));outb(ATA_COMMAND,wr?0x30:0x20);
+ if(!ata_wait(1)){ata_fail_stage=2;ata_fail_status=inb(ATA_STATUS);ata_fail_sector=lba;return 0;}
+ for(uint32_t i=0;i<256;i++){if(wr)outw(ATA_DATA,buffer[i]);else buffer[i]=inw(ATA_DATA);}
+ if(!ata_wait(0)){ata_fail_stage=3;ata_fail_status=inb(ATA_STATUS);ata_fail_sector=lba;return 0;}
+ if(wr){outb(ATA_COMMAND,0xE7);if(!ata_wait(0)){ata_fail_stage=4;ata_fail_status=inb(ATA_STATUS);ata_fail_sector=lba;return 0;}ata_writes++;}
+ else{ata_reads++;}
+ return 1;
+}
+static uint32_t page_checksum(const uint8_t*p);
+static uint32_t metadata_checksum(const SwapMeta*m){const uint8_t*p=(const uint8_t*)m;uint32_t h=2166136261u;for(uint32_t i=0;i<32u;i++){h^=p[i];h*=16777619u;}return h;}
+static int metadata_valid(const SwapMeta*m){return m->magic==SWAP_META_MAGIC&&m->version==SWAP_META_VERSION&&m->checksum==metadata_checksum(m);}
+static int metadata_commit(void){
+ meta_work=swap_meta;meta_work.generation++;meta_work.checksum=metadata_checksum(&meta_work);
+ uint32_t target=meta_active^1u;
+ if(!ata_sector(SWAP_META_LBA+target,(uint16_t*)&meta_work,1))return 0;
+ if(!ata_sector(SWAP_META_LBA+target,meta_sector,0))return 0;
+ SwapMeta*check=(SwapMeta*)meta_sector;
+ if(!metadata_valid(check)||check->generation!=meta_work.generation)return 0;
+ swap_meta=*check;meta_active=target;return 1;
+}
+static int metadata_load(void){
+ int a=ata_sector(SWAP_META_LBA,meta_saved,0);
+ int b=ata_sector(SWAP_META_LBA+1u,meta_sector,0);
+ SwapMeta*ma=(SwapMeta*)meta_saved;SwapMeta*mb=(SwapMeta*)meta_sector;
+ int va=a&&metadata_valid(ma),vb=b&&metadata_valid(mb);
+ if(va&&vb){if((int32_t)(ma->generation-mb->generation)>0){swap_meta=*ma;meta_active=0;}else{swap_meta=*mb;meta_active=1;}return 1;}
+ if(va){swap_meta=*ma;meta_active=0;return 1;}
+ if(vb){swap_meta=*mb;meta_active=1;return 1;}
+ for(uint32_t i=0;i<sizeof(swap_meta);i++)((uint8_t*)&swap_meta)[i]=0;
+ swap_meta.magic=SWAP_META_MAGIC;swap_meta.version=SWAP_META_VERSION;meta_active=1;
+ return metadata_commit();
+}
+
+static int swap_page_out(uint32_t index){
+ if(index>=TEST_PAGES||pages[index].state!=1u||!pages[index].frame)return 0;
+ uint8_t*src=(uint8_t*)(uintptr_t)pages[index].frame;uint16_t sector[256];
+ for(uint32_t s=0;s<SECTORS_PER_PAGE;s++){uint16_t*words=(uint16_t*)(src+s*512u);for(uint32_t w=0;w<256;w++)sector[w]=words[w];if(!ata_sector(SWAP_LBA_BASE+index*SECTORS_PER_PAGE+s,sector,1)){ata_fail_sector=s;return 0;}}
+ pages[index].checksum=page_checksum(src);
+ swap_meta.checksums[index]=pages[index].checksum;
+ if(swap_slot_seen_mask&(1u<<index))swap_slot_reuses++;
+ swap_slot_seen_mask|=(1u<<index);
+ swap_meta.valid_mask|=(1u<<index);
+ if(!metadata_commit())return 0;
+ return 1;
+}
+static int swap_page_in(uint32_t index,uint32_t*frame){
+ if(index>=TEST_PAGES||!frame||!(swap_meta.valid_mask&(1u<<index)))return 0;
+ uint8_t*dst=(uint8_t*)(uintptr_t)frame;uint16_t sector[256];
+ for(uint32_t s=0;s<SECTORS_PER_PAGE;s++){if(!ata_sector(SWAP_LBA_BASE+index*SECTORS_PER_PAGE+s,sector,0))return 0;uint16_t*words=(uint16_t*)(dst+s*512u);for(uint32_t w=0;w<256;w++)words[w]=sector[w];}
+ return page_checksum(dst)==swap_meta.checksums[index]&&swap_meta.checksums[index]==pages[index].checksum;
+}
+static int swap_release_slot(uint32_t index){
+ if(index>=TEST_PAGES||!(swap_meta.valid_mask&(1u<<index)))return 0;
+ swap_meta.valid_mask&=~(1u<<index);
+ swap_meta.checksums[index]=0;
+ return metadata_commit();
+}
+
+static int evict_one(uint32_t keep){
+ for(uint32_t n=0;n<TEST_PAGES;n++){uint32_t i=(victim_cursor+n)%TEST_PAGES;if(i==keep||pages[i].state!=1u)continue;
+  if(!swap_page_out(i))die("SWAP OUT ATA WRITE FAILED\r\n");
+  uint32_t*pt=page_table();uint32_t idx=((TEST_BASE+i*PAGE)>>12)&1023u;uint32_t*frame=(uint32_t*)(uintptr_t)(pt[idx]&~0xFFFu);pt[idx]=0;uint32_t va=TEST_BASE+i*PAGE;__asm__ volatile("invlpg (%0)"::"r"(va):"memory");
+  if(!free_frame(frame))die("EVICTED FRAME FREE FAILED\r\n");
+  pages[i].state=2;
+  pages[i].frame=0;
+  resident_count--;
+  swap_outs++;
+  victim_cursor=(i+1u)%TEST_PAGES;
+  return 1;
+ }
+ return 0;
+}
+static void paging_init(void){
+ for(uint32_t i=0;i<PDE_COUNT;i++)page_directory[i]=0;
+ for(uint32_t t=0;t<4;t++){for(uint32_t i=0;i<PDE_COUNT;i++)identity_tables[t][i]=(t*PDE_COUNT+i)*PAGE|PTE_P|PTE_W;page_directory[t]=phys(identity_tables[t])|PTE_P|PTE_W;}
+ idt_init();uint32_t cr3=phys(page_directory);__asm__ volatile("mov %0,%%cr3"::"r"(cr3):"memory");
+ uint32_t cr0;__asm__ volatile("mov %%cr0,%0":"=r"(cr0));cr0|=CR0_PG|CR0_WP;__asm__ volatile("mov %0,%%cr0"::"r"(cr0):"memory");
+}
+void page_fault_handler(uint32_t address,uint32_t error,uint32_t*saved_eip){
+ if(scheduler_active&&(error&7u)==7u){
+  if(scheduler_current==0u&&address==(uint32_t)(uintptr_t)&task_b_counter){
+   task_fault_seen[0]=1u;*saved_eip=(uint32_t)(uintptr_t)task_a_fault_resume;return;
+  }
+  if(scheduler_current==1u&&address==(uint32_t)(uintptr_t)&task_a_counter){
+   task_fault_seen[1]=1u;*saved_eip=(uint32_t)(uintptr_t)task_b_fault_resume;return;
+  }
+ }
+ if(expect_user_fault&&(error&7u)==7u&&address==(uint32_t)(uintptr_t)&user_protected_word){
+  say("EXPECTED USER PAGE FAULT CAUGHT\\r\\n");user_fault_seen=1u;expect_user_fault=0u;*saved_eip=(uint32_t)(uintptr_t)user_fault_resume;return;
+ }
+ if(error&1u)die("UNEXPECTED PRESENT-PAGE FAULT\r\n");
+ if(address<TEST_BASE||address>=TEST_BASE+TEST_PAGES*PAGE)die("PAGE FAULT OUTSIDE SWAP TEST REGION\r\n");
+ uint32_t index=(address-TEST_BASE)/PAGE;if(pages[index].state==1u)die("RESIDENT PAGE FAULT STATE CORRUPTION\r\n");
+ if(resident_count>=RESIDENT_LIMIT&&!evict_one(index))die("NO SWAPPABLE VICTIM FOUND\r\n");
+ uint32_t*frame=alloc_frame();if(!frame)die("SWAP FRAME ALLOCATION FAILED\r\n");
+ if(pages[index].state==2u){if(!swap_page_in(index,frame))die("SWAP IN ATA READ FAILED\r\n");if(!swap_release_slot(index))die("SWAP SLOT RELEASE COMMIT FAILED\r\n");swap_ins++;}
+ uint32_t pde=TEST_BASE>>22;if(!(page_directory[pde]&PTE_P))page_directory[pde]=phys(demand_table)|PTE_P|PTE_W;
+ uint32_t*pt=page_table();
+ uint32_t pte=((TEST_BASE+index*PAGE)>>12)&1023u;if(pt[pte]&PTE_P)die("SWAP PAGE TABLE ENTRY ALREADY PRESENT\r\n");
+ pt[pte]=phys(frame)|PTE_P|PTE_W;__asm__ volatile("invlpg (%0)"::"r"(TEST_BASE+index*PAGE):"memory");
+ pages[index].state=1;pages[index].frame=phys(frame);resident_count++;page_faults++;
+}
+static uint32_t page_checksum(const uint8_t*p){uint32_t h=2166136261u;for(uint32_t i=0;i<PAGE;i++){h^=p[i];h*=16777619u;}return h;}
+static uint32_t value_for(uint32_t i){return 0x53410000u|(i*0x101u+0x37u);}
+static void swap_corruption_test(void){
+ expect(pages[1].state==2u,"CORRUPTION TEST REQUIRES SWAPPED PAGE ONE\\r\\n");
+ uint16_t saved[256],probe[256];
+ uint32_t test_index=1u;uint32_t lba=SWAP_LBA_BASE+test_index*SECTORS_PER_PAGE;
+ expect(ata_sector(lba,saved,0),"CORRUPTION TEST INITIAL READ FAILED\\r\\n");
+ for(uint32_t i=0;i<256;i++){probe[i]=saved[i];}
+ probe[19]^=0x0040u;
+ expect(ata_sector(lba,probe,1),"CORRUPTION TEST INJECTION WRITE FAILED\\r\\n");
+ uint32_t*tmp=alloc_frame();expect(tmp!=0,"CORRUPTION TEST FRAME ALLOCATION FAILED\\r\\n");
+ expect(!swap_page_in(test_index,tmp),"CORRUPTED SWAP PAGE WAS ACCEPTED\\r\\n");
+ expect(ata_sector(lba,saved,1),"CORRUPTION TEST RESTORE WRITE FAILED\\r\\n");
+ expect(swap_page_in(test_index,tmp),"VALID SWAP PAGE REJECTED AFTER REPAIR\\r\\n");
+ expect(((uint32_t*)tmp)[0]==value_for(test_index)&&((uint32_t*)tmp)[1023]==~value_for(test_index),"REPAIRED SWAP DATA MISMATCH\\r\\n");
+ expect(free_frame(tmp),"CORRUPTION TEST FRAME FREE FAILED\\r\\n");
+ ok("SWAP CHECKSUM DETECTS DISK CORRUPTION AND ACCEPTS REPAIRED PAGE");
+}
+static void metadata_recovery_test(void){
+ expect(pages[1].state==2u&&(swap_meta.valid_mask&(1u<<1)),"METADATA TEST REQUIRES SWAPPED PAGE ONE\\r\\n");
+ uint32_t old_active=meta_active,old_generation=swap_meta.generation,old_checksum=swap_meta.checksums[1];
+ expect(ata_sector(SWAP_META_LBA+old_active,meta_backup,0),"METADATA BACKUP READ FAILED\\r\\n");
+ for(uint32_t i=0;i<256;i++)meta_sector[i]=meta_backup[i];
+ meta_sector[11]^=0x0001u;
+ expect(ata_sector(SWAP_META_LBA+old_active,meta_sector,1),"METADATA CORRUPTION WRITE FAILED\\r\\n");
+ swap_meta.magic=0;
+ expect(metadata_load(),"REDUNDANT METADATA FALLBACK FAILED\\r\\n");
+ expect(meta_active!=(old_active)&&swap_meta.generation<old_generation,"METADATA DID NOT SELECT PREVIOUS VALID GENERATION\\r\\n");
+ expect((swap_meta.valid_mask&(1u<<1))&&swap_meta.checksums[1]==old_checksum,"FALLBACK METADATA LOST SWAP PAGE ONE\\r\\n");
+ expect(ata_sector(SWAP_META_LBA+old_active,meta_backup,1),"METADATA COPY REPAIR WRITE FAILED\\r\\n");
+ swap_meta.magic=0;
+ expect(metadata_load(),"LATEST METADATA RELOAD FAILED\\r\\n");
+ expect(meta_active==old_active&&swap_meta.generation==old_generation&&swap_meta.checksums[1]==old_checksum,"LATEST METADATA GENERATION NOT RESTORED\\r\\n");
+ ok("DUAL-COPY SWAP METADATA RECOVERY AFTER CORRUPTION");
+}
+
+static void simulated_restart_recovery_test(void){
+ for(uint32_t i=0;i<TEST_PAGES;i++){
+  if(pages[i].state==1u){
+   if(!swap_page_out(i))die("RESTART PREPARATION SWAP WRITE FAILED\\r\\n");
+   uint32_t*pt=page_table();uint32_t idx=((TEST_BASE+i*PAGE)>>12)&1023u;
+   uint32_t*frame=(uint32_t*)(uintptr_t)(pt[idx]&~0xFFFu);pt[idx]=0;
+   uint32_t va=TEST_BASE+i*PAGE;__asm__ volatile("invlpg (%0)"::"r"(va):"memory");
+   if(!free_frame(frame))die("RESTART PREPARATION FRAME FREE FAILED\\r\\n");
+   pages[i].state=2;pages[i].frame=0;resident_count--;
+  }
+ }
+ uint32_t generation=swap_meta.generation,before=frame_used;
+ for(uint32_t i=0;i<TEST_PAGES;i++)pages[i].checksum=0;
+ swap_meta.magic=0;swap_meta.generation=0;swap_meta.valid_mask=0;
+ expect(metadata_load(),"RESTART METADATA RELOAD FAILED\\r\\n");
+ expect(swap_meta.generation==generation,"RESTART METADATA GENERATION CHANGED\\r\\n");
+ for(uint32_t i=0;i<TEST_PAGES;i++){
+  expect((swap_meta.valid_mask&(1u<<i))!=0,"RESTART SWAP SLOT MISSING\\r\\n");
+  pages[i].checksum=swap_meta.checksums[i];
+  uint32_t*frame=alloc_frame();expect(frame!=0,"RESTART RECOVERY FRAME ALLOCATION FAILED\\r\\n");
+  expect(swap_page_in(i,frame),"RESTART SWAP PAGE RECOVERY FAILED\\r\\n");
+  expect(((uint32_t*)frame)[0]==value_for(i)&&((uint32_t*)frame)[1023]==~value_for(i),"RESTART RECOVERED PAGE DATA MISMATCH\\r\\n");
+  expect(free_frame(frame),"RESTART RECOVERY FRAME RELEASE FAILED\\r\\n");
+ }
+ expect(frame_used==before,"RESTART RECOVERY LEAKED PHYSICAL FRAMES\\r\\n");
+ expect(resident_count==0u,"RESTART RECOVERY LEFT UNEXPECTED RESIDENT PAGES\\r\\n");
+ ok("SIMULATED COLD-START RECONSTRUCTION FROM DISK METADATA AND SWAP PAGES");
+}
+
+static void swap_slot_stress_test(void){
+ uint32_t expected[TEST_PAGES]={0,0,0,0};
+ for(uint32_t round=0;round<8u;round++){
+  for(uint32_t i=0;i<TEST_PAGES;i++){
+   volatile uint32_t*p=(volatile uint32_t*)(uintptr_t)(TEST_BASE+i*PAGE);
+   expect(p[0]==value_for(i),"STRESS PAGE IDENTITY CORRUPTED\\r\\n");
+   expect(p[10]==expected[i],"STRESS PAGE CONTENT LOST ACROSS EVICTION\\r\\n");
+   uint32_t next=0xA5000000u|(round<<8)|i;
+   p[10]=next;expected[i]=next;
+  }
+ }
+ for(uint32_t i=0;i<TEST_PAGES;i++){
+  volatile uint32_t*p=(volatile uint32_t*)(uintptr_t)(TEST_BASE+i*PAGE);
+  expect(p[10]==expected[i],"STRESS FINAL DATA MISMATCH\\r\\n");
+ }
+ volatile uint32_t*force0=(volatile uint32_t*)(uintptr_t)TEST_BASE;
+ expect(force0[0]==value_for(0),"STRESS FINAL PAGE FAULT FAILED\\r\\n");
+ expect(pages[0].state==1u&&!(swap_meta.valid_mask&1u),"SWAP SLOT NOT RELEASED AFTER PAGE-IN\\r\\n");
+ expect(!swap_release_slot(0),"DUPLICATE SWAP SLOT RELEASE WAS ACCEPTED\\r\\n");
+ expect(swap_slot_reuses>=1u,"SWAP SLOT WAS NOT REUSED AFTER RELEASE\\r\\n");
+ ok("SWAP SLOT RELEASE, DUPLICATE RELEASE REJECTION AND REUSE UNDER REPEATED PRESSURE");
+}
+
+static void swap_validation(void){
+ volatile uint32_t*base=(volatile uint32_t*)(uintptr_t)TEST_BASE;
+ for(uint32_t i=0;i<TEST_PAGES;i++){volatile uint32_t*p=(volatile uint32_t*)(uintptr_t)(TEST_BASE+i*PAGE);p[0]=value_for(i);p[1023]=~value_for(i);}
+ expect(resident_count==RESIDENT_LIMIT&&swap_outs>=2u&&ata_writes>=16u,"SWAP EVICTION DID NOT REACH DISK\r\n");
+ for(uint32_t i=0;i<TEST_PAGES;i++){volatile uint32_t*p=(volatile uint32_t*)(uintptr_t)(TEST_BASE+i*PAGE);expect(p[0]==value_for(i),"SWAP RESTORE FIRST WORD MISMATCH\r\n");expect(p[1023]==~value_for(i),"SWAP RESTORE LAST WORD MISMATCH\r\n");}
+ expect(resident_count==RESIDENT_LIMIT&&swap_ins>=2u&&ata_reads>=16u,"SWAP-IN RESTORE COUNTERS INVALID\r\n");
+ expect(page_faults>=6u&&frame_used==RESIDENT_LIMIT,"RESIDENT FRAME LIMIT VIOLATED\r\n");
+ expect(base[0]==value_for(0),"FINAL SWAP DATA VERIFY FAILED\r\n");
+ swap_slot_stress_test();
+ swap_corruption_test();
+ metadata_recovery_test();
+ simulated_restart_recovery_test();
+ ok("ATA SWAP EVICTION AND PAGE-IN RESTORE WITH DATA INTEGRITY");
+ say("SWAP COUNTS: OUT=");if(swap_outs>=2u)say("VERIFIED ");else die("SWAP OUT COUNT INVALID\r\n");
+ say("IN=");if(swap_ins>=2u)say("VERIFIED\r\n");else die("SWAP IN COUNT INVALID\r\n");
+ say("RESIDENT PAGE LIMIT: 2\r\n");
+}
+static void address_space_isolation_test(void){
+ expect(frame_used==0u&&resident_count==0u,"ADDRESS SPACE TEST REQUIRES CLEAN FRAME POOL\\r\\n");
+ uint32_t pde=TEST_BASE>>22,idx=(TEST_BASE>>12)&1023u;
+ uint32_t*original_pt=page_table();
+ expect((page_directory[pde]&PTE_P)!=0,"ORIGINAL ADDRESS SPACE PDE MISSING\\r\\n");
+ for(uint32_t i=0;i<PDE_COUNT;i++)alternate_page_directory[i]=page_directory[i];
+ for(uint32_t i=0;i<PDE_COUNT;i++)alternate_demand_table[i]=0;
+ alternate_page_directory[pde]=phys(alternate_demand_table)|PTE_P|PTE_W;
+ uint32_t*original_frame=alloc_frame();uint32_t*alternate_frame=alloc_frame();
+ expect(original_frame&&alternate_frame&&original_frame!=alternate_frame,"ADDRESS SPACE FRAME ALLOCATION FAILED\\r\\n");
+ original_pt[idx]=phys(original_frame)|PTE_P|PTE_W;
+ alternate_demand_table[idx]=phys(alternate_frame)|PTE_P|PTE_W;
+ __asm__ volatile("invlpg (%0)"::"r"(TEST_BASE):"memory");
+ uint32_t alt_cr3=phys(alternate_page_directory),orig_cr3=phys(page_directory);
+ __asm__ volatile("mov %0,%%cr3"::"r"(alt_cr3):"memory");
+ volatile uint32_t*shared_va=(volatile uint32_t*)(uintptr_t)TEST_BASE;
+ *shared_va=0xA17E0001u;
+ expect(*shared_va==0xA17E0001u,"ALTERNATE ADDRESS SPACE WRITE FAILED\\r\\n");
+ __asm__ volatile("mov %0,%%cr3"::"r"(orig_cr3):"memory");
+ *shared_va=0x0A1B0002u;
+ expect(*shared_va==0x0A1B0002u,"ORIGINAL ADDRESS SPACE WRITE FAILED\\r\\n");
+ __asm__ volatile("mov %0,%%cr3"::"r"(alt_cr3):"memory");
+ expect(*shared_va==0xA17E0001u,"ALTERNATE ADDRESS SPACE DATA LEAKED\\r\\n");
+ __asm__ volatile("mov %0,%%cr3"::"r"(orig_cr3):"memory");
+ expect(*shared_va==0x0A1B0002u,"ORIGINAL ADDRESS SPACE DATA LEAKED\\r\\n");
+ alternate_demand_table[idx]=0;original_pt[idx]=0;
+ __asm__ volatile("mov %0,%%cr3"::"r"(alt_cr3):"memory");
+ __asm__ volatile("invlpg (%0)"::"r"(TEST_BASE):"memory");
+ __asm__ volatile("mov %0,%%cr3"::"r"(orig_cr3):"memory");
+ __asm__ volatile("invlpg (%0)"::"r"(TEST_BASE):"memory");
+ expect(free_frame(alternate_frame)&&free_frame(original_frame),"ADDRESS SPACE FRAME RELEASE FAILED\\r\\n");
+ expect(frame_used==0u,"ADDRESS SPACE TEST LEAKED FRAMES\\r\\n");
+ ok("INDEPENDENT ADDRESS SPACES, SAME VIRTUAL ADDRESS AND PRIVATE DATA");
+}
+
+static void pic_timer_init(void){
+ outb(0x20,0x11);outb(0xA0,0x11);
+ outb(0x21,0x20);outb(0xA1,0x28);
+ outb(0x21,0x04);outb(0xA1,0x02);
+ outb(0x21,0x01);outb(0xA1,0x01);
+ outb(0x21,0xFE);outb(0xA1,0xFF);
+ uint16_t divisor=(uint16_t)(1193182u/100u);
+ outb(0x43,0x36);outb(0x40,(uint8_t)divisor);outb(0x40,(uint8_t)(divisor>>8));
+}
+void timer_irq_handler(TaskFrame*frame){
+ if(!scheduler_active){timer_ticks++;outb(0x20,0x20);return;}
+ task_frames[scheduler_current]=*frame;
+ uint32_t next=scheduler_current^1u;
+ timer_ticks++;
+ if(task_exited[next]){
+  post_exit_ticks++;
+  outb(0x20,0x20);
+  return;
+ }
+ uint32_t next_cr3=task_cr3[next];
+ __asm__ volatile("mov %0,%%cr3"::"r"(next_cr3):"memory");
+ *frame=task_frames[next];
+ scheduler_current=next;
+ outb(0x20,0x20);
+}
+
+static void tss_init(void){
+ for(uint32_t i=0;i<sizeof(tss);i++)((uint8_t*)&tss)[i]=0;
+ tss.ss0=0x10;tss.esp0=(uint32_t)(uintptr_t)&kernel_stack_top;tss.iomap=sizeof(tss);
+ uint32_t base=(uint32_t)(uintptr_t)&tss,limit=sizeof(tss)-1u;
+ uint64_t d=(uint64_t)(limit&0xFFFFu)|((uint64_t)(base&0xFFFFFFu)<<16)|((uint64_t)0x89u<<40)|((uint64_t)((limit>>16)&15u)<<48)|((uint64_t)((base>>24)&0xFFu)<<56);
+ gdt_tss_descriptor=d;
+ uint16_t sel=0x28;__asm__ volatile("ltr %0"::"r"(sel):"memory");
+}
+static void task_address_spaces_init(void){
+ for(uint32_t t=0;t<2u;t++){
+  for(uint32_t i=0;i<PDE_COUNT;i++)task_page_directories[t][i]=page_directory[i];
+  for(uint32_t p=0;p<4u;p++){
+   for(uint32_t i=0;i<PDE_COUNT;i++)task_identity_tables[t][p][i]=identity_tables[p][i]&~PTE_U;
+   task_page_directories[t][p]=phys(task_identity_tables[t][p])|(page_directory[p]&0xFFFu&~PTE_U);
+  }
+  task_cr3[t]=phys(task_page_directories[t]);
+ }
+}
+static void allow_task_user_page(uint32_t task,uint32_t address){
+ uint32_t pde=address>>22,index=(address>>12)&1023u;
+ expect(task<2u&&pde<4u,"TASK USER PAGE OUTSIDE IDENTITY MAP\r\n");
+ task_identity_tables[task][pde][index]|=PTE_U;
+ task_page_directories[task][pde]|=PTE_U;
+}
+
+__attribute__((noreturn)) static void enter_user_mode(uint32_t ip,uint32_t sp){
+ __asm__ volatile("pushl $0x23; pushl %0; pushfl; popl %%eax; orl $0x200,%%eax; pushl %%eax; pushl $0x1B; pushl %1; iret"::"r"(sp),"r"(ip):"eax","memory");
+ __builtin_unreachable();
+}
+
+void invalid_tss_handler(uint32_t error,uint32_t*eip){(void)error;(void)eip;die("INVALID TSS FAULT DURING RING3 TRANSITION\\r\\n");}
+void segment_not_present_handler(uint32_t error,uint32_t*eip){(void)error;(void)eip;die("SEGMENT NOT PRESENT DURING RING3 TRANSITION\\r\\n");}
+void stack_segment_handler(uint32_t error,uint32_t*eip){(void)error;(void)eip;die("STACK SEGMENT FAULT DURING RING3 TRANSITION\\r\\n");}
+
+void general_protection_handler(uint32_t error,uint32_t*saved_eip){
+ (void)saved_eip;say("GENERAL PROTECTION HANDLER error=");say_hex(error);say("\\r\\n");die("GENERAL PROTECTION FAULT DURING RING3 TRANSITION\\r\\n");
+}
+void double_fault_handler(uint32_t error,uint32_t*saved_eip){
+ (void)saved_eip;uint32_t cr2;__asm__ volatile("mov %%cr2,%0":"=r"(cr2));say("DOUBLE FAULT error=");say_hex(error);say(" cr2=");say_hex(cr2);say(" esp0=");say_hex(tss.esp0);say(" ss0=");say_hex(tss.ss0);say(" tss_size=");say_hex(sizeof(tss));say("\\r\\n");die("DOUBLE FAULT DURING RING3 TRANSITION\\r\\n");
+}
+
+static uint32_t file_checksum(const uint8_t*p,uint32_t n){uint32_t h=2166136261u;for(uint32_t i=0;i<n;i++){h^=p[i];h*=16777619u;}return h;}
+static uint32_t file_header_checksum(const FileMeta*m){const uint8_t*p=(const uint8_t*)m;uint32_t h=2166136261u;for(uint32_t i=0;i<24u;i++){h^=p[i];h*=16777619u;}return h;}
+static int file_meta_valid(const FileMeta*m,uint32_t owner){return m->magic==FILE_MAGIC&&m->version==FILE_VERSION&&m->owner==owner&&m->length>0u&&m->length<=512u&&m->header_checksum==file_header_checksum(m);}
+static int file_meta_load(uint32_t owner,FileMeta*out,uint32_t*active){
+ if(owner>=2u)return 0;
+ int ra=ata_sector(FILE_META_BASE+owner*2u,file_meta_a,0);
+ int rb=ata_sector(FILE_META_BASE+owner*2u+1u,file_meta_b,0);
+ FileMeta*a=(FileMeta*)file_meta_a;FileMeta*b=(FileMeta*)file_meta_b;
+ int va=ra&&file_meta_valid(a,owner),vb=rb&&file_meta_valid(b,owner);
+ if(va&&vb){if((int32_t)(a->generation-b->generation)>0){*out=*a;*active=0;}else{*out=*b;*active=1;}return 1;}
+ if(va){*out=*a;*active=0;return 1;}
+ if(vb){*out=*b;*active=1;return 1;}
+ return 0;
+}
+static int user_range_valid(uint32_t task,uint32_t address,uint32_t length){
+ if(task>=2u||length>512u)return 0;
+ if(length==0u)return 1;
+ if(address>0xFFFFFFFFu-length)return 0;
+ uint32_t first=address>>12,last=(address+length-1u)>>12;
+ for(uint32_t page=first;page<=last;page++){
+  uint32_t pde=page>>10,index=page&1023u;
+  if(pde>=4u||!(task_page_directories[task][pde]&PTE_U))return 0;
+  uint32_t pte=task_identity_tables[task][pde][index];
+  if((pte&(PTE_P|PTE_U|PTE_W))!=(PTE_P|PTE_U|PTE_W))return 0;
+ }
+ return 1;
+}
+
+static int file_write_user(uint32_t owner,uint32_t src,uint32_t length){
+ if(owner>=2u||length==0u||length>512u||!user_range_valid(owner,src,length))return -1;
+ const uint8_t*user=(const uint8_t*)(uintptr_t)src;
+ for(uint32_t i=0;i<length;i++)file_buffer[i]=user[i];
+ for(uint32_t i=length;i<512u;i++)file_buffer[i]=0;
+ if(!ata_sector(FILE_DATA_BASE+owner,(uint16_t*)file_buffer,1))return -1;
+ FileMeta previous;uint32_t active=1u,generation=0;
+ if(file_meta_load(owner,&previous,&active))generation=previous.generation;
+ file_meta_work.magic=FILE_MAGIC;file_meta_work.version=FILE_VERSION;file_meta_work.owner=owner;
+ file_meta_work.length=length;file_meta_work.data_checksum=file_checksum(file_buffer,length);
+ file_meta_work.generation=generation+1u;file_meta_work.header_checksum=file_header_checksum(&file_meta_work);
+ uint32_t target=active^1u;
+ if(!ata_sector(FILE_META_BASE+owner*2u+target,(uint16_t*)&file_meta_work,1))return -1;
+ if(!ata_sector(FILE_META_BASE+owner*2u+target,file_meta_check,0))return -1;
+ FileMeta*check=(FileMeta*)file_meta_check;
+ if(!file_meta_valid(check,owner)||check->generation!=file_meta_work.generation)return -1;
+ return (int)length;
+}
+static int file_read_user(uint32_t owner,uint32_t dst,uint32_t length){
+ if(owner>=2u||length==0u||length>512u||!user_range_valid(owner,dst,length))return -1;
+ FileMeta meta;uint32_t active;
+ if(!file_meta_load(owner,&meta,&active)||length>meta.length)return -1;
+ if(!ata_sector(FILE_DATA_BASE+owner,(uint16_t*)file_buffer,0))return -1;
+ if(file_checksum(file_buffer,meta.length)!=meta.data_checksum)return -1;
+ uint8_t*user=(uint8_t*)(uintptr_t)dst;for(uint32_t i=0;i<length;i++)user[i]=file_buffer[i];
+ return (int)length;
+}
+static int file_verify_disk(uint32_t owner,uint32_t expected){
+ FileMeta meta;uint32_t active;
+ if(!file_meta_load(owner,&meta,&active)||meta.length!=4u)return 0;
+ if(!ata_sector(FILE_DATA_BASE+owner,(uint16_t*)file_buffer,0))return 0;
+ if(file_checksum(file_buffer,meta.length)!=meta.data_checksum)return 0;
+ uint32_t value=*(uint32_t*)file_buffer;return value==expected;
+}
+
+void syscall_handler(TaskFrame*frame){
+ uint32_t current=scheduler_current;
+ if(frame->eax==1u){
+  getpid_seen[current]=1u;
+  frame->eax=current;
+  return;
+ }
+ if(frame->eax==3u){
+  uint32_t target=frame->ebx,value=frame->ecx;
+  if(target>=2u||target==current||mailbox_ready[target]){
+   frame->eax=0xFFFFFFFFu;
+   return;
+  }
+  mailbox_value[target]=value;
+  mailbox_ready[target]=1u;
+  ipc_sent[current]=1u;ipc_sent_value[current]=value;
+  frame->eax=0u;
+  return;
+ }
+ if(frame->eax==4u){
+  if(!mailbox_ready[current]){
+   frame->eax=0xFFFFFFFFu;
+   return;
+  }
+  uint32_t value=mailbox_value[current];
+  mailbox_ready[current]=0u;
+  ipc_received[current]=1u;ipc_received_value[current]=value;
+  frame->eax=value;
+  return;
+ }
+ if(frame->eax==5u){
+  uint32_t owner=frame->ebx;
+  if(owner!=current){file_acl_reject[current]++;frame->eax=0xFFFFFFFFu;return;}
+  int n=file_write_user(current,frame->ecx,frame->edx);
+  if(n<0){frame->eax=0xFFFFFFFFu;return;}
+  file_write_ok[current]++;frame->eax=(uint32_t)n;return;
+ }
+ if(frame->eax==6u){
+  uint32_t owner=frame->ebx;
+  if(owner!=current){file_acl_reject[current]++;frame->eax=0xFFFFFFFFu;return;}
+  int n=file_read_user(current,frame->ecx,frame->edx);
+  if(n<0){frame->eax=0xFFFFFFFFu;return;}
+  file_read_ok[current]++;frame->eax=(uint32_t)n;return;
+ }
+ if(frame->eax==2u){
+  task_exit_status[current]=frame->ebx;
+  task_exited[current]=1u;
+  uint32_t next=current^1u;
+  if(task_exited[next]){
+   scheduler_active=0;
+   if(!getpid_seen[0]||!getpid_seen[1])die("GETPID WAS NOT EXECUTED BY BOTH TASKS\r\n");
+   say("TASK EXIT A=");say_hex(task_exit_status[0]);say(" B=");say_hex(task_exit_status[1]);say("\r\n");
+   say("GETPID A=");say_hex(getpid_seen[0]);say(" B=");say_hex(getpid_seen[1]);say("\r\n");
+   say("FILE WRITE A=");say_hex(file_write_ok[0]);say(" B=");say_hex(file_write_ok[1]);say(" READ A=");say_hex(file_read_ok[0]);say(" B=");say_hex(file_read_ok[1]);say("\r\n");
+   say("FILE ACL A=");say_hex(file_acl_reject[0]);say(" B=");say_hex(file_acl_reject[1]);say("\r\n");
+   if(task_exit_status[0]||task_exit_status[1])die("USER TASK REPORTED IPC OR PID FAILURE\r\n");
+   if(!task_fault_seen[0]||!task_fault_seen[1])die("CROSS-TASK MEMORY PROTECTION WAS NOT ENFORCED\r\n");
+   if(!post_exit_ticks)die("SECOND TASK DID NOT CONTINUE AFTER FIRST EXIT\r\n");
+   if(!ipc_sent[0]||!ipc_sent[1]||!ipc_received[0]||!ipc_received[1])die("IPC MESSAGE EXCHANGE INCOMPLETE\r\n");
+   if(file_write_ok[0]!=1u||file_write_ok[1]!=1u||file_read_ok[0]!=1u||file_read_ok[1]!=1u)die("USER FILE SYSCALL COUNTS INVALID\\r\\n");
+   if(!file_acl_reject[0]||!file_acl_reject[1])die("PER-TASK FILE OWNERSHIP WAS NOT ENFORCED\\r\\n");
+   if(!file_verify_disk(0u,0xA11CEu)||!file_verify_disk(1u,0xB0Bu))die("ATA FILE DATA OR METADATA RELOAD FAILED\\r\\n");
+   if(ipc_sent_value[0]!=0xA11CEu||ipc_sent_value[1]!=0xB0Bu||ipc_received_value[0]!=0xB0Bu||ipc_received_value[1]!=0xA11CEu)die("IPC MESSAGE CONTENT MISMATCH\r\n");
+   ok("SYSTEM CALL GETPID RETURNED CORRECT TASK IDS");
+   ok("KERNEL-MEDIATED IPC SEND/RECEIVE BETWEEN ISOLATED TASKS");
+   ok("ATA-BACKED FILE WRITE AND READ THROUGH USER SYSCALLS");
+   ok("PER-TASK FILE OWNERSHIP ENFORCED");
+   ok("FILE DATA AND METADATA RELOADED FROM DISK");
+   ok("BOTH TASKS EXCHANGED DISTINCT MESSAGE VALUES");
+   ok("CROSS-TASK USER WRITES REJECTED BY PAGE PROTECTION");
+   ok("SECOND TASK CONTINUED AFTER FIRST TASK EXITED");
+   ok("SYS_EXIT REAPED BOTH USER TASKS");
+   die("EXPERIMENT 49 RESULT: PASS\r\nEXPERIMENT 49 COMPLETE\r\n");
+  }
+  uint32_t next_cr3=task_cr3[next];
+  __asm__ volatile("mov %0,%%cr3"::"r"(next_cr3):"memory");
+  *frame=task_frames[next];
+  scheduler_current=next;
+  return;
+ }
+ die("UNKNOWN USER SYSTEM CALL\r\n");
+}
+
+static void ring3_test(void){
+ tss_init();
+ pic_timer_init();
+ task_address_spaces_init();
+ allow_task_user_page(0u,(uint32_t)(uintptr_t)task_a_entry);
+ allow_task_user_page(0u,(uint32_t)(uintptr_t)user_stack);
+ allow_task_user_page(0u,(uint32_t)(uintptr_t)&task_a_counter);
+ allow_task_user_page(1u,(uint32_t)(uintptr_t)task_b_entry);
+ allow_task_user_page(1u,(uint32_t)(uintptr_t)user_stack_b);
+ allow_task_user_page(1u,(uint32_t)(uintptr_t)&task_b_counter);
+ task_a_counter=0;task_b_counter=0;task_fault_seen[0]=0;task_fault_seen[1]=0;task_exited[0]=0;task_exited[1]=0;task_exit_status[0]=0;task_exit_status[1]=0;getpid_seen[0]=0;getpid_seen[1]=0;post_exit_ticks=0;mailbox_ready[0]=0;mailbox_ready[1]=0;mailbox_value[0]=0;mailbox_value[1]=0;ipc_sent[0]=0;ipc_sent[1]=0;ipc_received[0]=0;ipc_received[1]=0;ipc_sent_value[0]=0;ipc_sent_value[1]=0;ipc_received_value[0]=0;ipc_received_value[1]=0;file_write_ok[0]=file_write_ok[1]=0;file_read_ok[0]=file_read_ok[1]=0;file_acl_reject[0]=file_acl_reject[1]=0;
+ timer_ticks=0;scheduler_current=0;scheduler_active=1;
+ for(uint32_t i=0;i<sizeof(TaskFrame)/4u;i++)((uint32_t*)&task_frames[0])[i]=0;
+ for(uint32_t i=0;i<sizeof(TaskFrame)/4u;i++)((uint32_t*)&task_frames[1])[i]=0;
+ task_frames[1].gs=0x23;task_frames[1].fs=0x23;task_frames[1].es=0x23;task_frames[1].ds=0x23;
+ task_frames[1].eip=(uint32_t)(uintptr_t)task_b_entry;task_frames[1].cs=0x1B;task_frames[1].eflags=0x202;
+ task_frames[1].user_esp=(uint32_t)(uintptr_t)(user_stack_b+PAGE);task_frames[1].ss=0x23;
+ uint32_t cr3=task_cr3[0];__asm__ volatile("mov %0,%%cr3"::"r"(cr3):"memory");
+ ok("TWO TASK-SPECIFIC PAGE DIRECTORIES AND USER PERMISSIONS INITIALIZED");
+ ok("TSS, USER TASK STACKS AND TIMER SCHEDULER INITIALIZED");
+ say("STARTING ISOLATED RING3 TASKS WITH TIMER PREEMPTION\r\n");
+ enter_user_mode((uint32_t)(uintptr_t)task_a_entry,(uint32_t)(uintptr_t)(user_stack+PAGE));
+}
+
+void kernel_main(void){
+ outb(COM+1,0);outb(COM+3,0x80);outb(COM,3);outb(COM+1,0);outb(COM+3,3);outb(COM+2,0xC7);outb(COM+4,0x0B);
+ say("SANAD EXPERIMENT 49: ATA FILE SYSCALLS AND PROCESS IPC\\r\\n");
+ expect(metadata_load(),"SWAP METADATA INITIALIZATION FAILED\\r\\n");
+ ok("DUAL-COPY SWAP METADATA INITIALIZATION");
+ paging_init();ok("PAGING AND PAGE FAULT HANDLER INITIALIZATION");
+ swap_validation();
+ address_space_isolation_test();
+ int cold_a=file_verify_disk(0u,0xA11CEu);
+ int cold_b=file_verify_disk(1u,0xB0Bu);
+ if(cold_a&&cold_b){
+  ok("COLD REBOOT RECONSTRUCTED BOTH PRIVATE FILES FROM ATA");
+  ok("COLD-START FILE DATA AND METADATA CHECKSUMS VERIFIED");
+  die("EXPERIMENT 49 RESULT: PASS\r\nEXPERIMENT 49 COMPLETE\r\n");
+ }
+ if(cold_a||cold_b)die("PARTIAL COLD-BOOT FILE STATE DETECTED\r\n");
+ ring3_test();
+ say("ATA SWAP SECTOR WRITES: ");if(ata_writes>=16u)say("PASS\r\n");else die("ATA SWAP WRITE COUNT FAILED\r\n");
+ say("ATA SWAP SECTOR READS: ");if(ata_reads>=16u)say("PASS\r\n");else die("ATA SWAP READ COUNT FAILED\r\n");
+ say("EXPERIMENT 49 RESULT: PASS\r\n");die("EXPERIMENT 49 COMPLETE\r\n");
+}
