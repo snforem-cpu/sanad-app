@@ -320,13 +320,18 @@ static void address_space_isolation_test(void){
 }
 
 static void pic_timer_init(void){
+ __asm__ volatile("cli":::"memory");
+ /* Mask both PICs before changing vector offsets; discard any BIOS-era pending IRQ. */
+ outb(0x21,0xFF);outb(0xA1,0xFF);
  outb(0x20,0x11);outb(0xA0,0x11);
  outb(0x21,0x20);outb(0xA1,0x28);
  outb(0x21,0x04);outb(0xA1,0x02);
  outb(0x21,0x01);outb(0xA1,0x01);
- outb(0x21,0xFE);outb(0xA1,0xFF);
+ outb(0x20,0x20);outb(0xA0,0x20);
  uint16_t divisor=(uint16_t)(1193182u/100u);
  outb(0x43,0x36);outb(0x40,(uint8_t)divisor);outb(0x40,(uint8_t)(divisor>>8));
+ /* Only IRQ0 is enabled, after IDT vector 0x20 has been installed. */
+ outb(0xA1,0xFF);outb(0x21,0xFE);
 }
 void timer_irq_handler(void){timer_ticks++;outb(0x20,0x20);}
 
@@ -385,6 +390,7 @@ static void ring3_test(void){
 }
 
 void kernel_main(void){
+ __asm__ volatile("cli":::"memory");
  outb(COM+1,0);outb(COM+3,0x80);outb(COM,3);outb(COM+1,0);outb(COM+3,3);outb(COM+2,0xC7);outb(COM+4,0x0B);
  say("SANAD EXPERIMENT 43: USER MODE, PROTECTION AND SYSCALL\\r\\n");
  expect(metadata_load(),"SWAP METADATA INITIALIZATION FAILED\\r\\n");
