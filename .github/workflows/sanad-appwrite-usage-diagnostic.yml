@@ -1,0 +1,48 @@
+name: SANAD Appwrite Usage Diagnostic
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/sanad-appwrite-usage-diagnostic.yml"
+      - "scripts/read-appwrite-usage.mjs"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sanad-appwrite-usage-diagnostic
+  cancel-in-progress: false
+
+jobs:
+  usage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read Appwrite usage metrics (read-only)
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          APPWRITE_PROJECT_ID: 6b2d2fbc00318dc7526e
+          APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
+        run: node scripts/read-appwrite-usage.mjs
+      - name: Publish diagnostic report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanad-appwrite-usage-report
+          path: appwrite-usage-report/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Add report to workflow summary
+        if: always()
+        run: |
+          if [ -f appwrite-usage-report/report.md ]; then
+            cat appwrite-usage-report/report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No report file was produced. Check the preceding step logs." >> "$GITHUB_STEP_SUMMARY"
+          fi
