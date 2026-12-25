@@ -41,7 +41,7 @@ static uint32_t demand_table[PDE_COUNT] __attribute__((aligned(PAGE)));
 static uint8_t frame_pool[POOL_PAGES][PAGE] __attribute__((aligned(PAGE)));
 static uint32_t frame_bitmap,frame_used,resident_count,victim_cursor;
 static PageMeta pages[TEST_PAGES];
-static uint32_t page_faults,swap_outs,swap_ins,ata_reads,ata_writes;
+static uint32_t page_faults,swap_outs,swap_ins,ata_reads,ata_writes,ata_fail_stage,ata_fail_status,ata_fail_sector;
 extern void page_fault_stub(void);
 
 static void set_gate(uint32_t n,void(*fn)(void)){uint32_t a=(uint32_t)(uintptr_t)fn;idt[n].off_lo=(uint16_t)a;idt[n].selector=0x08;idt[n].zero=0;idt[n].flags=0x8E;idt[n].off_hi=(uint16_t)(a>>16);}
@@ -54,12 +54,12 @@ static int ata_wait(int drq){for(uint32_t i=0;i<1000000u;i++){uint8_t s=inb(ATA_
 static int ata_sector(uint32_t lba,uint16_t*buffer,int wr){
  outb(ATA_DRIVE,(uint8_t)(0xE0u|((lba>>24)&15u)));
  for(volatile int d=0;d<10000;d++){}
- if(!ata_wait(0))return 0;
+ if(!ata_wait(0)){ata_fail_stage=1;ata_fail_status=inb(ATA_STATUS);ata_fail_sector=lba;return 0;}
  outb(ATA_COUNT,1);outb(ATA_LBA0,(uint8_t)lba);outb(ATA_LBA1,(uint8_t)(lba>>8));outb(ATA_LBA2,(uint8_t)(lba>>16));outb(ATA_COMMAND,wr?0x30:0x20);
- if(!ata_wait(1))return 0;
+ if(!ata_wait(1)){ata_fail_stage=2;ata_fail_status=inb(ATA_STATUS);ata_fail_sector=lba;return 0;}
  for(uint32_t i=0;i<256;i++){if(wr)outw(ATA_DATA,buffer[i]);else buffer[i]=inw(ATA_DATA);}
- if(!ata_wait(0))return 0;
- if(wr){outb(ATA_COMMAND,0xE7);if(!ata_wait(0))return 0;ata_writes++;}
+ if(!ata_wait(0)){ata_fail_stage=3;ata_fail_status=inb(ATA_STATUS);ata_fail_sector=lba;return 0;}
+ if(wr){outb(ATA_COMMAND,0xE7);if(!ata_wait(0)){ata_fail_stage=4;ata_fail_status=inb(ATA_STATUS);ata_fail_sector=lba;return 0;}ata_writes++;}
  else{ata_reads++;}
  return 1;
 }
@@ -67,7 +67,7 @@ static uint32_t page_checksum(const uint8_t*p);
 static int swap_page_out(uint32_t index){
  if(index>=TEST_PAGES||pages[index].state!=1u||!pages[index].frame)return 0;
  uint8_t*src=(uint8_t*)(uintptr_t)pages[index].frame;uint16_t sector[256];
- for(uint32_t s=0;s<SECTORS_PER_PAGE;s++){uint16_t*words=(uint16_t*)(src+s*512u);for(uint32_t w=0;w<256;w++)sector[w]=words[w];if(!ata_sector(SWAP_LBA_BASE+index*SECTORS_PER_PAGE+s,sector,1))return 0;}
+ for(uint32_t s=0;s<SECTORS_PER_PAGE;s++){uint16_t*words=(uint16_t*)(src+s*512u);for(uint32_t w=0;w<256;w++)sector[w]=words[w];if(!ata_sector(SWAP_LBA_BASE+index*SECTORS_PER_PAGE+s,sector,1)){ata_fail_sector=s;return 0;}}
  pages[index].checksum=page_checksum(src);
  return 1;
 }
