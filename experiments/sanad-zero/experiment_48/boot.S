@@ -200,8 +200,11 @@ task_a_fault_resume:
  int $0x80
  cmp $0,%eax
  jne .Ltask_a_fail
+.Ltask_a_wait:
  mov $4,%eax
  int $0x80
+ cmp $-1,%eax
+ je .Ltask_a_wait
  cmp $0xB0B,%eax
  jne .Ltask_a_fail
  movl $0xA11CE,task_a_counter
@@ -260,8 +263,11 @@ task_b_fault_resume:
  int $0x80
  cmp $0,%eax
  jne .Ltask_b_fail
+.Ltask_b_wait:
  mov $4,%eax
  int $0x80
+ cmp $-1,%eax
+ je .Ltask_b_wait
  cmp $0xA11CE,%eax
  jne .Ltask_b_fail
  movl $0xB0B,task_b_counter
