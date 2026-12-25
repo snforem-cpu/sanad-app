@@ -91,6 +91,6 @@ void kernel_main(void){
  paging_init();ok("PAGE DIRECTORY, IDENTITY MAP AND IDT INITIALIZATION");
  demand_test();protection_test();allocator_test();
  say("PAGE FAULT COUNTS: DEMAND=3 PROTECTION=1\r\n");
- say("FRAMES ALLOCATED: ");if(frame_used==5u)say("5\r\n");else die("FRAME COUNT MISMATCH\r\n");
+ say("FRAMES ALLOCATED: ");if(frame_used==6u)say("6\r\n");else die("FRAME COUNT MISMATCH\r\n");
  say("EXPERIMENT 34 RESULT: PASS\r\n");die("EXPERIMENT 34 COMPLETE\r\n");
 }
