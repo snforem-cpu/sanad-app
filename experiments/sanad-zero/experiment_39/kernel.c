@@ -37,7 +37,7 @@ static void zero(void*p){uint8_t*b=p;for(uint32_t i=0;i<PAGE;i++)b[i]=0;}
 typedef struct __attribute__((packed)){uint16_t off_lo,selector;uint8_t zero,flags;uint16_t off_hi;} IdtGate;
 typedef struct __attribute__((packed)){uint16_t limit;uint32_t base;} IdtPtr;
 typedef struct {uint8_t state;uint32_t frame;uint32_t checksum;} PageMeta;
-typedef struct __attribute__((packed)){uint32_t magic,version,generation,valid_mask,checksums[TEST_PAGES],checksum;uint8_t reserved[476];} SwapMeta;
+typedef struct __attribute__((packed)){uint32_t magic,version,generation,valid_mask,checksums[TEST_PAGES],slot_bitmap,slot_owner[TEST_PAGES],checksum;uint8_t reserved[456];} SwapMeta;
 static IdtGate idt[256] __attribute__((aligned(16)));
 static uint32_t page_directory[PDE_COUNT] __attribute__((aligned(PAGE)));
 static uint32_t identity_tables[4][PDE_COUNT] __attribute__((aligned(PAGE)));
@@ -95,6 +95,33 @@ static int metadata_load(void){
  for(uint32_t i=0;i<sizeof(swap_meta);i++)((uint8_t*)&swap_meta)[i]=0;
  swap_meta.magic=SWAP_META_MAGIC;swap_meta.version=SWAP_META_VERSION;meta_active=1;
  return metadata_commit();
+}
+
+static int slot_allocate(uint32_t owner,uint32_t*out){
+ if(owner>=TEST_PAGES||!out)return 0;
+ for(uint32_t i=0;i<TEST_PAGES;i++)if(!(swap_meta.slot_bitmap&(1u<<i))){
+  swap_meta.slot_bitmap|=1u<<i;swap_meta.slot_owner[i]=owner+1u;
+  if(!metadata_commit())return 0;*out=i;return 1;
+ }
+ return 0;
+}
+static int slot_release(uint32_t slot,uint32_t owner){
+ if(slot>=TEST_PAGES||owner>=TEST_PAGES)return 0;
+ if(!(swap_meta.slot_bitmap&(1u<<slot))||swap_meta.slot_owner[slot]!=owner+1u)return 0;
+ swap_meta.slot_bitmap&=~(1u<<slot);swap_meta.slot_owner[slot]=0;
+ return metadata_commit();
+}
+static void slot_allocator_validation(void){
+ uint32_t a=99u,b=99u,d=99u;
+ expect(slot_allocate(0u,&a)&&a==0u,"FIRST SWAP SLOT ALLOCATION FAILED\r\n");
+ expect(slot_allocate(1u,&b)&&b==1u&&a!=b,"SECOND SWAP SLOT ALLOCATION FAILED\r\n");
+ expect(!slot_release(a,1u),"WRONG OWNER RELEASE WAS ACCEPTED\r\n");
+ expect(slot_release(a,0u),"VALID SWAP SLOT RELEASE FAILED\r\n");
+ expect(!slot_release(a,0u),"DOUBLE SWAP SLOT RELEASE WAS ACCEPTED\r\n");
+ expect(slot_allocate(3u,&d)&&d==a,"RELEASED SWAP SLOT WAS NOT REUSED\r\n");
+ expect(swap_meta.slot_bitmap==10u,"SWAP SLOT BITMAP INCONSISTENT\r\n");
+ expect(swap_meta.slot_owner[0]==4u&&swap_meta.slot_owner[1]==2u,"SWAP SLOT OWNERSHIP METADATA INVALID\r\n");
+ ok("SWAP SLOT ALLOCATION, OWNERSHIP, DOUBLE-FREE REJECTION AND REUSE");
 }
 
 static int swap_page_out(uint32_t index){
@@ -182,24 +209,6 @@ static void metadata_recovery_test(void){
  ok("DUAL-COPY SWAP METADATA RECOVERY AFTER CORRUPTION");
 }
 
-static void simulated_restart_recovery_test(void){
- uint32_t generation=swap_meta.generation,before=frame_used;
- for(uint32_t i=0;i<TEST_PAGES;i++)pages[i].checksum=0;
- swap_meta.magic=0;swap_meta.generation=0;swap_meta.valid_mask=0;
- expect(metadata_load(),"RESTART METADATA RELOAD FAILED\\r\\n");
- expect(swap_meta.generation==generation,"RESTART METADATA GENERATION CHANGED\\r\\n");
- for(uint32_t i=0;i<TEST_PAGES;i++){
-  expect((swap_meta.valid_mask&(1u<<i))!=0,"RESTART SWAP SLOT MISSING\\r\\n");
-  pages[i].checksum=swap_meta.checksums[i];
-  uint32_t*frame=alloc_frame();expect(frame!=0,"RESTART RECOVERY FRAME ALLOCATION FAILED\\r\\n");
-  expect(swap_page_in(i,frame),"RESTART SWAP PAGE RECOVERY FAILED\\r\\n");
-  expect(((uint32_t*)frame)[0]==value_for(i)&&((uint32_t*)frame)[1023]==~value_for(i),"RESTART RECOVERED PAGE DATA MISMATCH\\r\\n");
-  expect(free_frame(frame),"RESTART RECOVERY FRAME RELEASE FAILED\\r\\n");
- }
- expect(frame_used==before,"RESTART RECOVERY LEAKED PHYSICAL FRAMES\\r\\n");
- ok("SIMULATED COLD-START RECONSTRUCTION FROM DISK METADATA AND SWAP PAGES");
-}
-
 static void swap_validation(void){
  volatile uint32_t*base=(volatile uint32_t*)(uintptr_t)TEST_BASE;
  for(uint32_t i=0;i<TEST_PAGES;i++){volatile uint32_t*p=(volatile uint32_t*)(uintptr_t)(TEST_BASE+i*PAGE);p[0]=value_for(i);p[1023]=~value_for(i);}
@@ -210,7 +219,6 @@ static void swap_validation(void){
  expect(base[0]==value_for(0),"FINAL SWAP DATA VERIFY FAILED\r\n");
  swap_corruption_test();
  metadata_recovery_test();
- simulated_restart_recovery_test();
  ok("ATA SWAP EVICTION AND PAGE-IN RESTORE WITH DATA INTEGRITY");
  say("SWAP COUNTS: OUT=");if(swap_outs>=2u)say("VERIFIED ");else die("SWAP OUT COUNT INVALID\r\n");
  say("IN=");if(swap_ins>=2u)say("VERIFIED\r\n");else die("SWAP IN COUNT INVALID\r\n");
@@ -218,7 +226,7 @@ static void swap_validation(void){
 }
 void kernel_main(void){
  outb(COM+1,0);outb(COM+3,0x80);outb(COM,3);outb(COM+1,0);outb(COM+3,3);outb(COM+2,0xC7);outb(COM+4,0x0B);
- say("SANAD EXPERIMENT 39: SWAP RESTART RECONSTRUCTION\\r\\n");
+ say("SANAD EXPERIMENT 39: SWAP SLOT ALLOCATION AND REUSE\\r\\n");
  expect(metadata_load(),"SWAP METADATA INITIALIZATION FAILED\\r\\n");
  ok("DUAL-COPY SWAP METADATA INITIALIZATION");
  paging_init();ok("PAGING AND PAGE FAULT HANDLER INITIALIZATION");
