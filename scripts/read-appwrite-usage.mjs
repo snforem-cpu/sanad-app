@@ -53,33 +53,42 @@ const gaugeMetrics = [
 ];
 
 async function readUsage(kind, metrics, startAt, endAt) {
-  const url = new URL(`${endpoint}/usage/${kind}`);
-  for (const metric of metrics) url.searchParams.append("metrics[]", metric);
-  url.searchParams.set("startAt", startAt.toISOString());
-  url.searchParams.set("endAt", endAt.toISOString());
-  url.searchParams.set("limit", "5000");
-  url.searchParams.set("orderDir", "asc");
-
-  const response = await fetch(url, {
-    headers: {
-      "X-Appwrite-Project": projectId,
-      "X-Appwrite-Key": apiKey,
-      "Content-Type": "application/json"
-    }
-  });
-
-  const bodyText = await response.text();
-  let body;
-  try { body = JSON.parse(bodyText); }
-  catch { body = { message: bodyText.slice(0, 1000) }; }
-
-  if (!response.ok) {
-    const message = body?.message || body?.type || `HTTP ${response.status}`;
-    throw new Error(`Appwrite usage/${kind} returned ${response.status}: ${message}`);
+  // Appwrite accepts at most 10 metric names per usage API request.
+  const batches = [];
+  for (let index = 0; index < metrics.length; index += 10) {
+    batches.push(metrics.slice(index, index + 10));
   }
-  return body;
-}
 
+  const results = await Promise.all(batches.map(async (batch) => {
+    const url = new URL(`${endpoint}/usage/${kind}`);
+    for (const metric of batch) url.searchParams.append("metrics[]", metric);
+    url.searchParams.set("startAt", startAt.toISOString());
+    url.searchParams.set("endAt", endAt.toISOString());
+    url.searchParams.set("limit", "5000");
+    url.searchParams.set("orderDir", "asc");
+
+    const response = await fetch(url, {
+      headers: {
+        "X-Appwrite-Project": projectId,
+        "X-Appwrite-Key": apiKey,
+        "Content-Type": "application/json"
+      }
+    });
+
+    const bodyText = await response.text();
+    let body;
+    try { body = JSON.parse(bodyText); }
+    catch { body = { message: bodyText.slice(0, 1000) }; }
+
+    if (!response.ok) {
+      const message = body?.message || body?.type || `HTTP ${response.status}`;
+      throw new Error(`Appwrite usage/${kind} returned ${response.status}: ${message}`);
+    }
+    return body;
+  }));
+
+  return { metrics: results.flatMap((result) => result?.metrics || []) };
+}
 function aggregate(payload, gauge = false) {
   const result = {};
   for (const metric of payload?.metrics || []) {
