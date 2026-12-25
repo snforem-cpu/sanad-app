@@ -1,7 +1,6 @@
 #include <stdint.h>
 
 #define COM1 0x3F8
-#define DEBUG_EXIT 0xF4
 
 static inline void outb(uint16_t port, uint8_t value) {
     __asm__ volatile ("outb %0, %1" : : "a"(value), "Nd"(port));
@@ -38,6 +37,6 @@ void kernel_main(void) {
     serial_write("HOST OS SERVICES: NOT USED BY GUEST KERNEL\r\n");
     serial_write("VIRTUAL HARDWARE: QEMU; PHYSICAL HOST: GITHUB RUNNER\r\n");
     serial_write("KERNEL SELF-TEST: PASS\r\n");
-    __asm__ volatile ("outl %0, %1" : : "a"(0x10u), "Nd"((uint16_t)DEBUG_EXIT));
+    serial_write("KERNEL IDLE: HALT LOOP ENTERED\r\n");
     for (;;) __asm__ volatile ("cli; hlt");
 }
