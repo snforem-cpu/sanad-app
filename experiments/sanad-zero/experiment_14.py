@@ -78,6 +78,8 @@ class Peer:
         return key in self.store
 
     def receive(self, packet, known_peers):
+        if not self.online:
+            return False
         if not valid_operation(packet):
             self.rejected += 1
             return False
@@ -123,10 +125,16 @@ def main():
     peer_ids = [f"peer-{i:02d}" for i in range(PEER_COUNT)]
     peers = {peer_id: Peer(peer_id) for peer_id in peer_ids}
 
-    # Independent devices create local-first operations without a central writer.
+    # Two peers start offline. The other ten continue without a coordinator.
+    offline_ids = {"peer-02", "peer-09"}
+    for peer_id in offline_ids:
+        peers[peer_id].online = False
+    online_ids = [p for p in peer_ids if peers[p].online]
+
+    # Independent online devices create local-first operations.
     packets = []
     for index in range(OP_COUNT):
-        actor = peer_ids[index % PEER_COUNT]
+        actor = online_ids[index % len(online_ids)]
         entity_type = ("profile", "post", "comment", "like")[index % 4]
         key = f"{entity_type}:{index % 48:03d}"
         value = {
@@ -138,33 +146,33 @@ def main():
 
     # Route each operation to its deterministic replica set.
     delivered = 0
-    for packet in packets:
+    for index, packet in enumerate(packets):
         key = packet["body"]["entity_key"]
-        for holder in replica_peers(key, peer_ids):
+        online_holders = [h for h in replica_peers(key, peer_ids) if peers[h].online]
+        # Deliberately drop one replica delivery periodically to test anti-entropy.
+        drop_one = (index % 7 == 0 and len(online_holders) > 1)
+        for holder_index, holder in enumerate(online_holders):
+            if drop_one and holder_index == 0:
+                continue
             if peers[holder].receive(packet, peer_ids):
                 delivered += 1
 
-    # Duplicate and integrity-negative tests.
+    # Duplicate and integrity-negative tests on online replica holders only.
     for packet in packets[:30]:
         for holder in replica_peers(packet["body"]["entity_key"], peer_ids):
-            peers[holder].receive(packet, peer_ids)
+            if peers[holder].online:
+                peers[holder].receive(packet, peer_ids)
 
     tampered = json.loads(json.dumps(packets[0]))
     tampered["body"]["value"]["text"] = "tampered"
     tamper_rejections_before = sum(p.rejected for p in peers.values())
-    for holder in replica_peers(tampered["body"]["entity_key"], peer_ids):
+    tamper_targets = [h for h in replica_peers(tampered["body"]["entity_key"], peer_ids) if peers[h].online]
+    for holder in tamper_targets:
         peers[holder].receive(tampered, peer_ids)
     tamper_rejections = sum(p.rejected for p in peers.values()) - tamper_rejections_before
-    assert tamper_rejections == REPLICATION_FACTOR
+    assert tamper_rejections == len(tamper_targets)
 
-    # Simulate peer churn: two devices disappear; replicas on the remaining
-    # devices must keep every entity available.
-    offline_ids = {"peer-02", "peer-09"}
-    for peer_id in offline_ids:
-        peers[peer_id].online = False
-    online_ids = [p for p in peer_ids if peers[p].online]
-
-    pre_recovery = all_replica_operations(peers)
+    # The online replica holders must retain each shard while two peers are away.
     unavailable = [
         key for key in {p["body"]["entity_key"] for p in packets}
         if not any(holder in online_ids for holder in replica_peers(key, peer_ids))
@@ -235,7 +243,7 @@ def main():
     print(f"Operations created locally: {OP_COUNT}")
     print(f"Initial replica deliveries: {delivered}")
     print(f"Duplicate deliveries ignored: {sum(p.duplicates for p in peers.values())}")
-    print(f"Tampered packets rejected: {tamper_rejections}")
+    print(f"Tampered packets rejected: {tamper_rejections}/{len(tamper_targets)} online targets")
     print(f"Offline peers during churn: {len(offline_ids)}")
     print(f"Online peers retained all shard data: {not unavailable}")
     print(f"Gossip deliveries: {gossip_deliveries}")
@@ -243,11 +251,13 @@ def main():
     print(f"Shard replica groups converged: {converged_keys}/{len(keys)}")
     print(f"Unique operations retained: {unique_count}")
     print(f"Local-first isolated write: {'PASS' if local_first_pass else 'FAIL'}")
-    print(f"Integrity: {'PASS' if unique_count == OP_COUNT and tamper_rejections == REPLICATION_FACTOR else 'FAIL'}")
+    print(f"Integrity: {'PASS' if unique_count == OP_COUNT and tamper_rejections == len(tamper_targets) else 'FAIL'}")
     print(f"Elapsed: {elapsed:.4f}s")
     assert local_first_pass
     assert converged_keys == len(keys)
-    assert tamper_rejections == REPLICATION_FACTOR
+    assert tamper_rejections == len(tamper_targets)
+    assert gossip_deliveries > 0
+    assert recovery_deliveries > 0
     print("RESULT: PASS")
 
 
