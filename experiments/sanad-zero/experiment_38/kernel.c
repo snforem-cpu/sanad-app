@@ -199,7 +199,9 @@ static void swap_validation(void){
 }
 void kernel_main(void){
  outb(COM+1,0);outb(COM+3,0x80);outb(COM,3);outb(COM+1,0);outb(COM+3,3);outb(COM+2,0xC7);outb(COM+4,0x0B);
- say("SANAD EXPERIMENT 38: CHECKSUMMED ATA SWAP AND CORRUPTION DETECTION\r\n");
+ say("SANAD EXPERIMENT 38: REDUNDANT SWAP METADATA AND RECOVERY\\r\\n");
+ expect(metadata_load(),"SWAP METADATA INITIALIZATION FAILED\\r\\n");
+ ok("DUAL-COPY SWAP METADATA INITIALIZATION");
  paging_init();ok("PAGING AND PAGE FAULT HANDLER INITIALIZATION");
  swap_validation();
  say("ATA SWAP SECTOR WRITES: ");if(ata_writes>=16u)say("PASS\r\n");else die("ATA SWAP WRITE COUNT FAILED\r\n");
