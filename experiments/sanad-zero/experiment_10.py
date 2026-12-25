@@ -3,8 +3,9 @@
 
 Each request is handled by a fresh Python process. It writes one immutable,
 checksummed result artifact and exits. A separate fresh runner reconstructs
-the application state from those artifacts. GitHub Actions supplies the
-temporary compute and artifact storage; this is not a live production API.
+the application state from those artifacts. The workflow uses independent
+short-lived jobs and never starts a resident application server. GitHub Actions
+supplies the temporary compute and artifact storage; this is not a live API.
 """
 from __future__ import annotations
 
