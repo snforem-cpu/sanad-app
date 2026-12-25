@@ -1,0 +1,36 @@
+name: SANAD ZERO Experiment 4
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/**"
+      - ".github/workflows/sanad-zero-experiment-4.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run one-million-event benchmark
+        run: |
+          python -u experiments/sanad-zero/experiment_4.py 2>&1 | tee sanad-zero-results.txt
+
+      - name: Save benchmark report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanad-zero-experiment-4-results
+          path: sanad-zero-results.txt
+          if-no-files-found: ignore
