@@ -1,0 +1,38 @@
+name: SANAD Zero Experiment 23 - Virtual Node Core
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/experiment_23.c"
+      - ".github/workflows/sanad-zero-experiment-23.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  virtual-node:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile strict C runtime
+        run: cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic experiments/sanad-zero/experiment_23.c -o /tmp/sanad-node
+      - name: Create state and terminate creator process
+        run: |
+          /tmp/sanad-node create /tmp/sanad-node.snapshot
+          test -s /tmp/sanad-node.snapshot
+      - name: Restore in a fresh process
+        run: /tmp/sanad-node restore /tmp/sanad-node.snapshot
+      - name: Corrupt snapshot and require rejection
+        run: |
+          cp /tmp/sanad-node.snapshot /tmp/sanad-node-corrupt.snapshot
+          python - <<'PY'
+          p = "/tmp/sanad-node-corrupt.snapshot"
+          b = bytearray(open(p, "rb").read())
+          b[len(b)//2] ^= 0x5a
+          open(p, "wb").write(b)
+          PY
+          /tmp/sanad-node reject /tmp/sanad-node-corrupt.snapshot
+      - name: Final result
+        run: echo "EXPERIMENT 23 RESULT: PASS"
