@@ -29,21 +29,41 @@ gdt_loaded:
  hlt
  jmp 1b
 
+.macro IRQ_ENTER
+ push %ds
+ push %es
+ push %fs
+ push %gs
+ pushal
+ mov $0x10,%ax
+ mov %ax,%ds
+ mov %ax,%es
+ mov %ax,%fs
+ mov %ax,%gs
+.endm
+.macro IRQ_LEAVE
+ popal
+ pop %gs
+ pop %fs
+ pop %es
+ pop %ds
+.endm
+
 .global page_fault_stub
 .global syscall_stub
 .extern syscall_handler
 .extern page_fault_handler
 page_fault_stub:
- pushal
- mov 32(%esp),%eax
+ IRQ_ENTER
+ mov 48(%esp),%eax
  mov %cr2,%ecx
- lea 36(%esp),%edx
+ lea 52(%esp),%edx
  push %edx
  push %eax
  push %ecx
  call page_fault_handler
  add $12,%esp
- popal
+ IRQ_LEAVE
  add $4,%esp
  iret
 
@@ -52,25 +72,25 @@ page_fault_stub:
 .extern general_protection_handler
 .extern double_fault_handler
 general_protection_stub:
- pushal
- mov 32(%esp),%eax
- lea 36(%esp),%edx
+ IRQ_ENTER
+ mov 48(%esp),%eax
+ lea 52(%esp),%edx
  push %edx
  push %eax
  call general_protection_handler
  add $8,%esp
- popal
+ IRQ_LEAVE
  add $4,%esp
  iret
 double_fault_stub:
- pushal
- mov 32(%esp),%eax
- lea 36(%esp),%edx
+ IRQ_ENTER
+ mov 48(%esp),%eax
+ lea 52(%esp),%edx
  push %edx
  push %eax
  call double_fault_handler
  add $8,%esp
- popal
+ IRQ_LEAVE
  add $4,%esp
  iret
 
@@ -81,45 +101,45 @@ double_fault_stub:
 .extern segment_not_present_handler
 .extern stack_segment_handler
 invalid_tss_stub:
- pushal
- mov 32(%esp),%eax
- lea 36(%esp),%edx
+ IRQ_ENTER
+ mov 48(%esp),%eax
+ lea 52(%esp),%edx
  push %edx
  push %eax
  call invalid_tss_handler
  add $8,%esp
- popal
+ IRQ_LEAVE
  add $4,%esp
  iret
 segment_not_present_stub:
- pushal
- mov 32(%esp),%eax
- lea 36(%esp),%edx
+ IRQ_ENTER
+ mov 48(%esp),%eax
+ lea 52(%esp),%edx
  push %edx
  push %eax
  call segment_not_present_handler
  add $8,%esp
- popal
+ IRQ_LEAVE
  add $4,%esp
  iret
 stack_segment_stub:
- pushal
- mov 32(%esp),%eax
- lea 36(%esp),%edx
+ IRQ_ENTER
+ mov 48(%esp),%eax
+ lea 52(%esp),%edx
  push %edx
  push %eax
  call stack_segment_handler
  add $8,%esp
- popal
+ IRQ_LEAVE
  add $4,%esp
  iret
 
 .global timer_irq_stub
 .extern timer_irq_handler
 timer_irq_stub:
- pushal
+ IRQ_ENTER
  call timer_irq_handler
- popal
+ IRQ_LEAVE
  iret
 
 .section .usertext,"ax"
@@ -129,6 +149,11 @@ timer_irq_stub:
 .extern user_protected_word
 .extern user_page
 user_entry:
+ mov $0x23,%ax
+ mov %ax,%ds
+ mov %ax,%es
+ mov %ax,%fs
+ mov %ax,%gs
  int $0x80
  movl $0xBAD0C0DE,user_protected_word
 user_fault_resume:
@@ -140,9 +165,9 @@ user_fault_resume:
 
 .global syscall_stub
 syscall_stub:
- pushal
+ IRQ_ENTER
  call syscall_handler
- popal
+ IRQ_LEAVE
  iret
 
 .section .data
