@@ -121,7 +121,7 @@ static void slot_allocator_validation(void){
  expect(slot_release(a,0u),"VALID SWAP SLOT RELEASE FAILED\r\n");
  expect(!slot_release(a,0u),"DOUBLE SWAP SLOT RELEASE WAS ACCEPTED\r\n");
  expect(slot_allocate(3u,&d)&&d==a,"RELEASED SWAP SLOT WAS NOT REUSED\r\n");
- expect(swap_meta.slot_bitmap==10u,"SWAP SLOT BITMAP INCONSISTENT\r\n");
+ expect(swap_meta.slot_bitmap==3u,"SWAP SLOT BITMAP INCONSISTENT\r\n");
  expect(swap_meta.slot_owner[0]==4u&&swap_meta.slot_owner[1]==2u,"SWAP SLOT OWNERSHIP METADATA INVALID\r\n");
  ok("SWAP SLOT ALLOCATION, OWNERSHIP, DOUBLE-FREE REJECTION AND REUSE");
 }
