@@ -48,13 +48,15 @@ jobs:
         shell: bash
         run: |
           set +e
-          timeout 20s qemu-system-i386             -machine pc             -m 64M             -cdrom /tmp/sanad-experiment-24.iso             -boot d             -display none             -serial stdio             -monitor none             -no-reboot             -no-shutdown             -device isa-debug-exit,iobase=0xf4,iosize=0x04             > /tmp/sanad-experiment-24.log 2>&1
+          timeout 3s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad-experiment-24.iso -boot d -display none -serial stdio -monitor none -no-reboot > /tmp/sanad-experiment-24.log 2>&1
           qemu_status=$?
           set -e
           cat /tmp/sanad-experiment-24.log
           grep -q "SANAD EXPERIMENT 24: FREESTANDING KERNEL BOOTED" /tmp/sanad-experiment-24.log
           grep -q "KERNEL SELF-TEST: PASS" /tmp/sanad-experiment-24.log
-          test "$qemu_status" -eq 33
+          grep -q "KERNEL IDLE: HALT LOOP ENTERED" /tmp/sanad-experiment-24.log
+          test "$qemu_status" -eq 124
           echo "EXPERIMENT 24 RESULT: PASS"
-          echo "A freestanding guest kernel booted through GRUB in QEMU and passed its serial self-test."
+          echo "A freestanding guest kernel booted through GRUB, passed its self-test, and entered its idle halt loop."
+          echo "QEMU was stopped by the test timeout after the guest reached the verified idle state."
           echo "This validates guest independence from host OS services, not independence from physical hardware."
