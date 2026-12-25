@@ -74,6 +74,46 @@ double_fault_stub:
  add $4,%esp
  iret
 
+.global invalid_tss_stub
+.global segment_not_present_stub
+.global stack_segment_stub
+.extern invalid_tss_handler
+.extern segment_not_present_handler
+.extern stack_segment_handler
+invalid_tss_stub:
+ pushal
+ mov 32(%esp),%eax
+ lea 36(%esp),%edx
+ push %edx
+ push %eax
+ call invalid_tss_handler
+ add $8,%esp
+ popal
+ add $4,%esp
+ iret
+segment_not_present_stub:
+ pushal
+ mov 32(%esp),%eax
+ lea 36(%esp),%edx
+ push %edx
+ push %eax
+ call segment_not_present_handler
+ add $8,%esp
+ popal
+ add $4,%esp
+ iret
+stack_segment_stub:
+ pushal
+ mov 32(%esp),%eax
+ lea 36(%esp),%edx
+ push %edx
+ push %eax
+ call stack_segment_handler
+ add $8,%esp
+ popal
+ add $4,%esp
+ iret
+
 .section .usertext,"ax"
 .align 4096
 .global user_entry
