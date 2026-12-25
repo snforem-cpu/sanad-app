@@ -6,6 +6,7 @@ on:
     paths:
       - "experiments/sanad-zero/experiment_14.py"
       - ".github/workflows/sanad-zero-experiment-14.yml"
+      - "experiments/sanad-zero/experiment_14_trigger.txt"
 
 permissions:
   contents: read
