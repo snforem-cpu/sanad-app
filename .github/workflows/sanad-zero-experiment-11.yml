@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   ephemeral-workers:
-    name: Build immutable segment ${ matrix.worker }
+    name: Build immutable segment ${{ matrix.worker }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -21,11 +21,11 @@ jobs:
         with:
           python-version: "3.12"
       - name: Generate independent event segment
-        run: python experiments/sanad-zero/experiment_11.py worker --worker ${ matrix.worker } --output-dir out/segments
+        run: python experiments/sanad-zero/experiment_11.py worker --worker ${{ matrix.worker }} --output-dir out/segments
       - name: Persist immutable source segment
         uses: actions/upload-artifact@v4
         with:
-          name: sanad-zero-e11-worker-${ matrix.worker }
+          name: sanad-zero-e11-worker-${{ matrix.worker }}
           path: out/segments/
           if-no-files-found: error
           retention-days: 7
