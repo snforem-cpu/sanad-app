@@ -1,0 +1,57 @@
+name: SANAD ZERO - Experiment 8 (Crash-safe idempotent workers)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/experiment_8.py"
+      - ".github/workflows/sanad-zero-experiment-8.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  workers:
+    name: Ephemeral worker ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Process with crash and restart simulation
+        run: |
+          python experiments/sanad-zero/experiment_8.py worker --shard ${{ matrix.shard }} --output-dir out
+      - name: Persist segment and commit acknowledgement
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanad-zero-e8-shard-${{ matrix.shard }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
+
+  recover:
+    name: Recover on a fresh runner
+    needs: workers
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download all independent worker artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: recovered-artifacts
+          pattern: sanad-zero-e8-shard-*
+      - name: Recover, deduplicate, and verify integrity
+        run: |
+          python experiments/sanad-zero/experiment_8.py recover --input-dir recovered-artifacts
