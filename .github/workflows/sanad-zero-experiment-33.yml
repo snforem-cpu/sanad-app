@@ -52,3 +52,5 @@ jobs:
             exit 1
           fi
           echo "EXPERIMENT 33 VERIFIED: hierarchy, file handles, bounds, path validation and atomic lock exclusion."
+
+# Re-run experiment 33 after correcting directory type assertions and CAS lock checks.
