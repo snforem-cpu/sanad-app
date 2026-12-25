@@ -1,10 +1,10 @@
 name: SANAD Zero Experiment 23
-
-on: [push, workflow_dispatch]
-
-permissions:
-  contents: read
-
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/experiment_23.c"
+      - ".github/workflows/sanad-zero-experiment-23.yml"
 jobs:
   virtual-node:
     runs-on: ubuntu-latest
@@ -17,7 +17,7 @@ jobs:
       - name: Restore in a new process
         run: /tmp/sanad-node restore /tmp/sanad-node.snapshot
       - name: Corrupt snapshot
-        run: python -c "p='/tmp/sanad-node.snapshot'; b=bytearray(open(p,'rb').read()); b[len(b)//2]^=90; open('/tmp/sanad-node-corrupt.snapshot','wb').write(b)"
+        run: python3 -c "p='/tmp/sanad-node.snapshot'; b=bytearray(open(p,'rb').read()); b[len(b)//2]^=90; open('/tmp/sanad-node-corrupt.snapshot','wb').write(b)"
       - name: Reject corrupted snapshot
         run: /tmp/sanad-node reject /tmp/sanad-node-corrupt.snapshot
       - name: Result
