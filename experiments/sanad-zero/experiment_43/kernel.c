@@ -62,7 +62,7 @@ extern void user_entry(void);
 extern void user_fault_resume(void);
 extern uint32_t kernel_stack_top;
 extern uint64_t gdt_tss_descriptor;
-typedef struct __attribute__((packed)){uint32_t prev,esp0,ss0,esp1,ss1,esp2,ss2,cr3,eip,eflags,eax,ecx,edx,ebx,esp,ebp,esi,edi,es,cs,ss,ds,fs,gs,ldt;uint16_t trap,iomap;} Tss32;
+typedef struct __attribute__((packed)){uint16_t prev,res0;uint32_t esp0;uint16_t ss0,res1;uint32_t esp1;uint16_t ss1,res2;uint32_t esp2;uint16_t ss2,res3;uint32_t cr3,eip,eflags,eax,ecx,edx,ebx,esp,ebp,esi,edi;uint16_t es,res4,cs,res5,ss,res6,ds,res7,fs,res8,gs,res9,ldt,res10,trap,iomap;} Tss32;
 static Tss32 tss;
 static uint8_t user_stack[PAGE] __attribute__((aligned(PAGE)));
 struct __attribute__((aligned(PAGE))){volatile uint32_t shared;uint8_t pad[PAGE-4u];} user_page;
