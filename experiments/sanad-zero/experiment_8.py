@@ -18,7 +18,7 @@ import sys
 import tempfile
 import time
 
-WORKERS = 8
+WORKERS = 8  # Eight independently scheduled ephemeral workers
 EVENTS_PER_WORKER = 12_500
 KEY_SPACE = 4_096
 SCHEMA = "sanad-zero-e8-v1"
