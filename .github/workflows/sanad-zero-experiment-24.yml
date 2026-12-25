@@ -1,0 +1,57 @@
+name: SANAD Zero Experiment 24
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/experiment_24/**"
+      - ".github/workflows/sanad-zero-experiment-24.yml"
+
+jobs:
+  freestanding-kernel-boot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install boot and emulator tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-multilib binutils grub-pc-bin grub-common xorriso mtools qemu-system-x86
+
+      - name: Build freestanding 32-bit kernel
+        run: |
+          cd experiments/sanad-zero/experiment_24
+          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -c kernel.c -o kernel.o
+          gcc -m32 -ffreestanding -fno-pie -c boot.S -o boot.o
+          ld -m elf_i386 -T linker.ld -nostdlib -o kernel.elf boot.o kernel.o
+          grub-file --is-x86-multiboot2 kernel.elf
+          file kernel.elf
+          readelf -h kernel.elf
+
+      - name: Create bootable ISO
+        run: |
+          mkdir -p /tmp/sanad-iso/boot/grub
+          cp experiments/sanad-zero/experiment_24/kernel.elf /tmp/sanad-iso/boot/kernel.elf
+          cat > /tmp/sanad-iso/boot/grub/grub.cfg <<'EOF'
+          set timeout=0
+          set default=0
+          menuentry "SANAD Experiment 24" {
+              multiboot2 /boot/kernel.elf
+              boot
+          }
+          EOF
+          grub-mkrescue -o /tmp/sanad-experiment-24.iso /tmp/sanad-iso
+          test -s /tmp/sanad-experiment-24.iso
+
+      - name: Boot kernel in QEMU and verify serial self-test
+        shell: bash
+        run: |
+          set +e
+          timeout 20s qemu-system-i386             -machine pc             -m 64M             -cdrom /tmp/sanad-experiment-24.iso             -boot d             -display none             -serial stdio             -monitor none             -no-reboot             -no-shutdown             -device isa-debug-exit,iobase=0xf4,iosize=0x04             > /tmp/sanad-experiment-24.log 2>&1
+          qemu_status=$?
+          set -e
+          cat /tmp/sanad-experiment-24.log
+          grep -q "SANAD EXPERIMENT 24: FREESTANDING KERNEL BOOTED" /tmp/sanad-experiment-24.log
+          grep -q "KERNEL SELF-TEST: PASS" /tmp/sanad-experiment-24.log
+          test "$qemu_status" -eq 33
+          echo "EXPERIMENT 24 RESULT: PASS"
+          echo "A freestanding guest kernel booted through GRUB in QEMU and passed its serial self-test."
+          echo "This validates guest independence from host OS services, not independence from physical hardware."
