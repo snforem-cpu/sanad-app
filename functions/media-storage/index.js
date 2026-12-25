@@ -80,7 +80,7 @@ export default async ({ req, res, log, error }) => {
       if (!key.includes("/post/")) return json(res, 403, { ok: false, error: "invalid-post-media-key" });
       const apiKey = process.env.SANAD_API_KEY || "";
       const projectId = process.env.SANAD_PROJECT_ID || "";
-      const endpoint = (process.env.SANAD_ENDPOINT || "https://fra.cloud.appwrite.io/v1").replace(/\/$/, "");
+      const endpoint = process.env.SANAD_ENDPOINT || "https://fra.cloud.appwrite.io/v1";
       if (!apiKey || !projectId) return json(res, 503, { ok: false, error: "media-verification-unavailable" });
       stage = "fetch-public-row";
       const rowResponse = await fetch(endpoint + "/tablesdb/sanad/tables/social_posts/rows/" + encodeURIComponent(postId), {
@@ -110,7 +110,7 @@ export default async ({ req, res, log, error }) => {
       }
       const apiKey = process.env.SANAD_API_KEY || "";
       const projectId = process.env.SANAD_PROJECT_ID || "";
-      const endpoint = (process.env.SANAD_ENDPOINT || "https://fra.cloud.appwrite.io/v1").replace(/\\/$/, "");
+      const endpoint = process.env.SANAD_ENDPOINT || "https://fra.cloud.appwrite.io/v1";
       if (!apiKey || !projectId) return json(res, 503, { ok: false, error: "media-verification-unavailable" });
       stage = "fetch-profile-row";
       const profileResponse = await fetch(endpoint + "/tablesdb/sanad/tables/user_profiles/rows/" + encodeURIComponent(profileUserId), {
