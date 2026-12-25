@@ -3,7 +3,7 @@ import { Account, ID, Permission, Query, Role, Storage, TablesDB } from "appwrit
 import type { Models } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 import { createMemberNotification } from "@/lib/community";
-import { uploadPostImage, deletePostImage } from "@/lib/media-storage";
+import { uploadPostImage, uploadProfileImageToB2, deletePostImage } from "@/lib/media-storage";
 const db=new TablesDB(appwriteClient); const storage=new Storage(appwriteClient);
 const DATABASE_ID="sanad"; const POSTS="social_posts"; const FOLLOWS="social_follows"; const REACTIONS="social_reactions"; const COMMENTS="social_comments"; const BUCKET="sanad-social-media";
 async function blockedBetween(firstId:string,secondId:string){
@@ -163,10 +163,17 @@ export async function saveMemberProfile(input:{username?:string;displayName:stri
 export async function uploadProfileImage(kind:"avatar"|"cover",file:File){
  const user=await appwriteAccount.get();if(!file.type.startsWith("image/"))throw new Error("يرجى اختيار صورة صالحة.");if(file.size>8*1024*1024)throw new Error("حجم الصورة يجب ألا يتجاوز 8 ميغابايت.");
  const existing=await getMemberProfile(user.$id);const oldId=kind==="avatar"?existing?.avatarId:existing?.coverId;
- const uploaded=await storage.createFile({bucketId:BUCKET,fileId:ID.unique(),file,permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
- const data={userId:user.$id,username:existing?.username||("member_"+user.$id.slice(0,8)),displayName:existing?.displayName||user.name||"عضو سند",bio:existing?.bio||"",city:existing?.city||"",interests:existing?.interests||"",website:existing?.website||"",avatarId:kind==="avatar"?uploaded.$id:(existing?.avatarId||""),coverId:kind==="cover"?uploaded.$id:(existing?.coverId||"")};
- if(existing)await db.updateRow({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data});else await db.createRow({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data,permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
- if(oldId)try{await storage.deleteFile({bucketId:BUCKET,fileId:oldId});}catch{}return uploaded.$id;
+ const uploadedKey=await uploadProfileImageToB2(kind,file);
+ const data={userId:user.$id,username:existing?.username||("member_"+user.$id.slice(0,8)),displayName:existing?.displayName||user.name||"عضو سند",bio:existing?.bio||"",city:existing?.city||"",interests:existing?.interests||"",website:existing?.website||"",avatarId:kind==="avatar"?uploadedKey:(existing?.avatarId||""),coverId:kind==="cover"?uploadedKey:(existing?.coverId||"")};
+ try {
+  if(existing)await db.updateRow({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data});else await db.createRow({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data,permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
+ } catch(error) {
+  await deletePostImage(uploadedKey).catch(()=>undefined);
+  throw error;
+ }
+ // Delete only a previous B2 object after the new key is safely saved. Legacy Appwrite files stay untouched.
+ if(oldId && (oldId.startsWith(user.$id+"/avatar/") || oldId.startsWith(user.$id+"/cover/"))) await deletePostImage(oldId).catch(()=>undefined);
+ return uploadedKey;
 }
 export async function listMemberPosts(userId:string){const r=await db.listRows<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,queries:[Query.equal("ownerId",[userId]),Query.orderDesc("$createdAt"),Query.limit(100)]});return await hydrateSharedPosts(r.rows);}
 export async function listMemberListings(userId:string){const r=await db.listRows<Models.Row & {ownerId:string;title:string;description:string;postType:string;city:string;createdAt:string}>({databaseId:DATABASE_ID,tableId:"listings",queries:[Query.equal("ownerId",[userId]),Query.orderDesc("$createdAt"),Query.limit(100)]});return r.rows;}
