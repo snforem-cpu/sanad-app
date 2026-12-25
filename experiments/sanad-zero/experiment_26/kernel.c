@@ -109,9 +109,9 @@ static int ata_wait(int need_drq){
 }
 static int ata_sector(uint32_t lba,uint16_t *buffer,int write_sector){
  if(lba>=0x10000000u)return 0;
- if(!ata_wait(0))return 0;
  outb(ATA_DRIVE,(uint8_t)(0xE0u|((lba>>24)&0x0Fu)));
- for(volatile int d=0;d<1000;d++){}
+ for(volatile int d=0;d<10000;d++){}
+ if(!ata_wait(0))return 0;
  outb(ATA_SECCOUNT,1);
  outb(ATA_LBA0,(uint8_t)lba);
  outb(ATA_LBA1,(uint8_t)(lba>>8));
