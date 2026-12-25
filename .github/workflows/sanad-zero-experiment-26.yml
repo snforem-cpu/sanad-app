@@ -46,7 +46,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          timeout 8s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad-experiment-26.iso -boot d -drive file=/tmp/sanad-persistent-disk.img,format=raw,if=ide,index=0 -display none -serial stdio -monitor none -no-reboot > /tmp/sanad-boot1.log 2>&1
+          timeout 8s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad-experiment-26.iso -boot d -drive if=none,id=sanaddisk,format=raw,file=/tmp/sanad-persistent-disk.img -device ide-hd,drive=sanaddisk,bus=ide.0,unit=0 -display none -serial stdio -monitor none -no-reboot > /tmp/sanad-boot1.log 2>&1
           status=$?
           set -e
           cat /tmp/sanad-boot1.log
@@ -60,7 +60,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          timeout 8s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad-experiment-26.iso -boot d -drive file=/tmp/sanad-persistent-disk.img,format=raw,if=ide,index=0 -display none -serial stdio -monitor none -no-reboot > /tmp/sanad-boot2.log 2>&1
+          timeout 8s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad-experiment-26.iso -boot d -drive if=none,id=sanaddisk,format=raw,file=/tmp/sanad-persistent-disk.img -device ide-hd,drive=sanaddisk,bus=ide.0,unit=0 -display none -serial stdio -monitor none -no-reboot > /tmp/sanad-boot2.log 2>&1
           status=$?
           set -e
           cat /tmp/sanad-boot2.log
