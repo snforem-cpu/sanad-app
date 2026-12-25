@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SANAD — شبكة الأقران التجريبية</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#18352b;background:#f3f8f4}*{box-sizing:border-box}body{margin:0;padding:22px;max-width:900px;margin-inline:auto}header{display:flex;align-items:center;gap:12px;margin-bottom:20px}header img{width:48px;height:48px;object-fit:contain}h1{font-size:1.35rem;margin:0}p{line-height:1.7;color:#52675e}.card{background:white;border:1px solid #dce9df;border-radius:16px;padding:18px;margin:14px 0;box-shadow:0 3px 14px #153a2410}h2{font-size:1.05rem;margin:0 0 12px}.row{display:flex;gap:8px;flex-wrap:wrap}button{background:#19734d;color:white;border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer}button.secondary{background:#e7f1e9;color:#19583c}button:disabled{opacity:.5;cursor:not-allowed}textarea,input{width:100%;border:1px solid #cbdacf;border-radius:10px;padding:11px;font:inherit;margin:8px 0;background:#fbfdfb}textarea{min-height:120px;direction:ltr;text-align:left;resize:vertical}.status{padding:10px;border-radius:10px;background:#edf5ef;margin:10px 0}.status[data-kind=bad]{background:#fff0ed;color:#8c3024}.status[data-kind=good]{background:#e5f5e9;color:#145b35}.note{border-bottom:1px solid #e4eee6;padding:10px 0;overflow-wrap:anywhere}.note small{display:block;color:#78877e;margin-top:4px}.muted{font-size:.88rem;color:#718178}.hidden{display:none}
+</style>
+</head>
+<body>
+<header><div style="font-size:38px">🤝</div><div><h1>سند — شبكة الأقران</h1><div class="muted">نموذج اتصال مباشر بين المتصفحات</div></div></header>
+<p>هذه مساحة تجريبية منفصلة عن تطبيق سند الأساسي. أنشئ اتصالاً بين جهازين بتبادل رموز الاتصال، ثم أضف منشورات محلية وشاهد مزامنتها مباشرة.</p>
+<div class="card">
+<h2>حالة الاتصال</h2><div id="status" class="status">جارٍ تهيئة التخزين المحلي…</div>
+<div class="row"><button id="offerBtn">إنشاء رمز دعوة</button><button id="answerBtn" class="secondary">إنشاء رد على دعوة</button></div>
+<label for="signalIn">الصق رمز الطرف الآخر هنا</label><textarea id="signalIn" spellcheck="false" placeholder="الصق رمز الدعوة أو الرد هنا"></textarea>
+<div class="row"><button id="applyBtn">معالجة الرمز</button><button id="copyBtn" class="secondary">نسخ الرمز الناتج</button></div>
+<label for="signalOut">رمزك لمشاركته مع الطرف الآخر</label><textarea id="signalOut" readonly placeholder="سيظهر رمز الاتصال هنا"></textarea>
+</div>
+<div class="card">
+<h2>منشور محلي</h2><textarea id="postText" dir="rtl" placeholder="اكتب شيئاً لتخزينه محلياً ومزامنته مع الطرف المتصل…"></textarea>
+<button id="saveBtn">حفظ ومزامنة</button>
+<div class="muted">يُحفظ المنشور أولاً على هذا الجهاز. إذا لم يوجد اتصال، يبقى محفوظاً للمزامنة لاحقاً.</div>
+</div>
+<div class="card"><h2>المنشورات المحفوظة على هذا الجهاز</h2><div id="posts"></div></div>
+<div class="card"><h2>حدود النموذج</h2><p class="muted">لا يوجد خادم تطبيق أو قاعدة بيانات مركزية هنا. تبادل رموز الاتصال يدوي، ويُستخدم خادم STUN عام لمحاولة عبور NAT؛ لا يوجد TURN relay مضمّن، لذلك قد يفشل الاتصال في بعض الشبكات. البيانات المخزنة محلياً تبقى على جهازك، وهذا النموذج لا يضمن بقاء نسخة متاحة إذا انقطعت كل الأجهزة الحاملة لها.</p></div>
+<script src="./peer.js"></script>
+</body></html>
