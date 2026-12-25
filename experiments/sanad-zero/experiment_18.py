@@ -42,6 +42,7 @@ def main():
             out.write_bytes(raw)
         env = dict(os.environ)
         env["PYTHONPATH"] = str(target)
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
         run = subprocess.run([sys.executable, str(target/"app/main.py")],capture_output=True,text=True,env=env,check=True)
         require(run.stdout.strip() == "{'value': 83}", "fresh environment executes rebuilt entrypoint")
         # Rebuild again into another empty directory and compare tree digest.
