@@ -92,6 +92,7 @@ typedef struct __attribute__((packed)){uint32_t magic,version,owner,length,data_
 typedef struct __attribute__((packed)){uint32_t magic,phase,checksum;uint8_t reserved[500];} FilePhaseMarker;
 static FileMeta file_meta_work;
 static uint16_t file_meta_a[256] __attribute__((aligned(4))),file_meta_b[256] __attribute__((aligned(4))),file_meta_check[256] __attribute__((aligned(4)));
+static uint16_t file_phase_sector[256] __attribute__((aligned(4))),file_meta_backup[256] __attribute__((aligned(4)));
 static uint16_t file_meta_backup[256] __attribute__((aligned(4)));
 static uint16_t file_phase_sector[256] __attribute__((aligned(4)));
 static uint8_t file_buffer[512] __attribute__((aligned(4)));
