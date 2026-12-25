@@ -1,0 +1,67 @@
+name: SANAD ZERO - Experiment 12 (Request-scoped shard mutation)
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/experiment_12.py"
+      - ".github/workflows/sanad-zero-experiment-12.yml"
+permissions:
+  contents: read
+jobs:
+  prepare-shards:
+    name: Prepare immutable seed shards
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build 16 independent seed shards
+        run: python experiments/sanad-zero/experiment_12.py seed --output-dir seed/
+      - name: Publish seed snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanad-zero-e12-seed
+          path: seed/
+          if-no-files-found: error
+          retention-days: 7
+  one-request:
+    name: Execute one request in a fresh process
+    needs: prepare-shards
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download immutable seed shards
+        uses: actions/download-artifact@v4
+        with:
+          name: sanad-zero-e12-seed
+          path: seed/
+      - name: Run one isolated profile-update request
+        run: |
+          python experiments/sanad-zero/experiment_12.py request --input-dir seed/ --output-dir changed/ --user-id user-00017 --bio "Updated through one short-lived request"
+      - name: Publish new immutable shard set
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanad-zero-e12-updated
+          path: changed/
+          if-no-files-found: error
+          retention-days: 7
+  cold-recovery:
+    name: Recover updated state on a fresh runner
+    needs: one-request
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download updated shard set only
+        uses: actions/download-artifact@v4
+        with:
+          name: sanad-zero-e12-updated
+          path: updated/
+      - name: Recover without seed snapshot or request process
+        run: python experiments/sanad-zero/experiment_12.py recover --input-dir updated/
