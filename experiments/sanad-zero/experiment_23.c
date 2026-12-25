@@ -153,3 +153,4 @@ int main(int argc, char **argv) {
     }
     fprintf(stderr, "unknown command\n"); return 2;
 }
+/* Experiment 23: trigger run after workflow registration. */
