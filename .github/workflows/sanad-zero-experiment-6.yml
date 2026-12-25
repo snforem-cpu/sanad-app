@@ -1,0 +1,25 @@
+name: SANAD ZERO - Experiment 6
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/experiment_6.py"
+      - ".github/workflows/sanad-zero-experiment-6.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run adaptive partition benchmark
+        run: python experiments/sanad-zero/experiment_6.py
