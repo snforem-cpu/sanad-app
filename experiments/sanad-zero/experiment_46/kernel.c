@@ -81,6 +81,7 @@ static uint32_t task_cr3[2];
 static volatile uint32_t task_fault_seen[2];
 static volatile uint32_t task_exited[2],task_exit_status[2],getpid_seen[2],post_exit_ticks;
 static volatile uint32_t scheduler_current,scheduler_active,both_tasks_exited,first_exit_task,first_exit_counter;
+extern volatile uint32_t task_a_counter,task_b_counter;
 static uint32_t task_counter_value(uint32_t task){return task?task_b_counter:task_a_counter;}
 static void finish_process_test(void){
  if(!getpid_seen[0]||!getpid_seen[1])die("GETPID WAS NOT EXECUTED BY BOTH TASKS\\r\\n");
