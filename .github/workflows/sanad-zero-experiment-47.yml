@@ -1,4 +1,5 @@
 name: SANAD Zero Experiment 47
+# Re-run after task A exit-status correction
 on:
   workflow_dispatch:
   push:
