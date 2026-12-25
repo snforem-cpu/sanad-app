@@ -159,12 +159,12 @@ void kernel_main(uint32_t magic,uint32_t mbi_addr){
   halt("PHYSICAL PAGE ALLOCATOR: FAIL\r\n");
  write("PHYSICAL PAGE ALLOCATOR: PASS (MAP-BOUNDED ALLOC/FREE/REUSE)\r\n");
 
- if(!ata_sector(TEST_LBA,sector,0))halt("ATA DISK READ: FAIL\r\n");
+ if(!ata_sector(TEST_LBA,sector,0)){write("ATA DISK READ: FAIL STATUS=0x");write_hex8(ata_last_status);halt("ATA CONTROLLER OR DEVICE NOT READY\r\n");}
  if(valid_test_sector()){
   write("PERSISTENT DISK: EXISTING DATA VERIFIED AFTER REBOOT\r\n");
  }else{
   fill_test_sector();
-  if(!ata_sector(TEST_LBA,sector,1))halt("ATA DISK WRITE: FAIL\r\n");
+  if(!ata_sector(TEST_LBA,sector,1)){write("ATA DISK WRITE: FAIL STATUS=0x");write_hex8(ata_last_status);halt("ATA CONTROLLER OR DEVICE NOT READY\r\n");}
   if(!ata_sector(TEST_LBA,sector,0)||!valid_test_sector())halt("ATA DISK READBACK: FAIL\r\n");
   write("PERSISTENT DISK: FIRST BOOT WRITE AND READBACK PASS\r\n");
  }
