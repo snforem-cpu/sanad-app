@@ -80,7 +80,21 @@ static uint32_t task_identity_tables[2][4][PDE_COUNT] __attribute__((aligned(PAG
 static uint32_t task_cr3[2];
 static volatile uint32_t task_fault_seen[2];
 static volatile uint32_t task_exited[2],task_exit_status[2],getpid_seen[2],post_exit_ticks;
-static volatile uint32_t scheduler_current,scheduler_active;
+static volatile uint32_t scheduler_current,scheduler_active,both_tasks_exited,first_exit_task,first_exit_counter;
+static uint32_t task_counter_value(uint32_t task){return task?task_b_counter:task_a_counter;}
+static void finish_process_test(void){
+ if(!getpid_seen[0]||!getpid_seen[1])die("GETPID WAS NOT EXECUTED BY BOTH TASKS\\r\\n");
+ if(task_exit_status[0]||task_exit_status[1])die("USER TASK REPORTED PID MISMATCH\\r\\n");
+ if(!task_fault_seen[0]||!task_fault_seen[1])die("CROSS-TASK MEMORY PROTECTION WAS NOT ENFORCED\\r\\n");
+ if(task_counter_value(first_exit_task^1u)<=first_exit_counter)die("SURVIVING TASK MADE NO PROGRESS AFTER PEER EXIT\\r\\n");
+ if(post_exit_ticks<3u)die("POST-EXIT TIMER TICKS WERE NOT OBSERVED\\r\\n");
+ ok("SYSTEM CALL GETPID RETURNED CORRECT TASK IDS");
+ ok("CROSS-TASK USER WRITES REJECTED BY PAGE PROTECTION");
+ ok("SECOND TASK CONTINUED AFTER FIRST TASK EXITED");
+ ok("SYS_EXIT REAPED BOTH USER TASKS");
+ ok("KERNEL IDLE RECEIVED TIMER INTERRUPTS AFTER PROCESS EXIT");
+ die("EXPERIMENT 46 RESULT: PASS\\r\\nEXPERIMENT 46 COMPLETE\\r\\n");
+}
 static uint8_t user_stack[PAGE] __attribute__((aligned(PAGE)));
 static uint8_t user_stack_b[PAGE] __attribute__((aligned(PAGE)));
 volatile uint32_t task_a_counter __attribute__((aligned(PAGE)));
@@ -352,10 +366,16 @@ static void pic_timer_init(void){
  outb(0x43,0x36);outb(0x40,(uint8_t)divisor);outb(0x40,(uint8_t)(divisor>>8));
 }
 void timer_irq_handler(TaskFrame*frame){
- if(!scheduler_active){timer_ticks++;outb(0x20,0x20);return;}
+ timer_ticks++;
+ if(both_tasks_exited){
+  post_exit_ticks++;
+  outb(0x20,0x20);
+  if(post_exit_ticks>=3u)finish_process_test();
+  return;
+ }
+ if(!scheduler_active){outb(0x20,0x20);return;}
  task_frames[scheduler_current]=*frame;
  uint32_t next=scheduler_current^1u;
- timer_ticks++;
  if(task_exited[next]){
   post_exit_ticks++;
   outb(0x20,0x20);
@@ -417,20 +437,19 @@ void syscall_handler(TaskFrame*frame){
   return;
  }
  if(frame->eax==2u){
-  task_exit_status[current]=frame->ebx;
-  task_exited[current]=1u;
   uint32_t next=current^1u;
+  task_exit_status[current]=frame->ebx;
+  if(!task_exited[current]&&!task_exited[next]){
+   first_exit_task=current;
+   first_exit_counter=task_counter_value(next);
+  }
+  task_exited[current]=1u;
   if(task_exited[next]){
-   scheduler_active=0;
-   if(!getpid_seen[0]||!getpid_seen[1])die("GETPID WAS NOT EXECUTED BY BOTH TASKS\r\n");
-   if(task_exit_status[0]||task_exit_status[1])die("USER TASK REPORTED PID MISMATCH\r\n");
-   if(!task_fault_seen[0]||!task_fault_seen[1])die("CROSS-TASK MEMORY PROTECTION WAS NOT ENFORCED\r\n");
-   if(!post_exit_ticks)die("SECOND TASK DID NOT CONTINUE AFTER FIRST EXIT\r\n");
-   ok("SYSTEM CALL GETPID RETURNED CORRECT TASK IDS");
-   ok("CROSS-TASK USER WRITES REJECTED BY PAGE PROTECTION");
-   ok("SECOND TASK CONTINUED AFTER FIRST TASK EXITED");
-   ok("SYS_EXIT REAPED BOTH USER TASKS");
-   die("EXPERIMENT 46 RESULT: PASS\r\nEXPERIMENT 46 COMPLETE\r\n");
+   if(task_counter_value(first_exit_task^1u)<=first_exit_counter)
+    die("SURVIVING TASK MADE NO PROGRESS AFTER PEER EXIT\\r\\n");
+   both_tasks_exited=1u;
+   scheduler_active=0u;
+   for(;;)__asm__ volatile("sti; hlt":::"memory");
   }
   uint32_t next_cr3=task_cr3[next];
   __asm__ volatile("mov %0,%%cr3"::"r"(next_cr3):"memory");
@@ -451,7 +470,7 @@ static void ring3_test(void){
  allow_task_user_page(1u,(uint32_t)(uintptr_t)task_b_entry);
  allow_task_user_page(1u,(uint32_t)(uintptr_t)user_stack_b);
  allow_task_user_page(1u,(uint32_t)(uintptr_t)&task_b_counter);
- task_a_counter=0;task_b_counter=0;task_fault_seen[0]=0;task_fault_seen[1]=0;task_exited[0]=0;task_exited[1]=0;task_exit_status[0]=0;task_exit_status[1]=0;getpid_seen[0]=0;getpid_seen[1]=0;post_exit_ticks=0;
+ task_a_counter=0;task_b_counter=0;both_tasks_exited=0;first_exit_task=0;first_exit_counter=0;task_fault_seen[0]=0;task_fault_seen[1]=0;task_exited[0]=0;task_exited[1]=0;task_exit_status[0]=0;task_exit_status[1]=0;getpid_seen[0]=0;getpid_seen[1]=0;post_exit_ticks=0;
  timer_ticks=0;scheduler_current=0;scheduler_active=1;
  for(uint32_t i=0;i<sizeof(TaskFrame)/4u;i++)((uint32_t*)&task_frames[0])[i]=0;
  for(uint32_t i=0;i<sizeof(TaskFrame)/4u;i++)((uint32_t*)&task_frames[1])[i]=0;
