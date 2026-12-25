@@ -433,6 +433,20 @@ static int file_meta_load(uint32_t owner,FileMeta*out,uint32_t*active){
  if(vb){*out=*b;*active=1;return 1;}
  return 0;
 }
+static int user_range_valid(uint32_t task,uint32_t address,uint32_t length){
+ if(task>=2u||length>512u)return 0;
+ if(length==0u)return 1;
+ if(address>0xFFFFFFFFu-length)return 0;
+ uint32_t first=address>>12,last=(address+length-1u)>>12;
+ for(uint32_t page=first;page<=last;page++){
+  uint32_t pde=page>>10,index=page&1023u;
+  if(pde>=4u||!(task_page_directories[task][pde]&PTE_U))return 0;
+  uint32_t pte=task_identity_tables[task][pde][index];
+  if((pte&(PTE_P|PTE_U))!=(PTE_P|PTE_U))return 0;
+ }
+ return 1;
+}
+
 static int file_write_user(uint32_t owner,uint32_t src,uint32_t length){
  if(owner>=2u||length==0u||length>512u||!user_range_valid(owner,src,length))return -1;
  const uint8_t*user=(const uint8_t*)(uintptr_t)src;
