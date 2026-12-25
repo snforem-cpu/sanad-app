@@ -46,7 +46,7 @@ static int safe_path(const char *p) {
     if (!p || p[0] != '/' || strstr(p, "..") || strchr(p, '\\')) return 0;
     for (const char *q = p; *q; ++q)
         if (!((*q >= 'a' && *q <= 'z') || (*q >= 'A' && *q <= 'Z') ||
-              (*q >= '0' && *q <= '9') || *q == '/' || *q == '_' || *q == '-')) return 0;
+              (*q >= '0' && *q <= '9') || *q == '/' || *q == '_' || *q == '-' || *q == '.')) return 0;
     return 1;
 }
 static int write_snapshot(const char *path, Snapshot *s) {
