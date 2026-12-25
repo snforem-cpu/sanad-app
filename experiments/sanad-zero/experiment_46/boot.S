@@ -197,7 +197,7 @@ task_a_fault_resume:
  mov $0,%ebx
  jmp 4f
 3: mov $1,%ebx
-4: mov $20000000,%ecx
+4: mov $2000000,%ecx
 5: incl task_a_counter
  loop 5b
  mov $2,%eax
@@ -219,7 +219,7 @@ task_b_fault_resume:
  mov $0,%ebx
  jmp 8f
 7: mov $1,%ebx
-8: mov $20000000,%ecx
+8: mov $50000000,%ecx
 9: incl task_b_counter
  loop 9b
  mov $2,%eax
