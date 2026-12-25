@@ -144,6 +144,13 @@ timer_irq_stub:
  IRQ_LEAVE
  iret
 
+.global syscall_stub
+syscall_stub:
+ IRQ_ENTER
+ call syscall_handler
+ IRQ_LEAVE
+ iret
+
 .section .usertext,"ax"
 .align 4096
 .global user_entry
@@ -164,13 +171,6 @@ user_fault_resume:
 2: loop 2b
  int $0x80
 1: jmp 1b
-
-.global syscall_stub
-syscall_stub:
- IRQ_ENTER
- call syscall_handler
- IRQ_LEAVE
- iret
 
 
 .global task_a_entry
