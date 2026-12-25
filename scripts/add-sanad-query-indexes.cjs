@@ -26,6 +26,10 @@ const definitions = [
   { tableId: "replies", key: "ownerId_createdAt_index", columns: ["ownerId", "createdAt"], type: "key" },
   { tableId: "messages", key: "conversationId_createdAt_index", columns: ["conversationId", "createdAt"], type: "key" },
   { tableId: "feed_events", key: "ownerId_eventType_createdAt_index", columns: ["ownerId", "eventType", "createdAt"], orders: ["ASC", "ASC", "DESC"], type: "key" },
+  { tableId: "user_blocks", key: "blocked_by_index", columns: ["blockedId"], type: "key" },
+  { tableId: "feed_events", key: "userId_createdAt_index", columns: ["userId", "createdAt"], orders: ["ASC", "DESC"], type: "key" },
+  { tableId: "social_reactions", key: "postId_userId_index", columns: ["postId", "userId"], type: "key" },
+  { tableId: "social_comments", key: "postId_createdAt_index", columns: ["postId", "createdAt"], orders: ["ASC", "ASC"], type: "key" },
 ];
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
