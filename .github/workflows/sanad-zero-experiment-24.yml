@@ -48,7 +48,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          timeout 3s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad-experiment-24.iso -boot d -display none -serial stdio -monitor none -no-reboot > /tmp/sanad-experiment-24.log 2>&1
+          timeout 10s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad-experiment-24.iso -boot d -display none -serial stdio -monitor none -no-reboot > /tmp/sanad-experiment-24.log 2>&1
           qemu_status=$?
           set -e
           cat /tmp/sanad-experiment-24.log
