@@ -131,3 +131,5 @@ void kernel_main(void){
  }else halt("JOURNAL STATE: REJECTED\r\n");
  for(;;)__asm__ volatile("cli; hlt");
 }
+
+/* Re-run validation after ATA PIO completion fix. */
