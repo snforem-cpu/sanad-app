@@ -59,6 +59,7 @@ extern void page_fault_stub(void);
 extern void syscall_stub(void);
 extern void general_protection_stub(void);
 extern void double_fault_stub(void);
+extern void timer_irq_stub(void);
 extern void invalid_tss_stub(void);
 extern void segment_not_present_stub(void);
 extern void stack_segment_stub(void);
@@ -71,10 +72,10 @@ static Tss32 tss;
 static uint8_t user_stack[PAGE] __attribute__((aligned(PAGE)));
 struct __attribute__((aligned(PAGE))){volatile uint32_t shared;uint8_t pad[PAGE-4u];} user_page;
 volatile uint32_t user_protected_word __attribute__((aligned(PAGE)));
-static volatile uint32_t expect_user_fault,user_fault_seen;
+static volatile uint32_t expect_user_fault,user_fault_seen,timer_ticks;
 
 static void set_gate(uint32_t n,void(*fn)(void)){uint32_t a=(uint32_t)(uintptr_t)fn;idt[n].off_lo=(uint16_t)a;idt[n].selector=0x08;idt[n].zero=0;idt[n].flags=0x8E;idt[n].off_hi=(uint16_t)(a>>16);}
-static void idt_init(void){for(uint32_t i=0;i<256;i++){idt[i].off_lo=0;idt[i].selector=0;idt[i].zero=0;idt[i].flags=0;idt[i].off_hi=0;}set_gate(14,page_fault_stub);set_gate(13,general_protection_stub);set_gate(8,double_fault_stub);set_gate(10,invalid_tss_stub);set_gate(11,segment_not_present_stub);set_gate(12,stack_segment_stub);set_gate(0x80,syscall_stub);idt[0x80].flags=0xEE;IdtPtr p={(uint16_t)(sizeof(idt)-1),(uint32_t)(uintptr_t)idt};__asm__ volatile("lidt %0"::"m"(p));}
+static void idt_init(void){for(uint32_t i=0;i<256;i++){idt[i].off_lo=0;idt[i].selector=0;idt[i].zero=0;idt[i].flags=0;idt[i].off_hi=0;}set_gate(14,page_fault_stub);set_gate(13,general_protection_stub);set_gate(8,double_fault_stub);set_gate(0x20,timer_irq_stub);set_gate(10,invalid_tss_stub);set_gate(11,segment_not_present_stub);set_gate(12,stack_segment_stub);set_gate(0x80,syscall_stub);idt[0x80].flags=0xEE;IdtPtr p={(uint16_t)(sizeof(idt)-1),(uint32_t)(uintptr_t)idt};__asm__ volatile("lidt %0"::"m"(p));}
 static uint32_t *alloc_frame(void){for(uint32_t i=0;i<POOL_PAGES;i++){uint32_t bit=1u<<i;if(!(frame_bitmap&bit)){frame_bitmap|=bit;frame_used++;zero(frame_pool[i]);return (uint32_t*)(uintptr_t)frame_pool[i];}}return 0;}
 static int free_frame(void*p){for(uint32_t i=0;i<POOL_PAGES;i++){if((uintptr_t)p==(uintptr_t)&frame_pool[i][0]){uint32_t bit=1u<<i;if(!(frame_bitmap&bit))return 0;frame_bitmap&=~bit;frame_used--;return 1;}}return 0;}
 static uint32_t phys(void*p){return (uint32_t)(uintptr_t)p;}
@@ -318,6 +319,17 @@ static void address_space_isolation_test(void){
  ok("INDEPENDENT ADDRESS SPACES, SAME VIRTUAL ADDRESS AND PRIVATE DATA");
 }
 
+static void pic_timer_init(void){
+ outb(0x20,0x11);outb(0xA0,0x11);
+ outb(0x21,0x20);outb(0xA1,0x28);
+ outb(0x21,0x04);outb(0xA1,0x02);
+ outb(0x21,0x01);outb(0xA1,0x01);
+ outb(0x21,0xFE);outb(0xA1,0xFF);
+ uint16_t divisor=(uint16_t)(1193182u/100u);
+ outb(0x43,0x36);outb(0x40,(uint8_t)divisor);outb(0x40,(uint8_t)(divisor>>8));
+}
+void timer_irq_handler(void){timer_ticks++;outb(0x20,0x20);}
+
 static void tss_init(void){
  for(uint32_t i=0;i<sizeof(tss);i++)((uint8_t*)&tss)[i]=0;
  tss.ss0=0x10;tss.esp0=(uint32_t)(uintptr_t)&kernel_stack_top;tss.iomap=sizeof(tss);
@@ -352,12 +364,15 @@ void syscall_handler(void){
  if(!user_fault_seen&&user_page.shared==0u){say("RING3 FIRST SYSCALL: PASS\\r\\n");return;}
  if(!user_fault_seen)die("RING3 SUPERVISOR WRITE WAS NOT BLOCKED\\r\\n");
  if(user_page.shared!=0xC0FFEE11u)die("RING3 USER DATA OR SYSCALL FAILED\\r\\n");
+ if(timer_ticks==0u)die("PIT TIMER INTERRUPT WAS NOT DELIVERED\\r\\n");
  ok("RING3 EXECUTION, USER MEMORY ACCESS AND SYSTEM CALL");
  ok("SUPERVISOR MEMORY WRITE BLOCKED BY PAGE PROTECTION");
+ ok("PIT TIMER IRQ ROUTED TO DEDICATED INTERRUPT VECTOR");
  die("EXPERIMENT 43 RESULT: PASS\\r\\nEXPERIMENT 43 COMPLETE\\r\\n");
 }
 static void ring3_test(void){
  tss_init();
+ pic_timer_init();
  allow_user_page((uint32_t)(uintptr_t)user_entry);
  allow_user_page((uint32_t)(uintptr_t)user_stack);
  allow_user_page((uint32_t)(uintptr_t)&user_page);
