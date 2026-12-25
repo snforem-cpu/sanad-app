@@ -83,7 +83,7 @@ def make_schedule(agent: int) -> dict:
             task_id = pending.pop(0)
             worker = free.pop(0)
             token = f"{agent}:{task_id}:{tick}:{worker}"
-            leases[task_id] = {"worker": worker, "token": token, "started": tick}
+            leases[task_id] = {"worker": worker, "token": token, "started": tick, "duration": (task_id * 7 + agent) % 3 + 1}
             journal.append({"kind": "LEASE", "task": task_id, "worker": worker,
                             "token": token, "tick": tick})
 
@@ -92,7 +92,7 @@ def make_schedule(agent: int) -> dict:
         # Complete some tasks; some late completions arrive after their lease
         # was revoked and must not be accepted (fencing-token check).
         for task_id, lease in list(leases.items()):
-            duration = (task_id * 7 + tick + agent) % 3 + 1
+            duration = lease["duration"]
             if tick - lease["started"] >= duration:
                 result = expected_result(agent, task_id)
                 current = leases.get(task_id)
