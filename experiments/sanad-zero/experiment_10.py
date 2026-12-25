@@ -57,18 +57,23 @@ def request_body(request_id: int) -> dict:
     }
 
 
+def persist_idempotently(path: Path, encoded: bytes) -> bool:
+    if path.exists():
+        if path.read_bytes() != encoded:
+            raise RuntimeError(f"idempotency conflict for {path.name}")
+        return False
+    atomic_write(path, encoded)
+    return True
+
+
 def write_request(request_id: int, output_dir: Path) -> None:
     body = request_body(request_id)
     payload = {"body": body, "sha256": sha(canonical(body))}
     path = output_dir / f"{body['request_id']}.json"
-    encoded = canonical(payload)
-    if path.exists():
-        if path.read_bytes() != encoded:
-            raise RuntimeError(f"idempotency conflict for {body['request_id']}")
+    if persist_idempotently(path, canonical(payload)):
+        print(f"REQUEST_COMMITTED: {body['request_id']}")
+    else:
         print(f"IDEMPOTENT_RETRY: PASS ({body['request_id']})")
-        return
-    atomic_write(path, encoded)
-    print(f"REQUEST_COMMITTED: {body['request_id']}")
 
 
 def verify_file(path: Path) -> dict:
@@ -154,19 +159,18 @@ def recover(input_dir: Path) -> None:
         conflict_dir = Path(tmp) / "conflict"
         conflict_dir.mkdir()
         original = request_body(0)
-        atomic_write(conflict_dir / "req-0000.json",
-                     canonical({"body": original, "sha256": sha(canonical(original))}))
+        persist_idempotently(
+            conflict_dir / "req-0000.json",
+            canonical({"body": original, "sha256": sha(canonical(original))}),
+        )
         changed = dict(original)
         changed["events"] = list(original["events"])
         changed["events"][0] = dict(changed["events"][0], username="different")
         conflict = {"body": changed, "sha256": sha(canonical(changed))}
         try:
-            atomic_write(conflict_dir / "req-0000.json", canonical(conflict)) if False else None
-            existing = (conflict_dir / "req-0000.json").read_bytes()
-            if existing != canonical(conflict):
-                raise RuntimeError("idempotency conflict correctly detected")
+            persist_idempotently(conflict_dir / "req-0000.json", canonical(conflict))
         except RuntimeError as exc:
-            if "correctly detected" not in str(exc):
+            if "idempotency conflict" not in str(exc):
                 raise
         else:
             raise RuntimeError("conflicting idempotency key was not detected")
