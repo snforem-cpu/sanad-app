@@ -56,6 +56,8 @@ static uint16_t meta_saved[256] __attribute__((aligned(4)));
 static uint16_t meta_backup[256] __attribute__((aligned(4)));
 extern void page_fault_stub(void);
 extern void syscall_stub(void);
+extern void general_protection_stub(void);
+extern void double_fault_stub(void);
 extern void user_entry(void);
 extern void user_fault_resume(void);
 extern uint32_t kernel_stack_top;
@@ -68,7 +70,7 @@ volatile uint32_t user_protected_word __attribute__((aligned(PAGE)));
 static volatile uint32_t expect_user_fault,user_fault_seen;
 
 static void set_gate(uint32_t n,void(*fn)(void)){uint32_t a=(uint32_t)(uintptr_t)fn;idt[n].off_lo=(uint16_t)a;idt[n].selector=0x08;idt[n].zero=0;idt[n].flags=0x8E;idt[n].off_hi=(uint16_t)(a>>16);}
-static void idt_init(void){for(uint32_t i=0;i<256;i++){idt[i].off_lo=0;idt[i].selector=0;idt[i].zero=0;idt[i].flags=0;idt[i].off_hi=0;}set_gate(14,page_fault_stub);set_gate(0x80,syscall_stub);idt[0x80].flags=0xEE;IdtPtr p={(uint16_t)(sizeof(idt)-1),(uint32_t)(uintptr_t)idt};__asm__ volatile("lidt %0"::"m"(p));}
+static void idt_init(void){for(uint32_t i=0;i<256;i++){idt[i].off_lo=0;idt[i].selector=0;idt[i].zero=0;idt[i].flags=0;idt[i].off_hi=0;}set_gate(14,page_fault_stub);set_gate(13,general_protection_stub);set_gate(8,double_fault_stub);set_gate(0x80,syscall_stub);idt[0x80].flags=0xEE;IdtPtr p={(uint16_t)(sizeof(idt)-1),(uint32_t)(uintptr_t)idt};__asm__ volatile("lidt %0"::"m"(p));}
 static uint32_t *alloc_frame(void){for(uint32_t i=0;i<POOL_PAGES;i++){uint32_t bit=1u<<i;if(!(frame_bitmap&bit)){frame_bitmap|=bit;frame_used++;zero(frame_pool[i]);return (uint32_t*)(uintptr_t)frame_pool[i];}}return 0;}
 static int free_frame(void*p){for(uint32_t i=0;i<POOL_PAGES;i++){if((uintptr_t)p==(uintptr_t)&frame_pool[i][0]){uint32_t bit=1u<<i;if(!(frame_bitmap&bit))return 0;frame_bitmap&=~bit;frame_used--;return 1;}}return 0;}
 static uint32_t phys(void*p){return (uint32_t)(uintptr_t)p;}
@@ -331,6 +333,13 @@ __attribute__((noreturn)) static void enter_user_mode(void){
  __asm__ volatile("pushl $0x23; pushl %0; pushfl; popl %%eax; orl $0x200,%%eax; pushl %%eax; pushl $0x1B; pushl %1; iret"::"r"(sp),"r"(ip):"eax","memory");
  __builtin_unreachable();
 }
+void general_protection_handler(uint32_t error,uint32_t*saved_eip){
+ (void)error;(void)saved_eip;die("GENERAL PROTECTION FAULT DURING RING3 TRANSITION\\r\\n");
+}
+void double_fault_handler(uint32_t error,uint32_t*saved_eip){
+ (void)error;(void)saved_eip;die("DOUBLE FAULT DURING RING3 TRANSITION\\r\\n");
+}
+
 void syscall_handler(void){
  if(!user_fault_seen)die("RING3 SUPERVISOR WRITE WAS NOT BLOCKED\r\n");
  if(user_page.shared!=0xC0FFEE11u)die("RING3 USER DATA OR SYSCALL FAILED\r\n");
@@ -351,7 +360,7 @@ static void ring3_test(void){
 
 void kernel_main(void){
  outb(COM+1,0);outb(COM+3,0x80);outb(COM,3);outb(COM+1,0);outb(COM+3,3);outb(COM+2,0xC7);outb(COM+4,0x0B);
- say("SANAD EXPERIMENT 42: INDEPENDENT VIRTUAL ADDRESS SPACES\\r\\n");
+ say("SANAD EXPERIMENT 43: USER MODE, PROTECTION AND SYSCALL\\r\\n");
  expect(metadata_load(),"SWAP METADATA INITIALIZATION FAILED\\r\\n");
  ok("DUAL-COPY SWAP METADATA INITIALIZATION");
  paging_init();ok("PAGING AND PAGE FAULT HANDLER INITIALIZATION");
