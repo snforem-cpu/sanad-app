@@ -33,6 +33,7 @@ static void say(const char*s){while(*s){while(!(inb(COM+5)&32)){}outb(COM,*s++);
 static void die(const char*s){say(s);for(;;)__asm__ volatile("cli;hlt");}
 static void expect(int ok,const char*s){if(!ok)die(s);}
 static void ok(const char*s){say(s);say(": PASS\r\n");}
+static void say_hex(uint32_t v){static const char h[]="0123456789ABCDEF";for(int i=7;i>=0;i--)outb(COM,(uint8_t)h[(v>>(i*4))&15u]);}
 static void zero(void*p){uint8_t*b=p;for(uint32_t i=0;i<PAGE;i++)b[i]=0;}
 
 typedef struct __attribute__((packed)){uint16_t off_lo,selector;uint8_t zero,flags;uint16_t off_hi;} IdtGate;
@@ -341,10 +342,10 @@ void segment_not_present_handler(uint32_t error,uint32_t*eip){(void)error;(void)
 void stack_segment_handler(uint32_t error,uint32_t*eip){(void)error;(void)eip;die("STACK SEGMENT FAULT DURING RING3 TRANSITION\\r\\n");}
 
 void general_protection_handler(uint32_t error,uint32_t*saved_eip){
- (void)error;(void)saved_eip;die("GENERAL PROTECTION FAULT DURING RING3 TRANSITION\\r\\n");
+ (void)saved_eip;say("GENERAL PROTECTION HANDLER error=");say_hex(error);say("\\r\\n");die("GENERAL PROTECTION FAULT DURING RING3 TRANSITION\\r\\n");
 }
 void double_fault_handler(uint32_t error,uint32_t*saved_eip){
- (void)error;(void)saved_eip;die("DOUBLE FAULT DURING RING3 TRANSITION\\r\\n");
+ (void)saved_eip;uint32_t cr2;__asm__ volatile("mov %%cr2,%0":"=r"(cr2));say("DOUBLE FAULT error=");say_hex(error);say(" cr2=");say_hex(cr2);say(" esp0=");say_hex(tss.esp0);say(" ss0=");say_hex(tss.ss0);say(" tss_size=");say_hex(sizeof(tss));say("\\r\\n");die("DOUBLE FAULT DURING RING3 TRANSITION\\r\\n");
 }
 
 void syscall_handler(void){
@@ -360,6 +361,8 @@ static void ring3_test(void){
  allow_user_page((uint32_t)(uintptr_t)user_entry);
  allow_user_page((uint32_t)(uintptr_t)user_stack);
  allow_user_page((uint32_t)(uintptr_t)&user_page);
+ uint32_t cr3=phys(page_directory);__asm__ volatile("mov %0,%%cr3"::"r"(cr3):"memory");
+ say("TSS ESP0=");say_hex(tss.esp0);say(" SS0=");say_hex(tss.ss0);say(" SIZE=");say_hex(sizeof(tss));say("\\r\\n");
  expect_user_fault=1u;user_fault_seen=0u;user_page.shared=0;
  ok("TSS AND RING3 PAGE PERMISSIONS INITIALIZED");
  say("ENTERING USER MODE RING 3\r\n");
