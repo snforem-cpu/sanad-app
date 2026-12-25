@@ -1,0 +1,70 @@
+name: SANAD Zero Experiment 29
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/experiment_29/**"
+      - ".github/workflows/sanad-zero-experiment-29.yml"
+jobs:
+  data-safe-filesystem:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y gcc-multilib binutils grub-pc-bin grub-common xorriso mtools qemu-system-x86
+      - name: Build freestanding kernel
+        run: |
+          cd experiments/sanad-zero/experiment_29
+          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -c kernel.c -o kernel.o
+          gcc -m32 -ffreestanding -fno-pie -c boot.S -o boot.o
+          ld -m elf_i386 -T linker.ld -nostdlib -o kernel.elf boot.o kernel.o
+          grub-file --is-x86-multiboot2 kernel.elf
+      - name: Prepare boot media
+        run: |
+          mkdir -p /tmp/sanad-iso/boot/grub
+          cp experiments/sanad-zero/experiment_29/kernel.elf /tmp/sanad-iso/boot/kernel.elf
+          printf '%s\\n' 'set timeout=0' 'set default=0' 'menuentry "SANAD Experiment 29" { multiboot2 /boot/kernel.elf; boot }' > /tmp/sanad-iso/boot/grub/grub.cfg
+          grub-mkrescue -o /tmp/sanad-29.iso /tmp/sanad-iso
+          truncate -s 8M /tmp/sanad-29-disk.img
+      - name: Crash and reboot recovery sequence
+        shell: bash
+        run: |
+          set -e
+          boot() {
+            label="$1"
+            expected="$2"
+            set +e
+            timeout 5s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad-29.iso -boot d -drive if=none,id=disk,format=raw,file=/tmp/sanad-29-disk.img -device ide-hd,drive=disk,bus=ide.0,unit=0 -display none -serial stdio -monitor none -no-reboot > "/tmp/sanad-29-${label}.log" 2>&1
+            rc=$?
+            set -e
+            cat "/tmp/sanad-29-${label}.log"
+            grep -q "$expected" "/tmp/sanad-29-${label}.log"
+            test "$rc" -eq 124
+          }
+          boot boot1 "CRASH INJECTION: ORPHAN DATA BEFORE METADATA PREP"
+          boot boot2 "CRASH INJECTION: AFTER DURABLE PREP BEFORE METADATA APPLY"
+          boot boot3 "CRASH INJECTION: AFTER DURABLE PREP BEFORE METADATA APPLY"
+          boot boot4 "CRASH INJECTION: AFTER DURABLE PREP BEFORE METADATA APPLY"
+          boot boot5 "CRASH INJECTION: AFTER DURABLE PREP BEFORE METADATA APPLY"
+          boot boot6 "EXPERIMENT 29 RESULT: PASS"
+          grep -q "ORPHAN/UNREFERENCED DATA DID NOT ALTER OLD METADATA: PASS" /tmp/sanad-29-boot2.log
+          grep -q "RECOVERED FILE alpha.txt CONTENT: PASS" /tmp/sanad-29-boot3.log
+          grep -q "RECOVERED FILES alpha.txt AND beta.txt CONTENT: PASS" /tmp/sanad-29-boot4.log
+          grep -q "COPY-ON-WRITE UPDATED FILE RECOVERED: PASS" /tmp/sanad-29-boot5.log
+          grep -q "DELETE TRANSACTION RECOVERED: PASS" /tmp/sanad-29-boot6.log
+          grep -q "COPY-ON-WRITE OLD-VERSION PRESERVATION: PASS" /tmp/sanad-29-boot6.log
+          grep -q "DATA FLUSH BEFORE METADATA COMMIT: PASS" /tmp/sanad-29-boot6.log
+          grep -q "PERSISTENT CONTENT EXACT-MATCH: PASS" /tmp/sanad-29-boot6.log
+      - name: Referenced data corruption rejection
+        shell: bash
+        run: |
+          cp /tmp/sanad-29-disk.img /tmp/sanad-29-corrupt.img
+          python3 -c 'p="/tmp/sanad-29-corrupt.img"; f=open(p,"r+b"); f.seek(213*512+100); b=f.read(1); f.seek(213*512+100); f.write(bytes([b[0]^255])); f.close()'
+          set +e
+          timeout 5s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad-29.iso -boot d -drive if=none,id=disk,format=raw,file=/tmp/sanad-29-corrupt.img -device ide-hd,drive=disk,bus=ide.0,unit=0 -display none -serial stdio -monitor none -no-reboot > /tmp/sanad-29-corrupt.log 2>&1
+          rc=$?
+          set -e
+          cat /tmp/sanad-29-corrupt.log
+          grep -q "LIVE FILE DATA CHECKSUM: REJECTED" /tmp/sanad-29-corrupt.log
+          test "$rc" -eq 124
+          echo "EXPERIMENT 29 VERIFIED: copy-on-write, crash recovery, ATA flush ordering, exact content validation, and referenced-data corruption rejection."
