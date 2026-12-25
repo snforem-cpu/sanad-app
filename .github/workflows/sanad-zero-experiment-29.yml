@@ -23,7 +23,7 @@ jobs:
         run: |
           mkdir -p /tmp/sanad-iso/boot/grub
           cp experiments/sanad-zero/experiment_29/kernel.elf /tmp/sanad-iso/boot/kernel.elf
-          printf '%s\\n' 'set timeout=0' 'set default=0' 'menuentry "SANAD Experiment 29" { multiboot2 /boot/kernel.elf; boot }' > /tmp/sanad-iso/boot/grub/grub.cfg
+          printf '%s\n' 'set timeout=0' 'set default=0' 'menuentry "SANAD Experiment 29" { multiboot2 /boot/kernel.elf; boot }' > /tmp/sanad-iso/boot/grub/grub.cfg
           grub-mkrescue -o /tmp/sanad-29.iso /tmp/sanad-iso
           truncate -s 8M /tmp/sanad-29-disk.img
       - name: Crash and reboot recovery sequence
