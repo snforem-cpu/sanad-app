@@ -9,7 +9,8 @@ if (!projectId || !apiKey) {
 }
 
 const now = new Date();
-const start30d = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+// Free-plan usage logs may have a shorter retention window than 30 days.
+// Keep requests within the most recent 24 hours to avoid requesting expired logs.
 const start24h = new Date(now.getTime() - 24 * 60 * 60 * 1000);
 
 const eventMetrics = [
@@ -112,25 +113,19 @@ const report = {
     last24Hours: {
       startAt: start24h.toISOString(),
       endAt: now.toISOString()
-    },
-    last30Days: {
-      startAt: start30d.toISOString(),
-      endAt: now.toISOString()
     }
   },
   metrics: {}
 };
 
 try {
-  const [events30d, events24h, gauges30d] = await Promise.all([
-    readUsage("events", eventMetrics, start30d, now),
+  const [events24h, gauges24h] = await Promise.all([
     readUsage("events", eventMetrics, start24h, now),
-    readUsage("gauges", gaugeMetrics, start30d, now)
+    readUsage("gauges", gaugeMetrics, start24h, now)
   ]);
 
-  report.metrics.eventsLast30Days = aggregate(events30d);
   report.metrics.eventsLast24Hours = aggregate(events24h);
-  report.metrics.latestGauges = aggregate(gauges30d, true);
+  report.metrics.latestGauges = aggregate(gauges24h, true);
   report.status = "success";
 } catch (error) {
   report.status = "error";
@@ -148,16 +143,11 @@ const lines = [
   `- Endpoint: ${endpoint}`,
   `- Status: **${report.status}**`,
   "",
-  "## Last 30 days (event totals)",
+  "## Last 24 hours (event totals)",
   "",
   "| Metric | Total | Data points |",
   "|---|---:|---:|"
 ];
-
-for (const [metric, item] of Object.entries(report.metrics.eventsLast30Days || {})) {
-  lines.push(`|${metric}|${item.total ?? "—"}|${item.points}|`);
-}
-lines.push("", "## Last 24 hours (event totals)", "", "| Metric | Total | Data points |", "|---|---:|---:|");
 for (const [metric, item] of Object.entries(report.metrics.eventsLast24Hours || {})) {
   lines.push(`|${metric}|${item.total ?? "—"}|${item.points}|`);
 }
@@ -169,7 +159,7 @@ lines.push(
   "",
   "## Notes",
   "",
-  "- Event metrics are summed across the requested time window.",
+  "- Event metrics are summed across the latest 24-hour window available to this plan.",
   "- Gauge metrics show the latest recorded sample within the window; they are not monthly totals.",
   "- This project API report does not include organization billing-plan limits or invoice-level quota definitions.",
   "- An empty metric means Appwrite returned no samples for it in the selected window; it does not prove the feature is unavailable.",
