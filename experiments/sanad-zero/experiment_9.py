@@ -59,12 +59,12 @@ def make_schedule(agent: int) -> dict:
     retries = 0
     max_simultaneous = 0
     tick = 0
-    lease_seconds = 3
+    lease_seconds = 4
 
     while pending or leases:
         # Workers are short-lived: capacity oscillates from 1 to MAX_WORKERS.
         capacity = [1, 3, 5, 2, 4, 1, 0, 3][tick % 8]
-        active_workers = [f"a{agent}-w{tick}-{i}" for i in range(capacity)]
+        active_workers = [f"a{agent}-worker-{i}" for i in range(capacity)]
 
         # Expire leases owned by workers that disappeared or exceeded their lease.
         for task_id, lease in list(leases.items()):
@@ -178,12 +178,12 @@ def recover(input_dir: Path) -> None:
             all_results[task_id] = result
 
     expected = {
-        expected_result(agent, task)
+        canonical(expected_result(agent, task))
         for agent in range(AGENTS)
         for task in range(TASKS_PER_AGENT)
     }
     actual = {canonical(v) for v in all_results.values()}
-    if seen_agents != set(range(AGENTS)) or actual != {canonical(v) for v in expected}:
+    if seen_agents != set(range(AGENTS)) or actual != expected:
         raise RuntimeError("fresh recovery state does not match expected task set")
 
     # Negative control: tamper with one committed artifact and require rejection.
