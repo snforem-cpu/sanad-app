@@ -55,3 +55,5 @@ jobs:
       - name: Recover, deduplicate, and verify integrity
         run: |
           python experiments/sanad-zero/experiment_8.py recover --input-dir recovered-artifacts
+
+# Workflow definition version: 1.1 - checksum-negative-control hardening.
