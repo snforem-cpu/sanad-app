@@ -180,9 +180,9 @@ def recover(input_dir: Path) -> None:
         test_dir = Path(tmp)
         good_folder = folders[0]
         shard = int(next(good_folder.glob("shard-*.segment.json")).name.split("-")[1].split(".")[0])
-        (test_dir / f"shard-{shard:02d}.segment.json").write_bytes(
-            (good_folder / f"shard-{shard:02d}.segment.json").read_bytes() + b" "
-        )
+        corrupted = json.loads((good_folder / f"shard-{shard:02d}.segment.json").read_text())
+        corrupted["body"]["unique_events"] -= 1
+        (test_dir / f"shard-{shard:02d}.segment.json").write_bytes(canonical_bytes(corrupted))
         (test_dir / f"shard-{shard:02d}.ack.json").write_bytes(
             (good_folder / f"shard-{shard:02d}.ack.json").read_bytes()
         )
