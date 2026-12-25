@@ -43,7 +43,7 @@ def main():
         env = dict(os.environ)
         env["PYTHONPATH"] = str(target)
         run = subprocess.run([sys.executable, str(target/"app/main.py")],capture_output=True,text=True,env=env,check=True)
-        require(run.stdout.strip() == "83", "fresh environment executes rebuilt entrypoint")
+        require(run.stdout.strip() == "{'value': 83}", "fresh environment executes rebuilt entrypoint")
         # Rebuild again into another empty directory and compare tree digest.
         second = root / "second-runtime"
         second.mkdir()
