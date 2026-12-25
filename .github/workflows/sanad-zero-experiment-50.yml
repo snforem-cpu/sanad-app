@@ -1,0 +1,76 @@
+name: SANAD Zero Experiment 50
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/experiment_50/**"
+      - ".github/workflows/sanad-zero-experiment-50.yml"
+jobs:
+  cow-file-crash-recovery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y gcc-multilib binutils grub-pc-bin grub-common xorriso mtools qemu-system-x86
+      - name: Build freestanding kernel
+        run: |
+          cd experiments/sanad-zero/experiment_50
+          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -c kernel.c -o kernel.o
+          gcc -m32 -ffreestanding -fno-pie -fno-pic -c boot.S -o boot.o
+          ld -m elf_i386 -T linker.ld -nostdlib -o kernel.elf boot.o kernel.o
+          grub-file --is-x86-multiboot2 kernel.elf
+      - name: Build boot media and durable disk
+        run: |
+          mkdir -p /tmp/sanad50/boot/grub
+          cp experiments/sanad-zero/experiment_50/kernel.elf /tmp/sanad50/boot/kernel.elf
+          printf '%s\n' 'set timeout=0' 'set default=0' 'menuentry "SANAD Experiment 50" { multiboot2 /boot/kernel.elf; boot }' > /tmp/sanad50/boot/grub/grub.cfg
+          truncate -s 8M /tmp/sanad50-durable.img
+          grub-mkrescue -o /tmp/sanad50.iso /tmp/sanad50
+      - name: Boot 1 - create original files
+        shell: bash
+        run: |
+          set +e
+          timeout -k 1s 20s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad50.iso -boot d -drive if=none,id=sanaddisk,format=raw,file=/tmp/sanad50-durable.img -device ide-hd,drive=sanaddisk,bus=ide.0,unit=0 -display none -serial stdio -monitor none -no-reboot > /tmp/sanad50-boot1.log 2>&1
+          rc=$?
+          set -e
+          cat /tmp/sanad50-boot1.log
+          test "$rc" -eq 124
+          grep -Fq "ATA-BACKED FILE WRITE AND READ THROUGH USER SYSCALLS: PASS" /tmp/sanad50-boot1.log
+          grep -Fq "EXPERIMENT 50 RESULT: PASS" /tmp/sanad50-boot1.log
+      - name: Boot 2 - inject interrupted copy-on-write update
+        shell: bash
+        run: |
+          set +e
+          timeout -k 1s 10s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad50.iso -boot d -drive if=none,id=sanaddisk,format=raw,file=/tmp/sanad50-durable.img -device ide-hd,drive=sanaddisk,bus=ide.0,unit=0 -display none -serial stdio -monitor none -no-reboot > /tmp/sanad50-boot2.log 2>&1
+          rc=$?
+          set -e
+          cat /tmp/sanad50-boot2.log
+          test "$rc" -eq 124
+          grep -Fq "NEW DATA WRITTEN WITHOUT METADATA COMMIT: PASS" /tmp/sanad50-boot2.log
+          grep -Fq "EXPERIMENT 50 PHASE 2 COMPLETE" /tmp/sanad50-boot2.log
+      - name: Boot 3 - recover old version and commit new version
+        shell: bash
+        run: |
+          set +e
+          timeout -k 1s 10s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad50.iso -boot d -drive if=none,id=sanaddisk,format=raw,file=/tmp/sanad50-durable.img -device ide-hd,drive=sanaddisk,bus=ide.0,unit=0 -display none -serial stdio -monitor none -no-reboot > /tmp/sanad50-boot3.log 2>&1
+          rc=$?
+          set -e
+          cat /tmp/sanad50-boot3.log
+          test "$rc" -eq 124
+          grep -Fq "OLD FILE VERSION SURVIVED INTERRUPTED DATA WRITE: PASS" /tmp/sanad50-boot3.log
+          grep -Fq "NEW FILE VERSION COMMITTED TO ALTERNATE DATA SLOT: PASS" /tmp/sanad50-boot3.log
+          grep -Fq "EXPERIMENT 50 PHASE 3 COMPLETE" /tmp/sanad50-boot3.log
+      - name: Boot 4 - verify committed version and metadata fallback
+        shell: bash
+        run: |
+          set +e
+          timeout -k 1s 10s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad50.iso -boot d -drive if=none,id=sanaddisk,format=raw,file=/tmp/sanad50-durable.img -device ide-hd,drive=sanaddisk,bus=ide.0,unit=0 -display none -serial stdio -monitor none -no-reboot > /tmp/sanad50-boot4.log 2>&1
+          rc=$?
+          set -e
+          cat /tmp/sanad50-boot4.log
+          test "$rc" -eq 124
+          grep -Fq "REDUNDANT METADATA FALLBACK RECOVERED PREVIOUS FILE VERSION: PASS" /tmp/sanad50-boot4.log
+          grep -Fq "LATEST FILE GENERATION RESTORED AFTER METADATA REPAIR: PASS" /tmp/sanad50-boot4.log
+          grep -Fq "EXPERIMENT 50 RESULT: PASS" /tmp/sanad50-boot4.log
+          grep -Fq "EXPERIMENT 50 COMPLETE" /tmp/sanad50-boot4.log
+          echo "EXPERIMENT 50 VERIFIED: copy-on-write file updates, interrupted-write recovery and metadata fallback."
