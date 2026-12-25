@@ -46,7 +46,7 @@ jobs:
           boot b4 "PHASE 4 COMMITTED: FRAGMENTED REALLOCATION"
           boot b5 "EXPERIMENT 30 RESULT: PASS"
           cp /tmp/sanad30.img /tmp/sanad30-bad.img
-          python3 -c 'p="/tmp/sanad30-bad.img";f=open(p,"r+b");f.seek(302*512+100);b=f.read(1);f.seek(302*512+100);f.write(bytes([b[0]^255]));f.close()'
+          python3 -c 'p="/tmp/sanad30-bad.img";f=open(p,"r+b");f.seek(301*512+100);b=f.read(1);f.seek(301*512+100);f.write(bytes([b[0]^255]));f.close()'
           set +e
           timeout 5s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad30.iso -boot d -drive if=none,id=disk,format=raw,file=/tmp/sanad30-bad.img -device ide-hd,drive=disk,bus=ide.0,unit=0 -display none -serial stdio -monitor none -no-reboot > /tmp/s30-bad.log 2>&1
           rc=$?
