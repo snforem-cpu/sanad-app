@@ -79,7 +79,13 @@ static int evict_one(uint32_t keep){
  for(uint32_t n=0;n<TEST_PAGES;n++){uint32_t i=(victim_cursor+n)%TEST_PAGES;if(i==keep||pages[i].state!=1u)continue;
   if(!swap_page_out(i))die("SWAP OUT ATA WRITE FAILED\r\n");
   uint32_t*pt=page_table();uint32_t idx=((TEST_BASE+i*PAGE)>>12)&1023u;uint32_t*frame=(uint32_t*)(uintptr_t)(pt[idx]&~0xFFFu);pt[idx]=0;uint32_t va=TEST_BASE+i*PAGE;__asm__ volatile("invlpg (%0)"::"r"(va):"memory");
-  if(!free_frame(frame))die("EVICTED FRAME FREE FAILED\r\n");pages[i].state=2;pages[i].frame=0;resident_count--;swap_outs++;victim_cursor=(i+1u)%TEST_PAGES;return 1;
+  if(!free_frame(frame))die("EVICTED FRAME FREE FAILED\r\n");
+  pages[i].state=2;
+  pages[i].frame=0;
+  resident_count--;
+  swap_outs++;
+  victim_cursor=(i+1u)%TEST_PAGES;
+  return 1;
  }
  return 0;
 }
