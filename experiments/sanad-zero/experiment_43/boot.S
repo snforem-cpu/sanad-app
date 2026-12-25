@@ -114,6 +114,14 @@ stack_segment_stub:
  add $4,%esp
  iret
 
+.global timer_irq_stub
+.extern timer_irq_handler
+timer_irq_stub:
+ pushal
+ call timer_irq_handler
+ popal
+ iret
+
 .section .usertext,"ax"
 .align 4096
 .global user_entry
@@ -125,6 +133,8 @@ user_entry:
  movl $0xBAD0C0DE,user_protected_word
 user_fault_resume:
  movl $0xC0FFEE11,user_page
+ movl $10000000,%ecx
+2: loop 2b
  int $0x80
 1: jmp 1b
 
