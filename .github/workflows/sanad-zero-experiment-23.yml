@@ -21,4 +21,4 @@ jobs:
       - name: Reject corrupted snapshot
         run: /tmp/sanad-node reject /tmp/sanad-node-corrupt.snapshot
       - name: Result
-        run: echo "EXPERIMENT 23 RESULT: PASS"
+        run: 'echo "EXPERIMENT 23 RESULT PASS"'
