@@ -382,8 +382,8 @@ static void task_address_spaces_init(void){
  for(uint32_t t=0;t<2u;t++){
   for(uint32_t i=0;i<PDE_COUNT;i++)task_page_directories[t][i]=page_directory[i];
   for(uint32_t p=0;p<4u;p++){
-   for(uint32_t i=0;i<PDE_COUNT;i++)task_identity_tables[t][p][i]=identity_tables[p][i];
-   task_page_directories[t][p]=phys(task_identity_tables[t][p])|(page_directory[p]&0xFFFu);
+   for(uint32_t i=0;i<PDE_COUNT;i++)task_identity_tables[t][p][i]=identity_tables[p][i]&~PTE_U;
+   task_page_directories[t][p]=phys(task_identity_tables[t][p])|(page_directory[p]&0xFFFu&~PTE_U);
   }
   task_cr3[t]=phys(task_page_directories[t]);
  }
