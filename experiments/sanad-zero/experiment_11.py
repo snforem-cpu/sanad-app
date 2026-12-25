@@ -68,7 +68,7 @@ def recover(folder):
     if not all(len(s[k])==TOTAL for k in s): raise RuntimeError("snapshot counts mismatch")
     # Likes are an unordered set semantically; normalize their order across shards.
     s["likes"].sort()
-    if sha(enc(s))!=m["state_sha256"] raise RuntimeError("state digest mismatch")
+    if sha(enc(s))!=m["state_sha256"]: raise RuntimeError("state digest mismatch")
     return s
 
 def compact(source,target):
