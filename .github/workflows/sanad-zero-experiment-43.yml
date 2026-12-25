@@ -42,6 +42,7 @@ jobs:
             "ENTERING USER MODE RING 3" \
             "RING3 EXECUTION, USER MEMORY ACCESS AND SYSTEM CALL: PASS" \
             "SUPERVISOR MEMORY WRITE BLOCKED BY PAGE PROTECTION: PASS" \
+            "PIT TIMER IRQ ROUTED TO DEDICATED INTERRUPT VECTOR: PASS" \
             "EXPERIMENT 43 RESULT: PASS" \
             "EXPERIMENT 43 COMPLETE"; do
             grep -Fq "$marker" /tmp/sanad43.log || { echo "MISSING TEST MARKER: $marker"; exit 1; }
