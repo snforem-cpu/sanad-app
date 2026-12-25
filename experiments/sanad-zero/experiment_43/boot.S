@@ -47,6 +47,26 @@ page_fault_stub:
  add $4,%esp
  iret
 
+.section .text
+.align 4096
+.global user_entry
+.global user_fault_resume
+.extern user_protected_word
+.extern user_page
+user_entry:
+ movl $0xBAD0C0DE,user_protected_word
+user_fault_resume:
+ movl $0xC0FFEE11,user_page
+ int $0x80
+1: jmp 1b
+
+.global syscall_stub
+syscall_stub:
+ pushal
+ call syscall_handler
+ popal
+ iret
+
 .section .data
 .align 8
 gdt:
