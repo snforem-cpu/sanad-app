@@ -97,10 +97,12 @@ static int page_free(void *ptr){
  return 1;
 }
 
+static uint8_t ata_last_status;
 static int ata_wait(int need_drq){
  for(uint32_t i=0;i<1000000u;i++){
   uint8_t s=inb(ATA_STATUS);
-  if(s==0xFFu || (s&0x01u))return 0;
+  ata_last_status=s;
+  if(s==0x00u || s==0xFFu || (s&0x01u))return 0;
   if((s&0x80u)==0 && (!need_drq || (s&0x08u)))return 1;
  }
  return 0;
@@ -126,6 +128,10 @@ static int ata_sector(uint32_t lba,uint16_t *buffer,int write_sector){
   if(!ata_wait(0))return 0;
  }
  return 1;
+}
+static void write_hex8(uint8_t value){
+ const char *digits="0123456789ABCDEF";
+ putc(digits[(value>>4)&15u]);putc(digits[value&15u]);write("\r\n");
 }
 static uint16_t sector[256];
 static void fill_test_sector(void){
