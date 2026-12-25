@@ -52,10 +52,16 @@ static uint32_t phys(void*p){return (uint32_t)(uintptr_t)p;}
 static uint32_t*page_table(void){return (uint32_t*)(uintptr_t)(page_directory[TEST_BASE>>22]&~0xFFFu);}
 static int ata_wait(int drq){for(uint32_t i=0;i<1000000u;i++){uint8_t s=inb(ATA_STATUS);if(!s||s==0xFFu||(s&1u)||(s&0x20u))return 0;if(!(s&0x80u)&&(!drq||(s&8u)))return 1;}return 0;}
 static int ata_sector(uint32_t lba,uint16_t*buffer,int wr){
- outb(ATA_DRIVE,(uint8_t)(0xE0u|((lba>>24)&15u)));for(volatile int d=0;d<10000;d++){}
- if(!ata_wait(0))return 0;outb(ATA_COUNT,1);outb(ATA_LBA0,(uint8_t)lba);outb(ATA_LBA1,(uint8_t)(lba>>8));outb(ATA_LBA2,(uint8_t)(lba>>16));outb(ATA_COMMAND,wr?0x30:0x20);
- if(!ata_wait(1))return 0;for(uint32_t i=0;i<256;i++){if(wr)outw(ATA_DATA,buffer[i]);else buffer[i]=inw(ATA_DATA);}
- if(!ata_wait(0))return 0;if(wr){outb(ATA_COMMAND,0xE7);if(!ata_wait(0))return 0;ata_writes++;}else ata_reads++;return 1;
+ outb(ATA_DRIVE,(uint8_t)(0xE0u|((lba>>24)&15u)));
+ for(volatile int d=0;d<10000;d++){}
+ if(!ata_wait(0))return 0;
+ outb(ATA_COUNT,1);outb(ATA_LBA0,(uint8_t)lba);outb(ATA_LBA1,(uint8_t)(lba>>8));outb(ATA_LBA2,(uint8_t)(lba>>16));outb(ATA_COMMAND,wr?0x30:0x20);
+ if(!ata_wait(1))return 0;
+ for(uint32_t i=0;i<256;i++){if(wr)outw(ATA_DATA,buffer[i]);else buffer[i]=inw(ATA_DATA);}
+ if(!ata_wait(0))return 0;
+ if(wr){outb(ATA_COMMAND,0xE7);if(!ata_wait(0))return 0;ata_writes++;}
+ else{ata_reads++;}
+ return 1;
 }
 static int swap_page_out(uint32_t index){
  if(index>=TEST_PAGES||pages[index].state!=1u||!pages[index].frame)return 0;
