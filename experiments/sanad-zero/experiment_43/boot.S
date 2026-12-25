@@ -47,6 +47,33 @@ page_fault_stub:
  add $4,%esp
  iret
 
+.global general_protection_stub
+.global double_fault_stub
+.extern general_protection_handler
+.extern double_fault_handler
+general_protection_stub:
+ pushal
+ mov 32(%esp),%eax
+ lea 36(%esp),%edx
+ push %edx
+ push %eax
+ call general_protection_handler
+ add $8,%esp
+ popal
+ add $4,%esp
+ iret
+double_fault_stub:
+ pushal
+ mov 32(%esp),%eax
+ lea 36(%esp),%edx
+ push %edx
+ push %eax
+ call double_fault_handler
+ add $8,%esp
+ popal
+ add $4,%esp
+ iret
+
 .section .usertext,"ax"
 .align 4096
 .global user_entry
