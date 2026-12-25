@@ -56,6 +56,7 @@ jobs:
           grep -Fq "COLD-START FILE DATA AND METADATA CHECKSUMS VERIFIED: PASS" /tmp/sanad49-second.log
           grep -Fq "EXPERIMENT 49 RESULT: PASS" /tmp/sanad49-second.log
           grep -Fq "EXPERIMENT 49 COMPLETE" /tmp/sanad49-second.log
+          if grep -Fq "STARTING ISOLATED RING3 TASKS" /tmp/sanad49-second.log; then echo "SECOND BOOT UNEXPECTEDLY REWROTE USER FILES"; exit 1; fi
           if grep -Eq "FAILED|UNEXPECTED|MISMATCH|VIOLATED|INVALID" /tmp/sanad49-second.log; then
             echo "UNEXPECTED COLD-BOOT VALIDATION FAILURE"
             exit 1
