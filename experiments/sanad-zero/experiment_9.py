@@ -155,7 +155,7 @@ def verify_agent(path: Path) -> dict:
 
 def recover(input_dir: Path) -> None:
     started = time.perf_counter()
-    files = sorted(input_dir.glob("agent-*.json"))
+    files = sorted(input_dir.rglob("agent-*.json"))
     if len(files) != AGENTS:
         raise RuntimeError(f"expected {AGENTS} agent artifacts, found {len(files)}")
 
