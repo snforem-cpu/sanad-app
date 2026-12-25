@@ -81,6 +81,7 @@ double_fault_stub:
 .extern user_protected_word
 .extern user_page
 user_entry:
+ int $0x80
  movl $0xBAD0C0DE,user_protected_word
 user_fault_resume:
  movl $0xC0FFEE11,user_page
