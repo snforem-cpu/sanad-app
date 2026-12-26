@@ -1,9 +1,9 @@
-import type { Models } from "appwrite";
+import type { KernelRecord } from "@/lib/sanad-kernel-client";
 import type { Listing, ListingKind } from "@/lib/matching";
 import { kernelCreate, kernelCurrentUser, kernelDelete, kernelList, kernelRead, kernelUpdate } from "@/lib/sanad-kernel-client";
 
 
-type ListingRow = Models.Row & {
+type ListingRow = KernelRecord & {
   $id: string;
   ownerId: string;
   ownerName?: string;
