@@ -65,6 +65,7 @@ export async function deleteMediaShadowPost(id:string):Promise<void>{
  if(!id)return;
  await workerRequest("/api/v1/social/posts/"+encodeURIComponent(id),{method:"DELETE"});
 }
+export async function detachProfileImage(kind:"avatar"|"cover"):Promise<void>{ await workerRequest("/api/v1/me/media/"+kind,{method:"DELETE"}); }
 export async function uploadProfileImageToB2(kind:"avatar"|"cover",file:File):Promise<string>{
  const intentId=await uploadIntent(file,kind);
  const result=await workerRequest<WorkerResult>("/api/v1/me/media/"+kind,{method:"POST",body:{intentId}});
