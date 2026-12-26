@@ -41,6 +41,7 @@ jobs:
           #undef MBEDTLS_ENTROPY_NV_SEED
           #undef MBEDTLS_PSA_ITS_FILE_C
           #undef MBEDTLS_PSA_CRYPTO_STORAGE_C
+          #define MBEDTLS_TEST_SW_INET_PTON
           #define MBEDTLS_PLATFORM_NO_STD_FUNCTIONS
           #define MBEDTLS_PLATFORM_MEMORY
           #define MBEDTLS_PLATFORM_CALLOC_MACRO sanad_tls_calloc
@@ -53,7 +54,7 @@ jobs:
           cmake -S /tmp/mbedtls -B /tmp/mbedtls-build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=gcc \
-            -DCMAKE_C_FLAGS="-m32 -O2 -ffreestanding -fno-builtin -fno-pic -fno-stack-protector" \
+            -DCMAKE_C_FLAGS="-m32 -O2 -ffreestanding -fno-builtin -fno-pic -fno-stack-protector -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0" \
             -DCMAKE_EXE_LINKER_FLAGS="-m32" \
             -DMBEDTLS_CONFIG_FILE=/tmp/mbedtls/include/mbedtls/sanad_mbedtls_config.h \
             -DUSE_SHARED_MBEDTLS_LIBRARY=OFF \
