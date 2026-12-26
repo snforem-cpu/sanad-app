@@ -90,21 +90,21 @@ jobs:
           test -n "$crypto" && test -n "$x509" && test -n "$tls" && test -n "$everest" && test -n "$p256m"
           cd experiments/sanad-zero/experiment_72C
           gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -Dkernel_main=kernel_main_tcp -c kernel.c -o /tmp/sanad72g/kernel_tcp.o
-          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -c tcp_stream.c -o /tmp/sanad72g/tcp_stream.o
+          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -g -c tcp_stream.c -o /tmp/sanad72g/tcp_stream.o
           cd ../experiment_72D
-          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -c entropy.c -o /tmp/sanad72g/entropy.o
+          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -g -c entropy.c -o /tmp/sanad72g/entropy.o
           cd ../experiment_72E
-          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -c rtc_time.c -o /tmp/sanad72g/rtc.o
+          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -g -c rtc_time.c -o /tmp/sanad72g/rtc.o
           cd ../experiment_72B
-          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -c tls_platform.c -o /tmp/sanad72g/tls_platform.o
+          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -g -c tls_platform.c -o /tmp/sanad72g/tls_platform.o
           cd ../experiment_72F
           gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -DMBEDTLS_CONFIG_FILE=\"/tmp/mbedtls/include/mbedtls/sanad_mbedtls_tls_config.h\" -I/tmp/mbedtls/include -c mbedtls_hardware_entropy.c -o /tmp/sanad72g/mbedtls_entropy.o
           gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -DMBEDTLS_CONFIG_FILE=\"/tmp/mbedtls/include/mbedtls/sanad_mbedtls_tls_config.h\" -I/tmp/mbedtls/include -c mbedtls_time_adapter.c -o /tmp/sanad72g/mbedtls_time.o
           gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -DMBEDTLS_CONFIG_FILE=\"/tmp/mbedtls/include/mbedtls/sanad_mbedtls_tls_config.h\" -I/tmp/mbedtls/include -c tls_init_probe.c -o /tmp/sanad72g/tls_init_probe.o
           cd ../experiment_72G
-          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -c ../experiment_72G/tls_kernel_entry.c -o /tmp/sanad72g/tls_kernel_entry.o
+          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -g -c ../experiment_72G/tls_kernel_entry.c -o /tmp/sanad72g/tls_kernel_entry.o
           gcc -m32 -ffreestanding -fno-pie -fno-pic -c ../experiment_71/boot.S -o /tmp/sanad72g/boot.o
-          ld -m elf_i386 -T ../experiment_71/linker.ld -nostdlib -o /tmp/sanad72g/kernel.elf /tmp/sanad72g/boot.o /tmp/sanad72g/kernel_tcp.o /tmp/sanad72g/tcp_stream.o /tmp/sanad72g/entropy.o /tmp/sanad72g/rtc.o /tmp/sanad72g/tls_platform.o /tmp/sanad72g/mbedtls_entropy.o /tmp/sanad72g/mbedtls_time.o /tmp/sanad72g/tls_init_probe.o /tmp/sanad72g/tls_kernel_entry.o --start-group "$tls" "$x509" "$crypto" "$everest" "$p256m" --end-group "$(gcc -m32 -print-libgcc-file-name)"
+          ld -m elf_i386 -T ../experiment_71/linker.ld -Map=/tmp/sanad72g/kernel.map -nostdlib -o /tmp/sanad72g/kernel.elf /tmp/sanad72g/boot.o /tmp/sanad72g/kernel_tcp.o /tmp/sanad72g/tcp_stream.o /tmp/sanad72g/entropy.o /tmp/sanad72g/rtc.o /tmp/sanad72g/tls_platform.o /tmp/sanad72g/mbedtls_entropy.o /tmp/sanad72g/mbedtls_time.o /tmp/sanad72g/tls_init_probe.o /tmp/sanad72g/tls_kernel_entry.o --start-group "$tls" "$x509" "$crypto" "$everest" "$p256m" --end-group "$(gcc -m32 -print-libgcc-file-name)"
           nm -u /tmp/sanad72g/kernel.elf > /tmp/sanad72g/undefined.txt
           test ! -s /tmp/sanad72g/undefined.txt
           grub-file --is-x86-multiboot2 /tmp/sanad72g/kernel.elf
@@ -151,6 +151,8 @@ jobs:
           wait "$QPID" 2>/dev/null || true
           wait "$SPID"
           cat /tmp/sanad72g.log
+          PC=$(grep -o 'IP=0008:[0-9a-fA-F]*' /tmp/sanad72g-qemu.log | tail -1 | cut -d: -f2 || true)
+          if [ -n "$PC" ]; then addr2line -e /tmp/sanad72g/kernel.elf -f -C "0x$PC" || true; fi
           grep -Fq "SANAD TLS HANDSHAKE AND HTTPS RESPONSE VERIFIED: PASS" /tmp/sanad72g.log
           echo "EXPERIMENT 72G TLS HANDSHAKE AND HTTPS RESPONSE: PASS"
       - name: Preserve TLS handshake diagnostics
@@ -161,4 +163,6 @@ jobs:
           path: |
             /tmp/sanad72g.log
             /tmp/sanad72g-qemu.log
+            /tmp/sanad72g/kernel.elf
+            /tmp/sanad72g/kernel.map
           if-no-files-found: ignore
