@@ -78,7 +78,7 @@ jobs:
                   try:
                       c=http.client.HTTPConnection("127.0.0.1",18080,timeout=30)
                       c.connect()
-                      data=json.dumps(obj,separators=(",",":")).encode() if obj is not None else None
+                      data=json.dumps(obj,separators=(",",":"),ensure_ascii=False).encode() if obj is not None else None
                       h=dict(headers or {})
                       if data is not None:
                           h.setdefault("Content-Type","application/json")
@@ -181,7 +181,7 @@ jobs:
               for _ in range(150):
                   try:
                       c=http.client.HTTPConnection("127.0.0.1",18080,timeout=30);c.connect()
-                      data=json.dumps(obj,separators=(",",":")).encode() if obj is not None else None
+                      data=json.dumps(obj,separators=(",",":"),ensure_ascii=False).encode() if obj is not None else None
                       h=dict(headers or {})
                       if data is not None:
                           h.setdefault("Content-Type","application/json")
