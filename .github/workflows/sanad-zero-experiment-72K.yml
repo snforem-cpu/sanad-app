@@ -1,0 +1,39 @@
+name: SANAD Zero Experiment 72K - identity and authorization primitives
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/experiment_72K/**"
+      - ".github/workflows/sanad-zero-experiment-72K.yml"
+jobs:
+  identity-primitives:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native build tools
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build git gcc
+      - name: Build pinned Mbed TLS crypto library
+        run: |
+          set -eu
+          git clone --no-checkout https://github.com/Mbed-TLS/mbedtls.git /tmp/mbedtls
+          git -C /tmp/mbedtls checkout --detach c765c831e5c2a0971410692f92f7a81d6ec65ec2
+          git -C /tmp/mbedtls submodule update --init --depth 1
+          test "$(git -C /tmp/mbedtls rev-parse HEAD)" = "c765c831e5c2a0971410692f92f7a81d6ec65ec2"
+          cmake -S /tmp/mbedtls -B /tmp/mbedtls-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DUSE_STATIC_MBEDTLS_LIBRARY=ON -DENABLE_TESTING=OFF -DENABLE_PROGRAMS=OFF
+          cmake --build /tmp/mbedtls-build --parallel 2
+      - name: Compile and run identity security tests
+        run: |
+          set -eu
+          crypto="$(find /tmp/mbedtls-build -name libmbedcrypto.a -print -quit)"
+          test -n "$crypto"
+          cd experiments/sanad-zero/experiment_72K
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -I/tmp/mbedtls/include sanad_identity.c test_identity.c "$crypto" -o /tmp/sanad-identity-test
+          /tmp/sanad-identity-test | tee /tmp/sanad-identity-test.log
+          grep -Fq "SANAD IDENTITY FOUNDATION TESTS: PASS" /tmp/sanad-identity-test.log
+      - name: Verify kernel entropy provider compiles for freestanding i386
+        run: |
+          set -eu
+          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -c experiments/sanad-zero/experiment_72D/entropy.c -o /tmp/sanad-entropy-i386.o
+          nm -u /tmp/sanad-entropy-i386.o > /tmp/sanad-entropy-undefined.txt
+          test ! -s /tmp/sanad-entropy-undefined.txt
+          echo "SANAD FREESTANDING ENTROPY PROVIDER BUILD: PASS"
