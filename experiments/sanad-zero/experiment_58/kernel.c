@@ -111,9 +111,9 @@ static FileMeta file_meta_work;
 static uint16_t file_meta_a[256] __attribute__((aligned(4))),file_meta_b[256] __attribute__((aligned(4))),file_meta_check[256] __attribute__((aligned(4)));
 typedef struct __attribute__((packed)){uint32_t magic,version,generation,bitmap,checksum;uint8_t reserved[492];} AllocMeta;
 typedef struct __attribute__((packed)){uint32_t magic,version,checksum;uint8_t reserved[500];} AllocMarker;
-static AllocMeta alloc_state,alloc_a,alloc_b;
+static AllocMeta alloc_state;
 static uint16_t alloc_sector_a[256] __attribute__((aligned(4))),alloc_sector_b[256] __attribute__((aligned(4))),alloc_verify[256] __attribute__((aligned(4))),alloc_marker_sector[256] __attribute__((aligned(4)));
-static uint32_t alloc_active,allocations_total,releases_total,reuses_total;
+static uint32_t alloc_active,allocations_total,releases_total;
 static uint8_t file_buffer[512] __attribute__((aligned(4)));
 static volatile uint32_t scheduler_current,scheduler_active;
 static uint8_t user_stack[PAGE] __attribute__((aligned(PAGE)));
@@ -836,17 +836,18 @@ static int alloc_free(uint32_t index){
  if(index>=32u||!(alloc_state.bitmap&(1u<<index)))return 0;
  alloc_state.bitmap&=~(1u<<index);if(!alloc_commit())return 0;releases_total++;return 1;
 }
-static uint32_t alloc_data_checksum(const uint16_t*p){uint32_t h=2166136261u;for(uint32_t i=0;i<256u;i++){h^=p[i];h*=16777619u;}return h;}
 static uint32_t alloc_pattern(uint32_t index,uint32_t word){return 0xA500u^(index*0x31u)^word;}
 static void alloc_write_pattern(uint32_t index){for(uint32_t i=0;i<256u;i++)alloc_verify[i]=(uint16_t)alloc_pattern(index,i);expect(ata_sector(ALLOC_DATA_BASE+index,alloc_verify,1),"ALLOCATOR DATA WRITE FAILED\\r\\n");}
 static void alloc_check_pattern(uint32_t index){expect(ata_sector(ALLOC_DATA_BASE+index,alloc_verify,0),"ALLOCATOR DATA READ FAILED\\r\\n");for(uint32_t i=0;i<256u;i++)expect(alloc_verify[i]==(uint16_t)alloc_pattern(index,i),"ALLOCATOR DATA PATTERN MISMATCH\\r\\n");}
 static int alloc_marker_load(void){
- if(!ata_sector(ALLOC_MARKER_LBA,alloc_marker_sector,0))return 0;AllocMarker*m=(AllocMarker*)alloc_marker_sector;
+ if(!ata_sector(ALLOC_MARKER_LBA,alloc_marker_sector,0))return 0;
+ AllocMarker*m=(AllocMarker*)alloc_marker_sector;
  uint32_t h=2166136261u;const uint8_t*p=(const uint8_t*)m;for(uint32_t i=0;i<8u;i++){h^=p[i];h*=16777619u;}
  return m->magic==ALLOC_MARKER_MAGIC&&m->version==1u&&m->checksum==h;
 }
 static void alloc_marker_store(void){
- for(uint32_t i=0;i<256u;i++)alloc_marker_sector[i]=0;AllocMarker*m=(AllocMarker*)alloc_marker_sector;
+ for(uint32_t i=0;i<256u;i++)alloc_marker_sector[i]=0;
+ AllocMarker*m=(AllocMarker*)alloc_marker_sector;
  m->magic=ALLOC_MARKER_MAGIC;m->version=1u;uint32_t h=2166136261u;const uint8_t*p=(const uint8_t*)m;for(uint32_t i=0;i<8u;i++){h^=p[i];h*=16777619u;}m->checksum=h;
  expect(ata_sector(ALLOC_MARKER_LBA,alloc_marker_sector,1),"ALLOCATOR MARKER WRITE FAILED\\r\\n");
 }
