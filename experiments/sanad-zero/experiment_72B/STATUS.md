@@ -31,3 +31,5 @@ Retry: Mbed TLS secure zeroization is now delegated to the kernel ABI; the RSA s
 72B2 now links the freestanding Mbed TLS archives into the actual 32-bit guest image, provides a bounded kernel-owned allocator and zeroization callback, then runs TLS context/config/hostname initialization inside QEMU before the existing outbound TCP regression. The RNG callback remains fail-closed; no handshake is attempted yet.
 
 Fix: moved the guest ELF/log paths into the Actions artifact manifest so they no longer execute as shell commands. Re-running the in-guest link stage.
+
+Rerun after removing the last misplaced guest log path from the shell step.
