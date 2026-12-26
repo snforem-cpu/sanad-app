@@ -119,7 +119,7 @@ export default function KernelBridgePage() {
       const post = await kernelRead<{ $id: string; title: string }>("posts", ids.post);
       const comment = await kernelRead<{ $id: string; body: string }>("comments", ids.comment);
       const message = await kernelRead<{ $id: string; body: string }>("messages", ids.message);
-      if (!post.title.includes("اختبار من واجهة") || comment.body !== "تعليق من اختبار المتصفح" || message.body !== "رسالة خاصة من اختبار المتصفح") {
+      if (profile.displayName !== "عضو اختبار المتصفح" || conversation.conversationId !== "browser-test-" + (await signIn()).user_id || listing.title !== "عرض خدمة محفوظ في نواة سند" || !post.title.includes("اختبار من واجهة") || comment.body !== "تعليق من اختبار المتصفح" || message.body !== "رسالة خاصة من اختبار المتصفح") {
         throw new Error("لم تتطابق البيانات بعد إعادة تشغيل النواة.");
       }
       pass("استعادة ملف العضو بعد إعادة التشغيل", profile.$id);
