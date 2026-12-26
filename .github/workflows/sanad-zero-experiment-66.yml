@@ -1,0 +1,46 @@
+name: SANAD Zero Experiment 66
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/experiment_66/**"
+      - ".github/workflows/sanad-zero-experiment-66.yml"
+jobs:
+  dns-client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y gcc-multilib binutils grub-pc-bin grub-common xorriso mtools qemu-system-x86
+      - name: Build freestanding kernel
+        run: |
+          cd experiments/sanad-zero/experiment_66
+          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -c kernel.c -o kernel.o
+          gcc -m32 -ffreestanding -fno-pie -fno-pic -c boot.S -o boot.o
+          ld -m elf_i386 -T linker.ld -nostdlib -o kernel.elf boot.o kernel.o
+          grub-file --is-x86-multiboot2 kernel.elf
+      - name: Build boot media and DNS client disk
+        run: |
+          mkdir -p /tmp/sanad66/boot/grub
+          cp experiments/sanad-zero/experiment_66/kernel.elf /tmp/sanad66/boot/kernel.elf
+          printf '%s\n' 'set timeout=0' 'set default=0' 'menuentry "SANAD Experiment 66" { multiboot2 /boot/kernel.elf; boot }' > /tmp/sanad66/boot/grub/grub.cfg
+          truncate -s 8M /tmp/sanad66-disk.img
+          grub-mkrescue -o /tmp/sanad66.iso /tmp/sanad66
+      - name: Boot network stack and resolve DNS
+        shell: bash
+        run: |
+          set +e
+          timeout -k 1s 40s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad66.iso -boot d -drive if=none,id=disk,format=raw,file=/tmp/sanad66-disk.img -device ide-hd,drive=disk,bus=ide.0,unit=0 -netdev user,id=net0,hostfwd=tcp::18081-:8080,hostfwd=udp::18082-:8081 -device rtl8139,netdev=net0 -display none -serial stdio -monitor none -no-reboot > /tmp/sanad66.log 2>&1
+          rc=$?
+          set -e
+          cat /tmp/sanad66.log
+          test "$rc" -eq 124
+          for marker in \
+            "DNS SERVER 10.0.2.3 RESOLVED THROUGH ARP: PASS" \
+            "DNS UDP QUERY AND A RECORD RESPONSE VALIDATED: PASS" \
+            "EXPERIMENT 66 RESULT: PASS" \
+            "EXPERIMENT 66 COMPLETE"; do
+            grep -Fq "$marker" /tmp/sanad66.log || { echo "MISSING DNS MARKER: $marker"; exit 1; }
+          done
+          if grep -Eq "FAILED|UNEXPECTED|MISMATCH|VIOLATED|INVALID" /tmp/sanad66.log; then exit 1; fi
+          echo "EXPERIMENT 66 VERIFIED: ARP to DNS server, UDP DNS query, response parsing and IPv4 A record resolution."
