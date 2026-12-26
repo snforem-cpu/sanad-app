@@ -65,7 +65,7 @@ static int latest(sanad_domain_store *d, uint64_t wanted, void *scratch, uint32_
                   sanad_domain_record *record, uint8_t **payload) {
     if(!d || !d->objects || !wanted || !scratch) return -1;
     uint64_t count=d->objects->next_object_id;
-    int found=0;
+    uint64_t latest_oid=0;
     for(uint64_t oid=1;oid<count;oid++) {
         uint32_t n=0;
         int rc=sanad_object_store_get(d->objects,oid,scratch,cap,&n);
@@ -73,9 +73,16 @@ static int latest(sanad_domain_store *d, uint64_t wanted, void *scratch, uint32_
         if(rc!=0) return -2;
         sanad_domain_record r; const uint8_t *p=0;
         if(!decode((const uint8_t *)scratch,n,&r,&p)) continue;
-        if(r.id==wanted){*record=r;*payload=(uint8_t *)p;found=1;}
+        if(r.id==wanted){*record=r;latest_oid=oid;}
     }
-    return found?0:-3;
+    if(!latest_oid)return -3;
+    /* Re-read the winning immutable version: later scans overwrite scratch. */
+    uint32_t latest_length=0;
+    if(sanad_object_store_get(d->objects,latest_oid,scratch,cap,&latest_length)!=0)return -2;
+    const uint8_t *latest_payload=0;
+    if(!decode((const uint8_t *)scratch,latest_length,record,&latest_payload))return -2;
+    *payload=(uint8_t *)latest_payload;
+    return 0;
 }
 
 int sanad_domain_create(sanad_domain_store *d, uint32_t type, uint64_t owner,
