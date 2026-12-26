@@ -15,7 +15,7 @@ static uint32_t route_type(const char *p,int *public_read){
  if(eq(p,"comments")){*public_read=1;return SANAD_DOMAIN_COMMENT;}
  if(eq(p,"answers")){*public_read=1;return SANAD_DOMAIN_ANSWER;}
  if(eq(p,"reactions"))return SANAD_DOMAIN_REACTION;
- if(eq(p,"messages"))return SANAD_DOMAIN_MESSAGE;
+ if(eq(p,"messages")){*public_read=1;return SANAD_DOMAIN_MESSAGE;}
  if(eq(p,"notifications"))return SANAD_DOMAIN_NOTIFICATION;
  if(eq(p,"media"))return SANAD_DOMAIN_MEDIA;
  return 0;
@@ -34,6 +34,38 @@ static int reply_id(void *out,uint32_t cap,uint32_t *n,uint64_t id){
  *n=z;
  return 0;
 }
+
+static int json_u64_field(const uint8_t *json,uint32_t length,const char *key,uint64_t *value){
+ char needle[40];uint32_t k=0;while(key[k]&&k<30u){needle[k]='"';k++;needle[k]=key[k-1u];k++;}needle[k++]='"';needle[k]=0;
+ for(uint32_t i=0;i+k<=length;i++){
+  if(memcmp(json+i,needle,k)!=0)continue;
+  uint32_t p=i+k;while(p<length&&(json[p]==' '||json[p]=='\\t'))p++;
+  if(p>=length||json[p++]!=':')return 0;
+  while(p<length&&(json[p]==' '||json[p]=='\\t'))p++;
+  if(p>=length||json[p]<'0'||json[p]>'9')return 0;
+  uint64_t n=0;
+  while(p<length&&json[p]>='0'&&json[p]<='9'){
+   uint32_t d=(uint32_t)(json[p++]-'0');if(n>(UINT64_MAX-d)/10u)return 0;n=n*10u+d;
+  }
+  *value=n;return 1;
+ }
+ return 0;
+}
+static int message_visible(const sanad_domain_record *r,const uint8_t *payload,uint32_t length,uint64_t principal){
+ if(r->owner_id==principal)return 1;
+ uint64_t recipient=0;return json_u64_field(payload,length,"recipientId",&recipient)&&recipient==principal;
+}
+static int append_domain_record(uint8_t *dst,uint32_t cap,uint32_t *used,uint64_t id,const uint8_t *payload,uint32_t length){
+ if(length<2u||payload[0]!='{'||payload[length-1u]!='}')return -1;
+ char digits[24];uint32_t n=0;do{digits[n++]=(char)('0'+id%10u);id/=10u;}while(id&&n<sizeof(digits));
+ const char pre[]="{\"$id\":";
+ if(*used+sizeof(pre)-1u+n+1u+length-1u>cap)return -1;
+ for(uint32_t i=0;i<sizeof(pre)-1u;i++)dst[(*used)++]=(uint8_t)pre[i];
+ while(n)dst[(*used)++]=(uint8_t)digits[--n];
+ dst[(*used)++]=',';
+ for(uint32_t i=1;i<length;i++)dst[(*used)++]=payload[i];
+ return 0;
+}
 int sanad_kernel_api_dispatch(sanad_kernel_api *a,uint64_t principal,const char *method,
  const char *path,const void *body,uint32_t bodylen,void *response,uint32_t cap,uint32_t *outlen){
  if(!a||!a->domain||!principal||!method||!path||!response||!outlen)return -1;
@@ -49,32 +81,30 @@ int sanad_kernel_api_dispatch(sanad_kernel_api *a,uint64_t principal,const char 
  }
  if(eq(method,"GET")&&id){
   sanad_domain_record r;uint32_t n=0;
-  int rc=sanad_domain_read(a->domain,id,principal,pub,response,cap,&n,a->scratch,a->scratch_capacity,&r);
+  int rc=sanad_domain_read(a->domain,id,principal,1,response,cap,&n,a->scratch,a->scratch_capacity,&r);
   if(rc)return -4;
-  *outlen=n;
-  return 0;
+  if(type==SANAD_DOMAIN_MESSAGE&&!message_visible(&r,(const uint8_t *)response,n,principal))return -4;
+  uint8_t payload[4096];if(n>sizeof(payload))return -5;memcpy(payload,response,n);
+  uint32_t used=0;if(append_domain_record((uint8_t *)response,cap,&used,id,payload,n))return -5;
+  *outlen=used;return 0;
  }
  if(eq(method,"GET")&&!id){
   sanad_domain_record records[32];uint32_t count=0,used=0;
-  int rc=sanad_domain_list(a->domain,type,principal,pub,0,records,32,&count,a->scratch,a->scratch_capacity);
+  int rc=sanad_domain_list(a->domain,type,principal,1,0,records,32,&count,a->scratch,a->scratch_capacity);
   if(rc)return -4;
   uint8_t *dst=(uint8_t *)response;
-  if(cap<2u)return -5;
-  dst[used++]='[';
+  if(cap<2u)return -5;dst[used++]='[';
+  uint32_t emitted=0;
   for(uint32_t j=0;j<count;j++){
-   uint32_t n=0;
-   if(j){if(used>=cap)return -5;dst[used++]=',';}
-   if(used>=cap)return -5;
-   sanad_domain_record current;
-   rc=sanad_domain_read(a->domain,records[j].id,principal,pub,dst+used,cap-used,&n,a->scratch,a->scratch_capacity,&current);
+   uint32_t n=0;sanad_domain_record current;
+   rc=sanad_domain_read(a->domain,records[j].id,principal,1,a->scratch,a->scratch_capacity,&n,a->scratch,a->scratch_capacity,&current);
    if(rc)return -4;
-   if(n&&dst[used+n-1u]==0)n--;
-   used+=n;
+   if(type==SANAD_DOMAIN_MESSAGE&&!message_visible(&current,a->scratch,n,principal))continue;
+   if(emitted&&used<cap)dst[used++]=',';
+   if(append_domain_record(dst,cap,&used,records[j].id,a->scratch,n))return -5;
+   emitted++;
   }
-  if(used>=cap)return -5;
-  dst[used++]=']';
-  *outlen=used;
-  return 0;
+  if(used>=cap)return -5;dst[used++]=']';*outlen=used;return 0;
  }
  if(eq(method,"PUT")&&id){
   int rc=sanad_domain_update(a->domain,id,principal,pub?SANAD_DOMAIN_F_PUBLIC:0,
