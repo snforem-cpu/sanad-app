@@ -91,7 +91,7 @@ int main(void){
  const char collaboration[]="{\"requesterId\":\"111\",\"ownerId\":\"202\",\"recipientId\":202,\"status\":\"proposed\"}";
  assert(!sanad_kernel_api_dispatch(&api,111,"POST","/v1/collaborations",collaboration,sizeof(collaboration)-1u,response,sizeof(response),&n));
  uint64_t collaboration_id=response_id(response,n);assert(collaboration_id>0);
- char collaboration_path[64];memcpy(collaboration_path,"/v1/collaborations/",20u);uint32_t cp=20u;char rev[24];uint32_t rn=0;for(uint64_t v=collaboration_id;v;v/=10u)rev[rn++]=(char)('0'+v%10u);while(rn)collaboration_path[cp++]=rev[--rn];collaboration_path[cp]=0;
+ char collaboration_path[64];const char collaboration_prefix[]="/v1/collaborations/";memcpy(collaboration_path,collaboration_prefix,sizeof(collaboration_prefix)-1u);uint32_t cp=(uint32_t)(sizeof(collaboration_prefix)-1u);char rev[24];uint32_t rn=0;for(uint64_t v=collaboration_id;v;v/=10u)rev[rn++]=(char)('0'+v%10u);while(rn)collaboration_path[cp++]=rev[--rn];collaboration_path[cp]=0;
  assert(!sanad_kernel_api_dispatch(&api,202,"GET",collaboration_path,0,0,response,sizeof(response),&n));
  assert(sanad_kernel_api_dispatch(&api,999,"GET",collaboration_path,0,0,response,sizeof(response),&n)==-7);
  const char updated_collaboration[]="{\"requesterId\":\"111\",\"ownerId\":\"202\",\"recipientId\":202,\"status\":\"in_progress\"}";
@@ -99,7 +99,7 @@ int main(void){
  const char notification[]="{\"recipientId\":202,\"type\":\"test\",\"read\":false}";
  assert(!sanad_kernel_api_dispatch(&api,111,"POST","/v1/notifications",notification,sizeof(notification)-1u,response,sizeof(response),&n));
  uint64_t notification_id=response_id(response,n);assert(notification_id>0);
- char notification_path[64];memcpy(notification_path,"/v1/notifications/",19u);uint32_t np=19u;rn=0;for(uint64_t v=notification_id;v;v/=10u)rev[rn++]=(char)('0'+v%10u);while(rn)notification_path[np++]=rev[--rn];notification_path[np]=0;
+ char notification_path[64];const char notification_prefix[]="/v1/notifications/";memcpy(notification_path,notification_prefix,sizeof(notification_prefix)-1u);uint32_t np=(uint32_t)(sizeof(notification_prefix)-1u);rn=0;for(uint64_t v=notification_id;v;v/=10u)rev[rn++]=(char)('0'+v%10u);while(rn)notification_path[np++]=rev[--rn];notification_path[np]=0;
  assert(!sanad_kernel_api_dispatch(&api,202,"GET",notification_path,0,0,response,sizeof(response),&n));
  assert(sanad_kernel_api_dispatch(&api,999,"GET",notification_path,0,0,response,sizeof(response),&n)==-7);
  const char read_notification[]="{\"recipientId\":202,\"type\":\"test\",\"read\":true}";
