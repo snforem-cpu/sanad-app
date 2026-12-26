@@ -27,10 +27,10 @@ jobs:
           openssl req -x509 -new -key /tmp/sanad-test-ca.key -sha256 -days 3650 -subj "/CN=SANAD 72G Test CA" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" -out /tmp/sanad-test-ca.pem
           python3 - <<'PY'
           pem=open("/tmp/sanad-test-ca.pem","rb").read()
-          values=",".join("0x%02x"%b for b in pem+b"\\x00")
+          values=",".join("0x%02x"%b for b in pem+b"\x00")
           open("experiments/sanad-zero/experiment_72F/test_ca.h","w",encoding="ascii").write(
-              "#ifndef SANAD_TEST_CA_H\\n#define SANAD_TEST_CA_H\\n"
-              "static const unsigned char SANAD_TEST_CA_PEM[] = {"+values+"};\\n#endif\\n")
+              "#ifndef SANAD_TEST_CA_H\n#define SANAD_TEST_CA_H\n"
+              "static const unsigned char SANAD_TEST_CA_PEM[] = {"+values+"};\n#endif\n")
           PY
       - name: Generate TLS 1.2 server certificate for sanad.local
         run: |
