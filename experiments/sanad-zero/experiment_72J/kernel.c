@@ -1,4 +1,6 @@
 #include <stdint.h>
+#include "../experiment_72K/sanad_identity.h"
+#include "../experiment_72L/sanad_identity_store.h"
 #define COM 0x3F8
 #define PAGE 4096u
 #define PDE_COUNT 1024u
@@ -85,6 +87,10 @@ static uint16_t meta_saved[256] __attribute__((aligned(4)));
 static uint16_t meta_backup[256] __attribute__((aligned(4)));
 static ApiMeta api_meta;
 static uint32_t api_meta_active;
+static sanad_identity_store api_identity_store;
+#define API_SESSION_MAX 8u
+static sanad_session_record api_sessions[API_SESSION_MAX];
+static uint32_t api_session_used[API_SESSION_MAX];
 static uint16_t api_meta_verify[256] __attribute__((aligned(4)));
 static uint16_t api_record_verify[256] __attribute__((aligned(4)));
 extern void page_fault_stub(void);
@@ -164,6 +170,17 @@ static int ata_sector(uint32_t lba,uint16_t*buffer,int wr){
  return 1;
 }
 
+static int api_identity_read_sector(void *ctx,uint32_t lba,uint8_t out[512]){
+ (void)ctx;uint16_t words[256] __attribute__((aligned(4)));
+ if(!ata_sector(lba,words,0))return -1;
+ for(uint32_t i=0;i<512u;i++)out[i]=((uint8_t*)words)[i];
+ return 0;
+}
+static int api_identity_write_sector(void *ctx,uint32_t lba,const uint8_t in[512]){
+ (void)ctx;uint16_t words[256] __attribute__((aligned(4)));
+ for(uint32_t i=0;i<512u;i++)((uint8_t*)words)[i]=in[i];
+ return ata_sector(lba,words,1)?0:-1;
+}
 static uint32_t api_hash_update(uint32_t h,const uint8_t*p,uint32_t n){for(uint32_t i=0;i<n;i++){h^=p[i];h*=16777619u;}return h;}
 static uint32_t api_hash(const uint8_t*p,uint32_t n){return api_hash_update(2166136261u,p,n);}
 static uint32_t api_meta_checksum(const ApiMeta*m){return api_hash((const uint8_t*)m,20u);}
@@ -194,11 +211,11 @@ static int api_meta_load(void){
  }
  return 1;
 }
-static int api_post_create(const uint8_t*body,uint32_t length,uint32_t*id_out){
+static int api_post_create(const uint8_t*body,uint32_t length,uint32_t owner,uint32_t*id_out){
  if(!body||!length||length>484u||api_meta.count>=API_MAX_RECORDS)return 0;
  uint32_t id=api_meta.next_id;if(id==0u||id>API_MAX_RECORDS)return 0;
  ApiRecord record __attribute__((aligned(4)));for(uint32_t z=0;z<sizeof(record);z++)((uint8_t*)&record)[z]=0;
- record.magic=API_RECORD_MAGIC;record.version=API_STORE_VERSION;record.id=id;record.owner=0u;record.length=length;
+ record.magic=API_RECORD_MAGIC;record.version=API_STORE_VERSION;record.id=id;record.owner=owner;record.length=length;
  for(uint32_t i=0;i<length;i++)record.payload[i]=body[i];
  record.payload_checksum=api_hash(record.payload,length);record.record_checksum=api_record_checksum(&record);
  uint32_t lba=API_RECORD_BASE+id-1u;
@@ -1323,9 +1340,70 @@ static int api_http_receive(TcpPeer*peer,uint32_t*server_seq,uint32_t*client_nex
  }
  return 0;
 }
+static uint32_t api_string_length(const char *s){uint32_t n=0;while(s[n])n++;return n;}
+static int api_json_string(const uint8_t *body,uint32_t length,const char *key,char *out,uint32_t capacity){
+ uint32_t k=api_string_length(key);
+ for(uint32_t i=0;i+k+4u<length;i++){
+  if(body[i]!='"')continue;
+  uint32_t j=0;while(j<k&&body[i+1u+j]==(uint8_t)key[j])j++;
+  if(j!=k||body[i+1u+k]!='"')continue;
+  uint32_t p=i+k+2u;while(p<length&&(body[p]==' '||body[p]=='\t'))p++;
+  if(p>=length||body[p]!=':')continue;p++;
+  while(p<length&&(body[p]==' '||body[p]=='\t'))p++;
+  if(p>=length||body[p]!='"')return 0;p++;uint32_t n=0;
+  while(p<length&&body[p]!='"'){
+   uint8_t ch=body[p++];
+   if(ch<0x20u||ch=='\\'||n+1u>=capacity)return 0;
+   out[n++]=(char)ch;
+  }
+  if(p>=length)return 0;out[n]=0;return n>0u;
+ }
+ return 0;
+}
+static int api_hex_value(uint8_t c){
+ if(c>='0'&&c<='9')return c-'0';
+ if(c>='a'&&c<='f')return c-'a'+10;
+ if(c>='A'&&c<='F')return c-'A'+10;
+ return -1;
+}
+static int api_bearer_token(const uint8_t *request,uint32_t header_end,uint8_t token[32]){
+ static const char prefix[]="Authorization: Bearer ";
+ for(uint32_t i=0;i+sizeof(prefix)-1u+64u<=header_end;i++){
+  uint32_t j=0;while(j<sizeof(prefix)-1u&&request[i+j]==(uint8_t)prefix[j])j++;
+  if(j!=sizeof(prefix)-1u)continue;
+  for(uint32_t n=0;n<32u;n++){
+   int hi=api_hex_value(request[i+j+n*2u]),lo=api_hex_value(request[i+j+n*2u+1u]);
+   if(hi<0||lo<0)return 0;token[n]=(uint8_t)((hi<<4)|lo);
+  }
+  return 1;
+ }
+ return 0;
+}
+static uint32_t api_authenticated_user(const uint8_t *request,uint32_t header_end){
+ uint8_t token[32];if(!api_bearer_token(request,header_end,token))return 0u;
+ for(uint32_t i=0;i<API_SESSION_MAX;i++)
+  if(api_session_used[i]&&sanad_session_authorize(&api_sessions[i],token,
+       api_sessions[i].user_id,(uint64_t)timer_ticks))return api_sessions[i].user_id;
+ return 0u;
+}
+static void api_token_hex(const uint8_t token[32],char out[65]){
+ static const char hex[]="0123456789abcdef";
+ for(uint32_t i=0;i<32u;i++){out[i*2u]=hex[token[i]>>4];out[i*2u+1u]=hex[token[i]&15u];}
+ out[64]=0;
+}
+static int api_new_session(uint32_t user_id,char token_hex[65]){
+ uint32_t slot=API_SESSION_MAX;
+ for(uint32_t i=0;i<API_SESSION_MAX;i++)
+  if(!api_session_used[i]||timer_ticks>api_sessions[i].expires_at){slot=i;break;}
+ if(slot==API_SESSION_MAX)return 0;
+ if(sanad_session_create(&api_sessions[slot],user_id,(uint64_t)timer_ticks+6000u,
+                         sanad_identity_hardware_random,0)!=0)return 0;
+ api_session_used[slot]=1u;api_token_hex(api_sessions[slot].token,token_hex);return 1;
+}
+
 static void rtl_sanad_api_server(void){
  uint32_t initial_count=api_meta.count;
- uint32_t expected=initial_count?1u:5u;
+ uint32_t expected=initial_count?2u:10u;
  ok("SANAD API LISTENER INITIALIZED ON PORT 8080");say("SANAD API SERVER READY\r\n");
  for(uint32_t connection=0;connection<expected;connection++){
   TcpPeer peer;uint32_t server_seq=0,client_next=0,request_len=0;
@@ -1339,14 +1417,59 @@ static void rtl_sanad_api_server(void){
   static const uint8_t bad_request[]="{\"error\":\"bad_request\"}";
   if(api_prefix(request,request_len,"GET /health ")){
    body_len=sizeof(health)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=health[i];
+  }else if(api_prefix(request,request_len,"POST /v1/auth/register ")){
+   uint32_t content_len=api_content_length(request,header_end),actual=header_end?request_len-header_end:0u;
+   char username[SANAD_USERNAME_MAX+1u],password[SANAD_PASSWORD_MAX+1u];uint32_t user_id=0;
+   if(!header_end||!api_has_json_content_type(request,header_end)||content_len!=actual||
+      !api_json_string(request+header_end,actual,"username",username,sizeof(username))||
+      !api_json_string(request+header_end,actual,"password",password,sizeof(password))){
+    status=400u;body_len=sizeof(bad_request)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=bad_request[i];
+   }else{
+    int rc=sanad_identity_store_register(&api_identity_store,username,(const uint8_t*)password,
+                                         api_string_length(password),&user_id);
+    if(rc==0){
+     static const char prefix[]="{\\"ok\\":true,\\"user_id\\":";
+     uint32_t p=0;for(uint32_t i=0;i<sizeof(prefix)-1u;i++)body[p++]=(uint8_t)prefix[i];
+     p=api_append_u32(body,p,sizeof(body),user_id);body[p++]='}';body_len=p;status=201u;
+     ok("SANAD API ACCOUNT REGISTERED AND STORED ON ATA");
+    }else{
+     status=rc==-3?409u:400u;static const uint8_t rejected[]="{\\"error\\":\\"registration_rejected\\"}";
+     body_len=sizeof(rejected)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=rejected[i];
+    }
+   }
+  }else if(api_prefix(request,request_len,"POST /v1/auth/login ")){
+   uint32_t content_len=api_content_length(request,header_end),actual=header_end?request_len-header_end:0u;
+   char username[SANAD_USERNAME_MAX+1u],password[SANAD_PASSWORD_MAX+1u],token[65];uint32_t user_id=0;
+   if(!header_end||!api_has_json_content_type(request,header_end)||content_len!=actual||
+      !api_json_string(request+header_end,actual,"username",username,sizeof(username))||
+      !api_json_string(request+header_end,actual,"password",password,sizeof(password))){
+    status=400u;body_len=sizeof(bad_request)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=bad_request[i];
+   }else if(sanad_identity_store_login(&api_identity_store,username,(const uint8_t*)password,
+                                       api_string_length(password),&user_id)!=0||
+            !api_new_session(user_id,token)){
+    status=401u;static const uint8_t rejected[]="{\\"error\\":\\"invalid_credentials\\"}";
+    body_len=sizeof(rejected)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=rejected[i];
+   }else{
+    static const char prefix[]="{\\"ok\\":true,\\"user_id\\":";
+    uint32_t p=0;for(uint32_t i=0;i<sizeof(prefix)-1u;i++)body[p++]=(uint8_t)prefix[i];
+    p=api_append_u32(body,p,sizeof(body),user_id);p=api_append_text(body,p,sizeof(body),",\\"token\\":\\"");
+    for(uint32_t i=0;i<64u;i++)body[p++]=(uint8_t)token[i];
+    p=api_append_text(body,p,sizeof(body),"\\"}");body_len=p;status=200u;
+    ok("SANAD API LOGIN ISSUED RANDOM SESSION TOKEN");
+   }
   }else if(api_prefix(request,request_len,"POST /v1/posts ")){
-   uint32_t content_len=api_content_length(request,header_end),actual=request_len-header_end;
-   if(!header_end||!api_has_json_content_type(request,header_end)||content_len!=actual||!api_post_create(request+header_end,actual,&id)){
+   uint32_t content_len=api_content_length(request,header_end),actual=header_end?request_len-header_end:0u;
+   uint32_t owner=api_authenticated_user(request,header_end);
+   if(!owner){
+    status=401u;static const uint8_t unauthorized[]="{\\"error\\":\\"unauthorized\\"}";
+    body_len=sizeof(unauthorized)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=unauthorized[i];
+   }else if(!header_end||!api_has_json_content_type(request,header_end)||content_len!=actual||
+            !api_post_create(request+header_end,actual,owner,&id)){
     status=400u;body_len=sizeof(bad_request)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=bad_request[i];
    }else{
     status=201u;
     uint32_t p=0;for(uint32_t i=0;i<sizeof(created)-1u;i++)body[p++]=created[i];p=api_append_u32(body,p,sizeof(body),id);body[p++]='}';body_len=p;
-    ok("SANAD API POST COMMITTED TO ATA");
+    ok("SANAD API AUTHENTICATED POST COMMITTED TO ATA WITH USER OWNER");
    }
   }else if(api_prefix(request,request_len,"GET /v1/posts/")){
    uint32_t i=14u;id=0;while(i<request_len&&request[i]>='0'&&request[i]<='9'){id=id*10u+(uint32_t)(request[i]-'0');i++;}
@@ -1356,7 +1479,7 @@ static void rtl_sanad_api_server(void){
   }else{
    status=404u;body_len=sizeof(not_found)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=not_found[i];
   }
-  const char*reason=status==200u?"OK":(status==201u?"Created":(status==400u?"Bad Request":"Not Found"));
+  const char*reason=status==200u?"OK":(status==201u?"Created":(status==400u?"Bad Request":(status==401u?"Unauthorized":(status==409u?"Conflict":"Not Found"))));
   expect(api_send_http(&peer,server_seq,client_next,status,reason,body,body_len),"SANAD API HTTP RESPONSE FAILED\r\n");
  }
  if(initial_count)ok("SANAD API RECORD RECOVERED AFTER COLD BOOT");
@@ -1421,8 +1544,11 @@ static void __attribute__((unused)) rtl_udp_server_test(void){
 void kernel_main(void){
  outb(COM+1,0);outb(COM+3,0x80);outb(COM,3);outb(COM+1,0);outb(COM+3,3);outb(COM+2,0xC7);outb(COM+4,0x0B);
  expect(api_meta_load(),"SANAD API METADATA RECOVERY FAILED\\r\\n");
+ expect(sanad_identity_store_open(&api_identity_store,0,api_identity_read_sector,api_identity_write_sector,
+                                  sanad_identity_hardware_random,0)==0,"SANAD IDENTITY STORE INITIALIZATION FAILED\\r\\n");
  if(api_meta.count){
   ok("SANAD API METADATA RECOVERED AFTER COLD BOOT");
+  paging_init();pic_timer_init();__asm__ volatile("sti");
   rtl_arp_gateway_test();
   rtl_dhcp_offer_test();
   rtl_sanad_api_server();
@@ -1450,7 +1576,8 @@ void kernel_main(void){
  rtl_arp_gateway_test();
  rtl_dhcp_offer_test();
  expect(api_meta_load(),"SANAD API METADATA RECOVERY FAILED\r\n");
- ok("SANAD API DOUBLE-COPY METADATA RECOVERED");
+ pic_timer_init();__asm__ volatile("sti");
+  ok("SANAD API DOUBLE-COPY METADATA RECOVERED");
  rtl_sanad_api_server();
  if(file_verify_disk(0u,0u,0xA11CEu)||file_verify_disk(0u,1u,0xCAFEu)||file_verify_disk(1u,0u,0xB0Bu)||file_verify_disk(1u,1u,0xFACEu))die("FILES EXIST BEFORE DIRECTORY TEST\r\n");
  DirMeta d;uint32_t active;
