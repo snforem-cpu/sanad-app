@@ -16,11 +16,11 @@ static uint32_t route_type(const char *p,int *public_read){
  if(eq(p,"answers")){*public_read=1;return SANAD_DOMAIN_ANSWER;}
  if(eq(p,"reactions")){*public_read=1;return SANAD_DOMAIN_REACTION;}
  if(eq(p,"messages")){*public_read=1;return SANAD_DOMAIN_MESSAGE;}
- if(eq(p,"notifications"))return SANAD_DOMAIN_NOTIFICATION;
+ if(eq(p,"notifications")){*public_read=1;return SANAD_DOMAIN_NOTIFICATION;}
  if(eq(p,"media"))return SANAD_DOMAIN_MEDIA;
  if(eq(p,"conversations")){*public_read=1;return SANAD_DOMAIN_CONVERSATION;}
  if(eq(p,"listings")){*public_read=1;return SANAD_DOMAIN_LISTING;}
- if(eq(p,"feed_events"))return SANAD_DOMAIN_FEED_EVENT;
+ if(eq(p,"feed_events"))return SANAD_DOMAIN_FEED_EVENT;\n if(eq(p,"blocks")){*public_read=1;return SANAD_DOMAIN_BLOCK;}\n if(eq(p,"collaborations")){*public_read=1;return SANAD_DOMAIN_COLLABORATION;}\n if(eq(p,"reviews")){*public_read=1;return SANAD_DOMAIN_REVIEW;}\n if(eq(p,"presence")){*public_read=1;return SANAD_DOMAIN_PRESENCE;}
  return 0;
 }
 int sanad_kernel_api_open(sanad_kernel_api *a,sanad_domain_store *d,void *scratch,uint32_t cap){
@@ -104,7 +104,7 @@ int sanad_kernel_api_dispatch(sanad_kernel_api *a,uint64_t principal,const char 
   sanad_domain_record r;uint32_t n=0;
   int rc=sanad_domain_read(a->domain,id,principal,1,response,cap,&n,a->scratch,a->scratch_capacity,&r);
   if(rc)return -4;
-  if((type==SANAD_DOMAIN_MESSAGE||type==SANAD_DOMAIN_CONVERSATION)&&!participant_visible(&r,(const uint8_t *)response,n,principal))return -7;
+  if((type==SANAD_DOMAIN_MESSAGE||type==SANAD_DOMAIN_CONVERSATION||type==SANAD_DOMAIN_BLOCK||type==SANAD_DOMAIN_COLLABORATION||type==SANAD_DOMAIN_NOTIFICATION)&&!participant_visible(&r,(const uint8_t *)response,n,principal))return -7;
   uint8_t payload[1000];if(n>sizeof(payload))return -5;memcpy(payload,response,n);
   uint32_t used=0;if(append_domain_record((uint8_t *)response,cap,&used,id,payload,n))return -5;
   *outlen=used;return 0;
@@ -121,7 +121,7 @@ int sanad_kernel_api_dispatch(sanad_kernel_api *a,uint64_t principal,const char 
     uint32_t n=0;sanad_domain_record current;
     rc=sanad_domain_read(a->domain,records[j].id,principal,1,item,sizeof(item),&n,a->scratch,a->scratch_capacity,&current);
     if(rc)return -4;
-    if((type==SANAD_DOMAIN_MESSAGE||type==SANAD_DOMAIN_CONVERSATION)&&!participant_visible(&current,item,n,principal)){
+    if((type==SANAD_DOMAIN_MESSAGE||type==SANAD_DOMAIN_CONVERSATION||type==SANAD_DOMAIN_BLOCK||type==SANAD_DOMAIN_COLLABORATION||type==SANAD_DOMAIN_NOTIFICATION)&&!participant_visible(&current,item,n,principal)){
      next_cursor=records[j].id;continue;
     }
     uint32_t before=used;
