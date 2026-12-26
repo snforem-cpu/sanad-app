@@ -85,7 +85,7 @@ int sanad_identity_store_register(sanad_identity_store *s,const char *name,
     StoredUser verify;if(!load_user(s,slot,&verify)||verify.user.user_id!=u.user.user_id)return -6;
     s->count++;s->next_user_id++;
     if(commit_meta(s)!=0){s->count--;s->next_user_id--;return -7;}
-    if(id_out)*id_out=u.user.user_id;return 0;
+    if(id_out) *id_out=u.user.user_id;\n    return 0;
 }
 int sanad_identity_store_login(sanad_identity_store *s,const char *name,
                                const uint8_t *password,size_t password_len,uint32_t *id_out){
