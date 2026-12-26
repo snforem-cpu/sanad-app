@@ -5,6 +5,7 @@ import { kernelCreate, kernelCurrentUser, kernelDelete, kernelList, kernelRead, 
 
 type ListingRow = KernelRecord & {
   $id: string;
+  $createdAt?: string;
   ownerId: string;
   ownerName?: string;
   kind: ListingKind;
