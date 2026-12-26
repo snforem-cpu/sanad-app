@@ -1862,12 +1862,12 @@ void kernel_main(void){
  expect(api_meta_load(),"SANAD API METADATA RECOVERY FAILED\\r\\n");
  expect(sanad_identity_store_open(&api_identity_store,0,api_identity_read_sector,api_identity_write_sector,
                                   sanad_identity_hardware_random,0)==0,"SANAD IDENTITY STORE INITIALIZATION FAILED\\r\\n");
- expect(domain_store_init()==0,"SANAD DOMAIN STORE INITIALIZATION FAILED\\r\\n");
  if(api_meta.count){
   ok("SANAD API METADATA RECOVERED AFTER COLD BOOT");
   paging_init();pic_timer_init();__asm__ volatile("sti");
   rtl_arp_gateway_test();
   rtl_dhcp_offer_test();
+  expect(domain_store_init()==0,"SANAD DOMAIN STORE INITIALIZATION FAILED\\r\\n");
   rtl_sanad_api_server();
   say("SANAD API COLD-BOOT RECOVERY COMPLETE\\r\\n");
   for(;;)__asm__ volatile("cli;hlt");
@@ -1892,6 +1892,7 @@ void kernel_main(void){
  alloc_initial_test();
  rtl_arp_gateway_test();
  rtl_dhcp_offer_test();
+ expect(domain_store_init()==0,"SANAD DOMAIN STORE INITIALIZATION FAILED\\r\\n");
  expect(api_meta_load(),"SANAD API METADATA RECOVERY FAILED\r\n");
  pic_timer_init();__asm__ volatile("sti");
   ok("SANAD API DOUBLE-COPY METADATA RECOVERED");
