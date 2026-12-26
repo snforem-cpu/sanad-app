@@ -45,7 +45,7 @@ export default function SuggestedMembers({compact=false}:{compact?:boolean}){
      const score=shared.length*5+(sameCity?4:0)+(network?3:0)+(profile.bio?1:0);
      const reason=shared.length?"اهتمامات مشتركة":sameCity?"من مدينتك":network?"ضمن شبكة متابعاتك":"قد يناسب اهتماماتك";
      return {profile,score,reason,avatarUrl:""};
-    }).sort((a,b)=>b.score-a.score||a.profile.displayName.localeCompare(b.profile.displayName,"ar")).slice(0,compact?4:40);
+    }).sort((a,b)=>b.score-a.score||(a.profile.displayName||a.profile.username).localeCompare(b.profile.displayName||b.profile.username,"ar")).slice(0,compact?4:40);
    const hydrated=await Promise.all(suggestions.map(async item=>{
     if(!item.profile.avatarId||!item.profile.avatarId.includes("/avatar/"))return item;
     try{return {...item,avatarUrl:await getProfileImageUrl("avatar",item.profile.avatarId,item.profile.userId)};}catch{return item;}
