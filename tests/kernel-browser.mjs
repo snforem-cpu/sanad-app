@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+
+const mode = process.argv[2] || "create";
+const profile = process.env.SANAD_BROWSER_PROFILE || "/tmp/sanad-kernel-browser-profile";
+const context = await chromium.launchPersistentContext(profile, {
+  headless: true,
+  args: ["--no-sandbox", "--disable-dev-shm-usage"],
+});
+try {
+  const page = await context.newPage();
+  const browserErrors = [];
+  page.on("pageerror", error => browserErrors.push(error.message));
+  await page.goto("http://127.0.0.1:3000/kernel-bridge", { waitUntil: "domcontentloaded" });
+  await page.fill("#kernel-username", "sudan_user");
+  await page.fill("#kernel-password", "a-long-secure-passphrase");
+  if (mode === "create") {
+    await page.click("#run-create");
+    await page.waitForFunction(() => document.querySelector("#kernel-status")?.textContent?.includes("نجح اختبار الكتابة"), null, { timeout: 45000 });
+    const items = await page.locator("#kernel-results li").allTextContents();
+    assert(items.length >= 5, "browser UI did not report all create/read stages: " + items.join(" | "));
+    assert.equal(browserErrors.length, 0, browserErrors.join("\n"));
+    console.log("BROWSER_TO_KERNEL_CREATE_READ: PASS");
+    console.log(items.join("\n"));
+  } else if (mode === "verify") {
+    await page.click("#run-verify");
+    await page.waitForFunction(() => document.querySelector("#kernel-status")?.textContent?.includes("نجح اختبار استعادة"), null, { timeout: 45000 });
+    const items = await page.locator("#kernel-results li").allTextContents();
+    assert(items.length >= 5, "browser UI did not report all recovery stages: " + items.join(" | "));
+    assert.equal(browserErrors.length, 0, browserErrors.join("\n"));
+    console.log("BROWSER_COLD_REBOOT_RECOVERY: PASS");
+    console.log(items.join("\n"));
+  } else {
+    throw new Error("mode must be create or verify");
+  }
+  const shutdown = await fetch("http://127.0.0.1:18080/__test/shutdown");
+  assert.equal(shutdown.status, 200, "kernel test server did not shut down cleanly");
+  console.log("QEMU_TEST_SERVER_SHUTDOWN: PASS");
+} finally {
+  await context.close();
+}
