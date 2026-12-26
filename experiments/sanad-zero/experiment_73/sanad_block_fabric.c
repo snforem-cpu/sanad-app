@@ -83,6 +83,16 @@ int sanad_block_fabric_write(sanad_block_fabric *f, uint64_t lba,
     return transfer(f, lba, count, (void *)buffer, 1);
 }
 
+int sanad_block_fabric_flush(sanad_block_fabric *f) {
+    if (!f || !f->initialized) return -1;
+    for (sanad_block_fabric_node *p = f->head; p; p = p->next) {
+        if (p->device->flags & SANAD_BLOCK_F_FLUSH) {
+            if (sanad_block_flush(p->device) != 0) return -2;
+        }
+    }
+    return 0;
+}
+
 uint64_t sanad_block_fabric_capacity(const sanad_block_fabric *f) {
     return (f && f->initialized) ? f->capacity_sectors : 0;
 }
