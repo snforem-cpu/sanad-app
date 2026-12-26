@@ -638,13 +638,13 @@ static void ring3_test(void){
 void kernel_main(void){
  outb(COM+1,0);outb(COM+3,0x80);outb(COM,3);outb(COM+1,0);outb(COM+3,3);outb(COM+2,0xC7);outb(COM+4,0x0B);
  say("SANAD EXPERIMENT 50: COPY-ON-WRITE FILE UPDATE RECOVERY\r\n");
- expect(metadata_load(),"SWAP METADATA INITIALIZATION FAILED\r\n");
- ok("DUAL-COPY SWAP METADATA INITIALIZATION");
- paging_init();ok("PAGING AND PAGE FAULT HANDLER INITIALIZATION");
- swap_validation();
- address_space_isolation_test();
  uint32_t phase=0;int has_phase=file_phase_load(&phase);
  if(!has_phase){
+  expect(metadata_load(),"SWAP METADATA INITIALIZATION FAILED\r\n");
+  ok("DUAL-COPY SWAP METADATA INITIALIZATION");
+  paging_init();ok("PAGING AND PAGE FAULT HANDLER INITIALIZATION");
+  swap_validation();
+  address_space_isolation_test();
   if(file_verify_disk(0u,0xA11CEu)||file_verify_disk(1u,0xB0Bu))die("FILES EXIST WITHOUT PHASE MARKER\r\n");
   ring3_test();
  }
