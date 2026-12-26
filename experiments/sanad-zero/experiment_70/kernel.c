@@ -134,11 +134,13 @@ static uint16_t state_sector_a[256] __attribute__((aligned(4))),state_sector_b[2
 static uint8_t state_data[512] __attribute__((aligned(4)));
 static uint32_t state_active,state_length,alloc_restored_on_boot;
 typedef struct __attribute__((packed)){uint32_t magic,id,version,flags;char username[32],display[64],city[32],bio[128];uint32_t checksum;uint8_t reserved[236];} UserRecord;
+_Static_assert(sizeof(UserRecord)==512u,"UserRecord must occupy one sector");
 typedef struct __attribute__((packed)){uint32_t magic,version,generation,active_mask,deleted_mask,versions[4],slots[4],checksums[4],checksum;uint8_t reserved[440];} UserIndex;
+_Static_assert(sizeof(UserIndex)==512u,"UserIndex must occupy one sector");
 static UserIndex user_index;
 static uint16_t user_index_sector_a[256] __attribute__((aligned(4))),user_index_sector_b[256] __attribute__((aligned(4))),user_index_verify[256] __attribute__((aligned(4))),user_record_sector[256] __attribute__((aligned(4)));
 static uint32_t user_index_active,user_json_length;
-static uint8_t user_json[256];
+static uint8_t user_json[512];
 
 static uint8_t file_buffer[512] __attribute__((aligned(4)));
 static volatile uint32_t scheduler_current,scheduler_active;
@@ -1194,6 +1196,8 @@ static int http_body(const uint8_t*p,uint32_t n,uint32_t*offset,uint32_t*length)
  return 0;
 }
 
+static uint32_t append_text(uint8_t*out,uint32_t pos,const char*s);
+static uint32_t append_number(uint8_t*out,uint32_t pos,uint32_t value);
 static uint32_t user_index_checksum(const UserIndex*m){const uint8_t*p=(const uint8_t*)m;uint32_t h=2166136261u;for(uint32_t i=0;i<68u;i++){h^=p[i];h*=16777619u;}return h;}
 static int user_index_valid(const UserIndex*m){
  if(m->magic!=USER_INDEX_MAGIC||m->version!=1u||!m->generation||(m->active_mask&~15u)||(m->deleted_mask&~15u)||(m->active_mask&m->deleted_mask)||m->checksum!=user_index_checksum(m))return 0;
