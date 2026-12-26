@@ -1563,6 +1563,7 @@ static void rtl_sanad_api_server(void){
   TcpPeer peer;uint32_t server_seq=0,client_next=0,request_len=0;
   uint8_t request[1024];for(uint32_t i=0;i<sizeof(request);i++)request[i]=0;
   expect(api_http_receive(&peer,&server_seq,&client_next,request,&request_len),"SANAD API REQUEST ASSEMBLY FAILED\r\n");
+  ok("SANAD HTTP TCP REQUEST RECEIVED");
   uint32_t header_end=api_find_header_end(request,request_len),status=200u,body_len=0;
   uint8_t body[1000];uint32_t id=0;int stop=0;
   static const uint8_t health[]="{\"ok\":true,\"service\":\"SANAD-CORE\",\"storage\":\"ATA\"}";
