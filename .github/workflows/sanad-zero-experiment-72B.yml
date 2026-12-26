@@ -20,7 +20,7 @@ jobs:
           gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -c kernel.c -o /tmp/sanad71-kernel.o
           gcc -m32 -ffreestanding -fno-pie -fno-pic -c boot.S -o /tmp/sanad71-boot.o
           ld -m elf_i386 -T linker.ld -nostdlib -o /tmp/sanad71-kernel.elf /tmp/sanad71-boot.o /tmp/sanad71-kernel.o
-      - name: Fetch pinned Mbed TLS and rebuild static i386 archives
+      - name: Fetch pinned Mbed TLS and build freestanding i386 archives
         run: |
           git clone --no-checkout https://github.com/Mbed-TLS/mbedtls.git /tmp/mbedtls
           git -C /tmp/mbedtls checkout --detach c765c831e5c2a0971410692f92f7a81d6ec65ec2
@@ -64,7 +64,7 @@ jobs:
             -DENABLE_TESTING=OFF \
             -DENABLE_PROGRAMS=OFF
           cmake --build /tmp/mbedtls-build --parallel 2
-      - name: Relocatable freestanding TLS archive link and forbidden dependency gate
+      - name: Relocatable TLS link and host dependency gate
         run: |
           set -eu
           mkdir -p /tmp/sanad72b-audit
@@ -74,6 +74,7 @@ jobs:
           everest="$(find /tmp/mbedtls-build -name libeverest.a -print -quit)"
           p256m="$(find /tmp/mbedtls-build -name libp256m.a -print -quit)"
           test -n "$crypto" && test -n "$x509" && test -n "$tls"
+          test -n "$everest" && test -n "$p256m"
           cat > /tmp/sanad_tls_api_probe.c <<'EOF'
           #include <stddef.h>
           #include <mbedtls/ssl.h>
@@ -110,23 +111,20 @@ jobs:
               return rc;
           }
           EOF
-          gcc -m32 -std=c99 -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-pic -fno-stack-protector \
-            -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 -I/tmp/mbedtls/include \
-            -c /tmp/sanad_tls_api_probe.c -o /tmp/sanad_tls_api_probe.o
-          ld -m elf_i386 -r --whole-archive "$crypto" "$x509" "$tls" \
-            ${everest:+"$everest"} ${p256m:+"$p256m"} --no-whole-archive \
-            /tmp/sanad_tls_api_probe.o -o /tmp/sanad-mbedtls-freestanding-reloc.o
+          gcc -m32 -std=c99 -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-pic -fno-stack-protector -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 -I/tmp/mbedtls/include -c /tmp/sanad_tls_api_probe.c -o /tmp/sanad_tls_api_probe.o
+          ld -m elf_i386 -r --whole-archive "$crypto" "$x509" "$tls" "$everest" "$p256m" --no-whole-archive /tmp/sanad_tls_api_probe.o -o /tmp/sanad-mbedtls-freestanding-reloc.o
           nm -u /tmp/sanad-mbedtls-freestanding-reloc.o | awk '{print $2}' | sort -u > /tmp/sanad72b-audit.external-symbols.txt
           cat /tmp/sanad72b-audit.external-symbols.txt
           for archive in "$crypto" "$x509" "$tls" "$everest" "$p256m"; do
-            if test -n "$archive"; then
-              echo "=== HOST SYMBOL ORIGIN: $archive ==="
-              nm -A -u "$archive" | grep -E ' U (explicit_bzero|fclose|fopen|fread|gettimeofday|rand|setbuf|syscall|__errno_location)          if grep -E '^(socket|connect|accept|bind|listen|recv|send|read|write|close|open|time|gmtime|calloc|malloc|free|printf|snprintf|fprintf|fopen|fread|fwrite|inet_pton|__errno_location|__memcpy_chk|__memset_chk)$' /tmp/sanad72b-audit.external-symbols.txt; then
+            echo "=== HOST SYMBOL ORIGIN: $archive ==="
+            nm -A -u "$archive" | grep -E ' U (explicit_bzero|fclose|fopen|fread|gettimeofday|rand|setbuf|syscall|__errno_location)$' || true
+          done
+          if grep -E '^(socket|connect|accept|bind|listen|recv|send|read|write|close|open|time|gmtime|calloc|malloc|free|printf|snprintf|fprintf|fopen|fread|fwrite|fclose|setbuf|rand|gettimeofday|syscall|inet_pton|__errno_location|explicit_bzero|__memcpy_chk|__memset_chk)$' /tmp/sanad72b-audit.external-symbols.txt; then
             echo "FORBIDDEN HOST OS OR LIBC DEPENDENCY DETECTED"
             exit 1
           fi
           echo "EXPERIMENT 72B RELOCATABLE FREESTANDING TLS LINK: PASS"
-          echo "External symbols listed above are kernel ABI requirements; this is not yet a guest link."
+          echo "External symbols are kernel ABI requirements; this is not yet a guest link."
       - name: Compile fail-closed entropy callback contract
         run: |
           cat > /tmp/sanad_entropy_contract.c <<'EOF'
@@ -150,7 +148,6 @@ jobs:
       - name: Inventory unresolved archive symbols
         run: |
           set -eu
-          mkdir -p /tmp/sanad72b-audit
           for lib in libmbedcrypto.a libmbedx509.a libmbedtls.a; do
             archive="$(find /tmp/mbedtls-build -name "$lib" -print -quit)"
             test -n "$archive"
@@ -168,55 +165,3 @@ jobs:
             /tmp/sanad72b-audit/
             /tmp/sanad_entropy_contract.o
             /tmp/sanad-mbedtls-freestanding-reloc.o
-            /tmp/sanad72b-audit.external-symbols.txt
- || true
-            fi
-          done
-          if grep -E '^(socket|connect|accept|bind|listen|recv|send|read|write|close|open|time|gmtime|calloc|malloc|free|printf|snprintf|fprintf|fopen|fread|fwrite|inet_pton|__errno_location|__memcpy_chk|__memset_chk)$' /tmp/sanad72b-audit.external-symbols.txt; then
-            echo "FORBIDDEN HOST OS OR LIBC DEPENDENCY DETECTED"
-            exit 1
-          fi
-          echo "EXPERIMENT 72B RELOCATABLE FREESTANDING TLS LINK: PASS"
-          echo "External symbols listed above are kernel ABI requirements; this is not yet a guest link."
-      - name: Compile fail-closed entropy callback contract
-        run: |
-          cat > /tmp/sanad_entropy_contract.c <<'EOF'
-          #include <stddef.h>
-          #include <mbedtls/entropy.h>
-          int sanad_entropy_poll(void *ctx, unsigned char *out, size_t len, size_t *olen) {
-              (void)ctx; (void)out; (void)len;
-              if (olen) *olen = 0;
-              return MBEDTLS_ERR_ENTROPY_SOURCE_FAILED;
-          }
-          int sanad_entropy_contract_probe(void) {
-              unsigned char out[32]; size_t olen = 99;
-              int rc = sanad_entropy_poll(0, out, sizeof(out), &olen);
-              return (rc == MBEDTLS_ERR_ENTROPY_SOURCE_FAILED && olen == 0) ? 0 : 1;
-          }
-          EOF
-          gcc -m32 -std=c11 -Wall -Wextra -Werror -ffreestanding -fno-pic -fno-stack-protector -I/tmp/mbedtls/include -c /tmp/sanad_entropy_contract.c -o /tmp/sanad_entropy_contract.o
-          file /tmp/sanad_entropy_contract.o
-          nm -u /tmp/sanad_entropy_contract.o
-          echo "EXPERIMENT 72B FAIL-CLOSED ENTROPY CALLBACK CONTRACT COMPILE: PASS"
-      - name: Inventory unresolved archive symbols
-        run: |
-          set -eu
-          mkdir -p /tmp/sanad72b-audit
-          for lib in libmbedcrypto.a libmbedx509.a libmbedtls.a; do
-            archive="$(find /tmp/mbedtls-build -name "$lib" -print -quit)"
-            test -n "$archive"
-            nm -u "$archive" > "/tmp/sanad72b-audit/$lib.undefined.txt"
-            echo "=== $lib undefined symbol count ==="
-            wc -l "/tmp/sanad72b-audit/$lib.undefined.txt"
-            sed -n '1,100p' "/tmp/sanad72b-audit/$lib.undefined.txt"
-          done
-          echo "EXPERIMENT 72B ARCHIVE DEPENDENCY INVENTORY: PASS"
-      - name: Publish audit artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: sanad-72B-freestanding-audit
-          path: |
-            /tmp/sanad72b-audit/
-            /tmp/sanad_entropy_contract.o
-            /tmp/sanad-mbedtls-freestanding-reloc.o
-            /tmp/sanad72b-audit.external-symbols.txt
