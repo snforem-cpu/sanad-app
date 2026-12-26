@@ -63,6 +63,7 @@ int sanad_tcp_retransmit_due(sanad_tcp_stream *s, uint32_t now, const uint8_t **
     if (!s->tx.active || seq_before(now,s->tx.deadline)) return 0;
     if (s->tx.retries>=SANAD_TCP_RETRY_LIMIT) { s->state=SANAD_TCP_RESET; s->reset=1; s->tx.active=0; return -1; }
     s->tx.retries++; s->tx.deadline=now+(200u << (s->tx.retries>4?4:s->tx.retries));
-    if (data) *data=s->tx.data; if (len) *len=s->tx.len;
+    if (data) { *data=s->tx.data; }
+    if (len) { *len=s->tx.len; }
     return 1;
 }
