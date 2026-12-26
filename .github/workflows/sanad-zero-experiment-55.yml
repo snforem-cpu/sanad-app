@@ -1,0 +1,54 @@
+name: SANAD Zero Experiment 55
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/experiment_55/**"
+      - ".github/workflows/sanad-zero-experiment-55.yml"
+jobs:
+  path-based-file-open:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y gcc-multilib binutils grub-pc-bin grub-common xorriso mtools qemu-system-x86
+      - name: Build freestanding kernel
+        run: |
+          cd experiments/sanad-zero/experiment_55
+          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -c kernel.c -o kernel.o
+          gcc -m32 -ffreestanding -fno-pie -fno-pic -c boot.S -o boot.o
+          ld -m elf_i386 -T linker.ld -nostdlib -o kernel.elf boot.o kernel.o
+          grub-file --is-x86-multiboot2 kernel.elf
+      - name: Build boot media and filesystem disk
+        run: |
+          mkdir -p /tmp/sanad55/boot/grub
+          cp experiments/sanad-zero/experiment_55/kernel.elf /tmp/sanad55/boot/kernel.elf
+          printf '%s\n' 'set timeout=0' 'set default=0' 'menuentry "SANAD Experiment 55" { multiboot2 /boot/kernel.elf; boot }' > /tmp/sanad55/boot/grub/grub.cfg
+          truncate -s 8M /tmp/sanad55-files.img
+          grub-mkrescue -o /tmp/sanad55.iso /tmp/sanad55
+      - name: Path-based file open validation
+        shell: bash
+        run: |
+          set +e
+          timeout -k 1s 20s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad55.iso -boot d -drive if=none,id=sanaddisk,format=raw,file=/tmp/sanad55-files.img -device ide-hd,drive=sanaddisk,bus=ide.0,unit=0 -display none -serial stdio -monitor none -no-reboot > /tmp/sanad55.log 2>&1
+          rc=$?
+          set -e
+          cat /tmp/sanad55.log
+          test "$rc" -eq 124
+          for marker in \
+            "FILES OPENED THROUGH DIRECTORY PATH LOOKUPS: PASS" \
+            "PATH LOOKUP RESOLVES TO THE CORRECT PRIVATE FILE: PASS" \
+            "REMOVED DIRECTORY PATHS CANNOT OPEN ORPHANED FILES: PASS" \
+            "TWO INDEPENDENT FILES CREATED FOR EACH TASK: PASS" \
+            "FOUR COW FILES VERIFIED ON ATA WITH INDEPENDENT CONTENTS: PASS" \
+            "PER-TASK FILE DESCRIPTORS OPENED FOR DISTINCT FILES: PASS" \
+            "CROSS-TASK DIRECTORY LOOKUPS REJECTED: PASS" \
+            "EXPERIMENT 55 RESULT: PASS" \
+            "EXPERIMENT 55 COMPLETE"; do
+            grep -Fq "$marker" /tmp/sanad55.log || { echo "MISSING TEST MARKER: $marker"; exit 1; }
+          done
+          if grep -Eq "FAILED|UNEXPECTED|MISMATCH|VIOLATED|INVALID" /tmp/sanad55.log; then
+            echo "UNEXPECTED PATH OPEN VALIDATION FAILURE"
+            exit 1
+          fi
+          echo "EXPERIMENT 55 VERIFIED: path resolution drives file descriptor opens and removed paths are rejected."
