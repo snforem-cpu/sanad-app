@@ -27,13 +27,15 @@ jobs:
           crypto="$(find /tmp/mbedtls-build -name libmbedcrypto.a -print -quit)"
           test -n "$crypto"
           cd experiments/sanad-zero/experiment_72K
-          gcc -std=c11 -O2 -Wall -Wextra -Werror -I/tmp/mbedtls/include sanad_identity.c test_identity.c "$crypto" -o /tmp/sanad-identity-test
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -I/tmp/mbedtls/include sanad_identity.c sanad_identity_entropy.c ../experiment_72D/entropy.c test_identity.c "$crypto" -o /tmp/sanad-identity-test
           /tmp/sanad-identity-test | tee /tmp/sanad-identity-test.log
           grep -Fq "SANAD IDENTITY FOUNDATION TESTS: PASS" /tmp/sanad-identity-test.log
       - name: Verify kernel entropy provider compiles for freestanding i386
         run: |
           set -eu
+          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -Iexperiments/sanad-zero/experiment_72K -c experiments/sanad-zero/experiment_72K/sanad_identity_entropy.c -o /tmp/sanad-identity-entropy-i386.o
           gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -c experiments/sanad-zero/experiment_72D/entropy.c -o /tmp/sanad-entropy-i386.o
-          nm -u /tmp/sanad-entropy-i386.o > /tmp/sanad-entropy-undefined.txt
+          ld -m elf_i386 -r /tmp/sanad-identity-entropy-i386.o /tmp/sanad-entropy-i386.o -o /tmp/sanad-identity-rng-i386.o
+          nm -u /tmp/sanad-identity-rng-i386.o > /tmp/sanad-entropy-undefined.txt
           test ! -s /tmp/sanad-entropy-undefined.txt
           echo "SANAD FREESTANDING ENTROPY PROVIDER BUILD: PASS"
