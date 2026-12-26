@@ -202,7 +202,7 @@ jobs:
               sys.exit(0)
           PY
           SPID=$!
-          qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad72b.iso -boot d -netdev user,id=net0 -device rtl8139,netdev=net0 -display none -serial file:/tmp/sanad72b.log -monitor none -no-reboot &
+          qemu-system-i386 -machine pc -m 64M -kernel /tmp/sanad72b/kernel.elf -netdev user,id=net0 -device rtl8139,netdev=net0 -display none -serial file:/tmp/sanad72b.log -monitor none -no-reboot -d guest_errors -D /tmp/sanad72b-qemu.log &
           QPID=$!
           for i in $(seq 1 200); do
             grep -Eq "MBEDTLS GUEST INIT AND BOUNDED ALLOCATOR: PASS|MBEDTLS GUEST INIT: FAIL" /tmp/sanad72b.log 2>/dev/null && break
@@ -210,6 +210,7 @@ jobs:
           done
           echo "=== GUEST TLS INIT LOG ==="
           cat /tmp/sanad72b.log || true
+          cat /tmp/sanad72b-qemu.log || true
           if ! grep -Fq "MBEDTLS GUEST INIT AND BOUNDED ALLOCATOR: PASS" /tmp/sanad72b.log; then
             kill "$QPID" "$SPID" 2>/dev/null || true
             wait "$QPID" 2>/dev/null || true
@@ -250,3 +251,4 @@ jobs:
             /tmp/sanad72b/kernel.elf
             /tmp/sanad72b/guest.undefined.txt
             /tmp/sanad72b.log
+            /tmp/sanad72b-qemu.log
