@@ -77,7 +77,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          trap 'rc=$?; echo "72J FAILURE DIAGNOSTICS (exit=$rc)"; for f in /tmp/sanad72j-first.log /tmp/sanad72j-second.log; do if [ -f "$f" ]; then echo "--- $f ---"; cat "$f"; fi; done; exit "$rc"' ERR
+          trap 'rc=$?; echo "72J FAILURE DIAGNOSTICS (exit=$rc)"; for f in /tmp/sanad72j-first.log /tmp/sanad72j-second.log /tmp/sanad72j-browser-first.log /tmp/sanad72j-browser-second.log; do if [ -f "$f" ]; then echo "--- $f ---"; cat "$f"; fi; done; exit "$rc"' ERR
           qemu-system-i386 -machine pc -cpu max -m 64M -cdrom /tmp/sanad72j.iso -boot d \
             -drive if=none,id=disk,format=raw,file=/tmp/sanad72j-disk.img \
             -device ide-hd,drive=disk,bus=ide.0,unit=0 \
