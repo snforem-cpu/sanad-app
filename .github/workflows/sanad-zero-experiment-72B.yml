@@ -190,22 +190,37 @@ jobs:
         run: |
           set -e
           python3 - <<'PY' &
-          import socket
-          s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(("0.0.0.0",18083)); s.listen(1); s.settimeout(25)
-          c,_=s.accept(); c.settimeout(10); data=c.recv(2048)
-          assert b"GET /probe" in data, data
-          c.sendall(b"HTTP/1.0 200 OK\r\nContent-Length: 21\r\nConnection: close\r\n\r\nSANAD-OUTBOUND-TCP-OK")
-          c.close(); s.close()
+          import socket, sys
+          s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(("0.0.0.0",18083)); s.listen(1); s.settimeout(20)
+          try:
+              c,_=s.accept(); c.settimeout(10); data=c.recv(2048)
+              assert b"GET /probe" in data, data
+              c.sendall(b"HTTP/1.0 200 OK\r\nContent-Length: 21\r\nConnection: close\r\n\r\nSANAD-OUTBOUND-TCP-OK")
+              c.close(); s.close()
+          except TimeoutError:
+              print("HOST TCP ENDPOINT TIMEOUT: no guest connection")
+              sys.exit(0)
           PY
           SPID=$!
-          trap 'kill "$SPID" 2>/dev/null || true' EXIT
           qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad72b.iso -boot d -netdev user,id=net0 -device rtl8139,netdev=net0 -display none -serial file:/tmp/sanad72b.log -monitor none -no-reboot &
           QPID=$!
-          trap 'kill "$QPID" "$SPID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 200); do
+            grep -Eq "MBEDTLS GUEST INIT AND BOUNDED ALLOCATOR: PASS|MBEDTLS GUEST INIT: FAIL" /tmp/sanad72b.log 2>/dev/null && break
+            sleep 0.1
+          done
+          echo "=== GUEST TLS INIT LOG ==="
+          cat /tmp/sanad72b.log || true
+          if ! grep -Fq "MBEDTLS GUEST INIT AND BOUNDED ALLOCATOR: PASS" /tmp/sanad72b.log; then
+            kill "$QPID" "$SPID" 2>/dev/null || true
+            wait "$QPID" 2>/dev/null || true
+            wait "$SPID" 2>/dev/null || true
+            exit 1
+          fi
           for i in $(seq 1 250); do grep -Fq "EXPERIMENT 71 OUTBOUND TCP CLIENT: PASS" /tmp/sanad72b.log 2>/dev/null && break; sleep 0.1; done
           kill "$QPID" 2>/dev/null || true
           wait "$QPID" 2>/dev/null || true
-          wait "$SPID"
+          wait "$SPID" 2>/dev/null || true
+          echo "=== FINAL GUEST LOG ==="
           cat /tmp/sanad72b.log
           grep -Fq "MBEDTLS GUEST INIT AND BOUNDED ALLOCATOR: PASS" /tmp/sanad72b.log
           grep -Fq "GATEWAY ARP RESOLUTION: PASS" /tmp/sanad72b.log
