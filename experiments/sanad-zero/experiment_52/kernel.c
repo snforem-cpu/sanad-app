@@ -577,8 +577,8 @@ void syscall_handler(TaskFrame*frame){
    if(!post_exit_ticks)die("SECOND TASK DID NOT CONTINUE AFTER FIRST EXIT\r\n");
    if(!ipc_sent[0]||!ipc_sent[1]||!ipc_received[0]||!ipc_received[1])die("IPC MESSAGE EXCHANGE INCOMPLETE\r\n");
    if(file_write_ok[0]!=2u||file_write_ok[1]!=2u||file_read_ok[0]!=2u||file_read_ok[1]!=2u)die("MULTI-FILE DIRECT SYSCALL COUNTS INVALID\r\n");
-   if(file_open_ok[0]!=2u||file_open_ok[1]!=2u||file_handle_read_ok[0]!=4u||file_handle_read_ok[1]!=4u)die("MULTI-FILE HANDLE COUNTS INVALID\r\n");
-   if(file_seek_ok[0]!=1u||file_seek_ok[1]!=1u||file_close_ok[0]!=2u||file_close_ok[1]!=2u)die("MULTI-FILE SEEK/CLOSE COUNTS INVALID\r\n");
+   if(file_open_ok[0]!=2u||file_open_ok[1]!=2u||file_handle_read_ok[0]!=5u||file_handle_read_ok[1]!=5u)die("MULTI-FILE HANDLE COUNTS INVALID\r\n");
+   if(file_seek_ok[0]!=2u||file_seek_ok[1]!=2u||file_close_ok[0]!=2u||file_close_ok[1]!=2u)die("MULTI-FILE SEEK/CLOSE COUNTS INVALID\r\n");
    if(file_stale_reject[0]!=2u||file_stale_reject[1]!=2u||file_acl_reject[0]<1u||file_acl_reject[1]<1u)die("MULTI-FILE HANDLE OR ACL REJECTION FAILED\r\n");
    if(!file_verify_disk(0u,0u,0xA11CEu)||!file_verify_disk(0u,1u,0xCAFEu)||!file_verify_disk(1u,0u,0xB0Bu)||!file_verify_disk(1u,1u,0xFACEu))die("FOUR PRIVATE FILES NOT VERIFIED ON ATA\r\n");
    ok("SYSTEM CALL GETPID RETURNED CORRECT TASK IDS");
