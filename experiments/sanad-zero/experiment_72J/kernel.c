@@ -189,13 +189,13 @@ static int ata_sector(uint32_t lba,uint16_t*buffer,int wr){
 static int domain_block_read(void *ctx,uint64_t lba,uint32_t count,void *buffer){
  (void)ctx;if(lba>=DOMAIN_ATA_SECTORS||(uint64_t)count>DOMAIN_ATA_SECTORS-lba)return -1;
  uint8_t *p=(uint8_t*)buffer;
- for(uint32_t i=0;i<count;i++)if(!ata_sector(DOMAIN_ATA_BASE+(uint32_t)lba+i,(uint16_t*)(p+i*512u),0))return -2;
+ for(uint32_t i=0;i<count;i++)if(!ata_sector(DOMAIN_ATA_BASE+(uint32_t)lba+i,(uint16_t*)(p+i*512u),0)){say("DOMAIN ATA READ FAILED LBA ");say_hex(DOMAIN_ATA_BASE+(uint32_t)lba+i);say("\\r\\n");return -2;}
  return 0;
 }
 static int domain_block_write(void *ctx,uint64_t lba,uint32_t count,const void *buffer){
  (void)ctx;if(lba>=DOMAIN_ATA_SECTORS||(uint64_t)count>DOMAIN_ATA_SECTORS-lba)return -1;
  const uint8_t *p=(const uint8_t*)buffer;
- for(uint32_t i=0;i<count;i++)if(!ata_sector(DOMAIN_ATA_BASE+(uint32_t)lba+i,(uint16_t*)(uintptr_t)(p+i*512u),1))return -2;
+ for(uint32_t i=0;i<count;i++)if(!ata_sector(DOMAIN_ATA_BASE+(uint32_t)lba+i,(uint16_t*)(uintptr_t)(p+i*512u),1)){say("DOMAIN ATA WRITE FAILED LBA ");say_hex(DOMAIN_ATA_BASE+(uint32_t)lba+i);say("\\r\\n");return -2;}
  return 0;
 }
 static int domain_block_flush(void *ctx){(void)ctx;return 0;}
@@ -1671,11 +1671,13 @@ static void rtl_sanad_api_server(void){
         (api_text_eq(domain_method,"GET")&&actual!=0u)){
       status=400u;body_len=sizeof(bad_request)-1u;for(uint32_t z=0;z<body_len;z++)body[z]=bad_request[z];
      }else{
+      if(api_text_eq(domain_method,"POST")){say("DOMAIN STORE NEXT LBA ");say_hex((uint32_t)domain_objects.next_lba);say(" REQUEST BODY ");say_hex(actual);say("\\r\\n");}
       uint32_t outn=0;int drc=sanad_kernel_api_dispatch(&domain_api,principal,domain_method,domain_path,
         header_end?request+header_end:0,actual,body,sizeof(body),&outn);
       if(drc==0){body_len=outn;status=api_text_eq(domain_method,"POST")?201u:200u;
        ok("SANAD HTTP REQUEST AUTHORIZED AND COMMITTED THROUGH DOMAIN STORE");
       }else{
+       say("DOMAIN API DISPATCH ERROR ");say_hex((uint32_t)drc);say(" NEXT LBA ");say_hex((uint32_t)domain_objects.next_lba);say("\\r\\n");
        status=drc==-3?507u:(drc==-4?404u:(drc==-5?413u:(drc==-7?403u:400u)));
        body_len=sizeof(bad_request)-1u;for(uint32_t z=0;z<body_len;z++)body[z]=bad_request[z];
       }
