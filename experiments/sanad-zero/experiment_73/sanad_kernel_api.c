@@ -36,7 +36,7 @@ static int reply_id(void *out,uint32_t cap,uint32_t *n,uint64_t id){
 }
 
 static int json_u64_field(const uint8_t *json,uint32_t length,const char *key,uint64_t *value){
- char needle[40];uint32_t k=0;while(key[k]&&k<30u){needle[k]='"';k++;needle[k]=key[k-1u];k++;}needle[k++]='"';needle[k]=0;
+ char needle[40];uint32_t k=0;needle[k++]='"';for(uint32_t j=0;key[j]&&j<30u;j++)needle[k++]=key[j];needle[k++]='"';needle[k]=0;
  for(uint32_t i=0;i+k<=length;i++){
   if(memcmp(json+i,needle,k)!=0)continue;
   uint32_t p=i+k;while(p<length&&(json[p]==' '||json[p]=='\\t'))p++;
