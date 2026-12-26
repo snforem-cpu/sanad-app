@@ -1590,21 +1590,21 @@ static void rtl_sanad_api_server(void){
     id=id*10u+d;
    }
    char target_name[SANAD_USERNAME_MAX+1u];
-   if(!user){status=401u;static const uint8_t unauthorized[]="{\"error\":\"unauthorized\"}";body_len=sizeof(unauthorized)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=unauthorized[j];}
+   if(!user){status=401u;static const uint8_t unauthorized[]="{\x22error\x22:\x22unauthorized\x22}";body_len=sizeof(unauthorized)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=unauthorized[j];}
    else if(!id||!api_prefix(request+i,request_len-i,"/follow ")||sanad_identity_store_get_username(&api_identity_store,id,target_name,sizeof(target_name))!=0){
     status=404u;body_len=sizeof(not_found)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=not_found[j];
-   }else if(id==user){status=409u;static const uint8_t self[]="{\"error\":\"self_follow_not_allowed\"}";body_len=sizeof(self)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=self[j];}
+   }else if(id==user){status=409u;static const uint8_t self[]="{\x22error\x22:\x22self_follow_not_allowed\x22}";body_len=sizeof(self)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=self[j];}
    else{
     int active=api_follow_state(id,user);
-    if(is_follow&&active){status=409u;static const uint8_t duplicate[]="{\"error\":\"already_following\"}";body_len=sizeof(duplicate)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=duplicate[j];}
-    else if(!is_follow&&!active){status=200u;static const uint8_t unchanged[]="{\"ok\":true,\"following\":false}";body_len=sizeof(unchanged)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=unchanged[j];}
+    if(is_follow&&active){status=409u;static const uint8_t duplicate[]="{\x22error\x22:\x22already_following\x22}";body_len=sizeof(duplicate)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=duplicate[j];}
+    else if(!is_follow&&!active){status=200u;static const uint8_t unchanged[]="{\x22ok\x22:true,\x22following\x22:false}";body_len=sizeof(unchanged)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=unchanged[j];}
     else{
      uint8_t event[128];uint32_t p=0u;
-     p=api_append_text(event,p,sizeof(event),is_follow?"{\"type\":\"follow\",\"target_id\":":"{\"type\":\"unfollow\",\"target_id\":");
-     p=api_append_u32(event,p,sizeof(event),id);p=api_append_text(event,p,sizeof(event),",\"actor_id\":");
+     p=api_append_text(event,p,sizeof(event),is_follow?"{\x22type\x22:\x22follow\x22,\x22target_id\x22:":"{\x22type\x22:\x22unfollow\x22,\x22target_id\x22:");
+     p=api_append_u32(event,p,sizeof(event),id);p=api_append_text(event,p,sizeof(event),",\x22actor_id\x22:");
      p=api_append_u32(event,p,sizeof(event),user);p=api_append_text(event,p,sizeof(event),"}");
      if(!api_post_create(event,p,user,0)){status=507u;body_len=sizeof(bad_request)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=bad_request[j];}
-     else{status=200u;static const uint8_t changed[]="{\"ok\":true,\"following\":true}";body_len=sizeof(changed)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=changed[j];ok(is_follow?"SANAD MEMBER FOLLOW STORED ON ATA":"SANAD MEMBER UNFOLLOW STORED ON ATA");}
+     else{status=200u;static const uint8_t changed[]="{\x22ok\x22:true,\x22following\x22:true}";body_len=sizeof(changed)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=changed[j];ok(is_follow?"SANAD MEMBER FOLLOW STORED ON ATA":"SANAD MEMBER UNFOLLOW STORED ON ATA");}
     }
    }
   }else if(api_prefix(request,request_len,"POST /v1/messages ")){
