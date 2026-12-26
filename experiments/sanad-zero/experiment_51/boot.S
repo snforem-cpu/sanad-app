@@ -190,6 +190,7 @@ task_a_entry:
  mov %ax,%gs
  movl $0xBAD0A001,task_b_counter
 task_a_fault_resume:
+ movl $0xA11CE,task_a_counter
  mov $1,%eax
  int $0x80
  cmp $0,%eax
@@ -324,6 +325,7 @@ task_b_entry:
  mov %ax,%gs
  movl $0xBAD0B001,task_a_counter
 task_b_fault_resume:
+ movl $0xB0B,task_b_counter
  mov $1,%eax
  int $0x80
  cmp $1,%eax
