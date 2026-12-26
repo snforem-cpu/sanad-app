@@ -1428,12 +1428,12 @@ static void rtl_sanad_api_server(void){
     int rc=sanad_identity_store_register(&api_identity_store,username,(const uint8_t*)password,
                                          api_string_length(password),&user_id);
     if(rc==0){
-     static const char prefix[]="{\\"ok\\":true,\\"user_id\\":";
+     static const char prefix[]="{\"ok\":true,\"user_id\":";
      uint32_t p=0;for(uint32_t i=0;i<sizeof(prefix)-1u;i++)body[p++]=(uint8_t)prefix[i];
      p=api_append_u32(body,p,sizeof(body),user_id);body[p++]='}';body_len=p;status=201u;
      ok("SANAD API ACCOUNT REGISTERED AND STORED ON ATA");
     }else{
-     status=rc==-3?409u:400u;static const uint8_t rejected[]="{\\"error\\":\\"registration_rejected\\"}";
+     status=rc==-3?409u:400u;static const uint8_t rejected[]="{\"error\":\"registration_rejected\"}";
      body_len=sizeof(rejected)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=rejected[i];
     }
    }
@@ -1447,21 +1447,21 @@ static void rtl_sanad_api_server(void){
    }else if(sanad_identity_store_login(&api_identity_store,username,(const uint8_t*)password,
                                        api_string_length(password),&user_id)!=0||
             !api_new_session(user_id,token)){
-    status=401u;static const uint8_t rejected[]="{\\"error\\":\\"invalid_credentials\\"}";
+    status=401u;static const uint8_t rejected[]="{\"error\":\"invalid_credentials\"}";
     body_len=sizeof(rejected)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=rejected[i];
    }else{
-    static const char prefix[]="{\\"ok\\":true,\\"user_id\\":";
+    static const char prefix[]="{\"ok\":true,\"user_id\":";
     uint32_t p=0;for(uint32_t i=0;i<sizeof(prefix)-1u;i++)body[p++]=(uint8_t)prefix[i];
-    p=api_append_u32(body,p,sizeof(body),user_id);p=api_append_text(body,p,sizeof(body),",\\"token\\":\\"");
+    p=api_append_u32(body,p,sizeof(body),user_id);p=api_append_text(body,p,sizeof(body),",\"token\":\"");
     for(uint32_t i=0;i<64u;i++)body[p++]=(uint8_t)token[i];
-    p=api_append_text(body,p,sizeof(body),"\\"}");body_len=p;status=200u;
+    p=api_append_text(body,p,sizeof(body),"\"}");body_len=p;status=200u;
     ok("SANAD API LOGIN ISSUED RANDOM SESSION TOKEN");
    }
   }else if(api_prefix(request,request_len,"POST /v1/posts ")){
    uint32_t content_len=api_content_length(request,header_end),actual=header_end?request_len-header_end:0u;
    uint32_t owner=api_authenticated_user(request,header_end);
    if(!owner){
-    status=401u;static const uint8_t unauthorized[]="{\\"error\\":\\"unauthorized\\"}";
+    status=401u;static const uint8_t unauthorized[]="{\"error\":\"unauthorized\"}";
     body_len=sizeof(unauthorized)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=unauthorized[i];
    }else if(!header_end||!api_has_json_content_type(request,header_end)||content_len!=actual||
             !api_post_create(request+header_end,actual,owner,&id)){
