@@ -84,7 +84,7 @@ int sanad_kernel_api_dispatch(sanad_kernel_api *a,uint64_t principal,const char 
   int rc=sanad_domain_read(a->domain,id,principal,1,response,cap,&n,a->scratch,a->scratch_capacity,&r);
   if(rc)return -4;
   if(type==SANAD_DOMAIN_MESSAGE&&!message_visible(&r,(const uint8_t *)response,n,principal))return -4;
-  uint8_t payload[4096];if(n>sizeof(payload))return -5;memcpy(payload,response,n);
+  uint8_t payload[1000];if(n>sizeof(payload))return -5;memcpy(payload,response,n);
   uint32_t used=0;if(append_domain_record((uint8_t *)response,cap,&used,id,payload,n))return -5;
   *outlen=used;return 0;
  }
@@ -95,13 +95,14 @@ int sanad_kernel_api_dispatch(sanad_kernel_api *a,uint64_t principal,const char 
   uint8_t *dst=(uint8_t *)response;
   if(cap<2u)return -5;dst[used++]='[';
   uint32_t emitted=0;
+  uint8_t item[1000];
   for(uint32_t j=0;j<count;j++){
    uint32_t n=0;sanad_domain_record current;
-   rc=sanad_domain_read(a->domain,records[j].id,principal,1,a->scratch,a->scratch_capacity,&n,a->scratch,a->scratch_capacity,&current);
+   rc=sanad_domain_read(a->domain,records[j].id,principal,1,item,sizeof(item),&n,a->scratch,a->scratch_capacity,&current);
    if(rc)return -4;
-   if(type==SANAD_DOMAIN_MESSAGE&&!message_visible(&current,a->scratch,n,principal))continue;
+   if(type==SANAD_DOMAIN_MESSAGE&&!message_visible(&current,item,n,principal))continue;
    if(emitted&&used<cap)dst[used++]=',';
-   if(append_domain_record(dst,cap,&used,records[j].id,a->scratch,n))return -5;
+   if(append_domain_record(dst,cap,&used,records[j].id,item,n))return -5;
    emitted++;
   }
   if(used>=cap)return -5;dst[used++]=']';*outlen=used;return 0;
