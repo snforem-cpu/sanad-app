@@ -224,59 +224,25 @@ export async function listMemberReplies(userId:string){const r=await db.listRows
 
 export type SearchMember = Pick<MemberProfile, "$id" | "userId" | "username" | "displayName" | "bio" | "city" | "avatarId">;
 export async function searchMemberProfiles(term: string): Promise<SearchMember[]> {
-  const query = normalizeUsername(term.replace(/^.*[?&]username=/i, "").replace(/.*\/profile\//i, "").replace(/[?#].*$/, ""));
-  const needle = term.trim().toLocaleLowerCase("ar");
-  if (!needle) return [];
-
-  // Profile links and explicit @handles are exact lookups. Resolve them through
-  // the existing unique username index instead of scanning every profile row.
-  const exactProfileLink = /[?&]username=/i.test(term)
-    || /^@[a-z][a-z0-9_]{2,23}$/i.test(term.trim())
-    || /\/profile\/[a-z][a-z0-9_]{2,23}(?:[?#]|$)/i.test(term.trim());
-  if (exactProfileLink && validateUsername(query)) {
-    const exact = await getMemberProfileByUsername(query);
-    if (exact) return [{
-      $id: exact.$id, userId: exact.userId, username: exact.username,
-      displayName: exact.displayName, bio: exact.bio, city: exact.city, avatarId: exact.avatarId,
-    }];
-    return [];
-  }
-
-  const rows: MemberProfile[] = [];
-  let offset = 0;
-  const pageSize = 100;
-  while (true) {
-    const page = await db.listRows<MemberProfile>({
-      databaseId: DATABASE_ID, tableId: PROFILES,
-      queries: [Query.orderDesc("$createdAt"), Query.limit(pageSize), Query.offset(offset)],
-    });
-    rows.push(...page.rows);
-    if (page.rows.length < pageSize) break;
-    offset += page.rows.length;
-  }
-  const aliasRows = await db.listRows<Models.Row & { username: string; userId: string }>({
-    databaseId: DATABASE_ID, tableId: "username_aliases",
-    queries: [Query.limit(500)],
-  }).catch(() => ({ rows: [] as Array<Models.Row & { username: string; userId: string }> }));
-  const byId = new Map(rows.map(profile => [profile.userId, profile]));
-  const aliasMatched = new Set<string>();
-  for (const alias of aliasRows.rows) {
-    if (alias.username?.toLowerCase().includes(query) && alias.userId) {
-      aliasMatched.add(alias.userId);
-      if (!byId.has(alias.userId)) {
-        const profile = await getMemberProfile(alias.userId);
-        if (profile) byId.set(alias.userId, profile);
-      }
-    }
-  }
-  const normalizedNeedle = needle.replace(/^@/, "");
-  return [...byId.values()].filter(profile => {
-    const username = (profile.username || "").toLowerCase();
-    const name = (profile.displayName || "").toLocaleLowerCase("ar");
-    const bio = (profile.bio || "").toLocaleLowerCase("ar");
-    return aliasMatched.has(profile.userId) || username.includes(normalizedNeedle) || name.includes(needle) || bio.includes(needle);
-  }).slice(0, 60).map(profile => ({
-    $id: profile.$id, userId: profile.userId, username: profile.username,
-    displayName: profile.displayName, bio: profile.bio, city: profile.city, avatarId: profile.avatarId,
-  }));
+ const query=normalizeUsername(term.replace(/^.*[?&]username=/i,"").replace(/.*\/profile\//i,"").replace(/[?#].*$/,""));
+ const needle=term.trim().toLocaleLowerCase("ar");
+ if(!needle)return [];
+ const exactProfileLink=/[?&]username=/i.test(term)||/^@[a-z][a-z0-9_]{2,23}$/i.test(term.trim())||/\/profile\/[a-z][a-z0-9_]{2,23}(?:[?#]|$)/i.test(term.trim());
+ if(exactProfileLink&&validateUsername(query)){
+  const exact=await getMemberProfileByUsername(query);
+  if(exact)return [{$id:exact.$id,userId:exact.userId,username:exact.username,displayName:exact.displayName,bio:exact.bio,city:exact.city,avatarId:exact.avatarId}];
+  return [];
+ }
+ const rows=await kernelList<MemberProfile>("profiles");
+ const normalizedNeedle=needle.replace(/^@/,"");
+ return rows.filter(profile=>{
+  const username=(profile.username||"").toLowerCase();
+  const aliases=(profile.usernameAliases||[]).map(alias=>alias.toLowerCase());
+  const name=(profile.displayName||"").toLocaleLowerCase("ar");
+  const bio=(profile.bio||"").toLocaleLowerCase("ar");
+  return aliases.some(alias=>alias.includes(query))||username.includes(normalizedNeedle)||name.includes(needle)||bio.includes(needle);
+ }).slice(0,60).map(profile=>({
+  $id:profile.$id,userId:profile.userId,username:profile.username,
+  displayName:profile.displayName,bio:profile.bio,city:profile.city,avatarId:profile.avatarId,
+ }));
 }
