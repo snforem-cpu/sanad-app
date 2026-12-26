@@ -68,13 +68,18 @@ static void outbound_tcp_test(void){
  const uint32_t dst=0x0A000202u;const uint16_t sport=49152,dport=18083;uint32_t seq=0x13572468,rs=0,ra=0;uint8_t flags=0,payload[1200];uint32_t n=0;
  if(!tcp_send(dst,sport,dport,seq,0,0x02,0,0))fail("OUTBOUND TCP SYN TX FAILED\r\n");
  if(!tcp_recv(sport,dport,&rs,&ra,&flags,payload,&n)||!(flags&0x12)||ra!=seq+1)fail("OUTBOUND TCP SYN-ACK INVALID OR TIMEOUT\r\n");
- pass("OUTBOUND TCP SYN-ACK RECEIVED");\n sanad_tcp_init(&tcp_stream,rs+1,seq+1,4096u); tcp_stream_active=1;
+ pass("OUTBOUND TCP SYN-ACK RECEIVED");
+ sanad_tcp_init(&tcp_stream,rs+1,seq+1,4096u); tcp_stream_active=1;
  if(!tcp_send(dst,sport,dport,seq+1,rs+1,0x10,0,0))fail("OUTBOUND TCP ACK TX FAILED\r\n");
  const char req[]="GET /probe HTTP/1.0\r\nHost: sanad.local\r\nConnection: close\r\n\r\n";
  if(!tcp_send(dst,sport,dport,seq+1,rs+1,0x18,(const uint8_t*)req,sizeof(req)-1))fail("OUTBOUND TCP DATA TX FAILED\r\n");
  int got_data=0;for(int attempt=0;attempt<8;attempt++){if(!tcp_recv(sport,dport,&rs,&ra,&flags,payload,&n))break;if(n>0){got_data=1;break;}if(flags&0x04)fail("OUTBOUND TCP CONNECTION RESET\\r\\n");}if(!got_data)fail("OUTBOUND TCP RESPONSE TIMEOUT\\r\\n");
  int ok=0;const char marker[]="SANAD-OUTBOUND-TCP-OK";for(uint32_t i=0;i+sizeof(marker)-1<=n;i++){uint32_t j=0;while(j<sizeof(marker)-1&&payload[i+j]==(uint8_t)marker[j])j++;if(j==sizeof(marker)-1)ok=1;}
  if(!ok)fail("OUTBOUND TCP RESPONSE CONTENT INVALID\r\n");
- uint8_t stream_response[1200]; uint32_t stream_len=0;\n if(sanad_tcp_read(&tcp_stream,stream_response,sizeof(stream_response),&stream_len)!=0 || stream_len!=n) fail("TCP STREAM APP READ FAILED\\r\\n");\n for(uint32_t k=0;k<stream_len;k++) if(stream_response[k]!=payload[k]) fail("TCP STREAM DATA MISMATCH\\r\\n");\n pass("TCP STREAM GUEST RECEIVE PATH");\n pass("OUTBOUND TCP HTTP RESPONSE VERIFIED");
+ uint8_t stream_response[1200]; uint32_t stream_len=0;
+ if(sanad_tcp_read(&tcp_stream,stream_response,sizeof(stream_response),&stream_len)!=0 || stream_len!=n) fail("TCP STREAM APP READ FAILED\\r\\n");
+ for(uint32_t k=0;k<stream_len;k++) if(stream_response[k]!=payload[k]) fail("TCP STREAM DATA MISMATCH\\r\\n");
+ pass("TCP STREAM GUEST RECEIVE PATH");
+ pass("OUTBOUND TCP HTTP RESPONSE VERIFIED");
 }
 void kernel_main(void){outb(COM+1,0);outb(COM+3,0x80);outb(COM,3);outb(COM+1,0);outb(COM+3,3);outb(COM+2,0xC7);outb(COM+4,0x0B);if(!nic_init())fail("RTL8139 INIT FAILED\r\n");pass("RTL8139 INITIALIZED");arp_gateway();outbound_tcp_test();say("EXPERIMENT 71 OUTBOUND TCP CLIENT: PASS\r\n");for(;;)__asm__ volatile("cli;hlt");}
