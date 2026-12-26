@@ -142,7 +142,14 @@ int sanad_kernel_api_dispatch(sanad_kernel_api *a,uint64_t principal,const char 
 *outlen=used;return 0;
  }
  if(eq(method,"PUT")&&id){
-  int rc=sanad_domain_update(a->domain,id,principal,pub?SANAD_DOMAIN_F_PUBLIC:0,
+  uint64_t record_owner=principal;
+  if(type==SANAD_DOMAIN_COLLABORATION||type==SANAD_DOMAIN_NOTIFICATION){
+   sanad_domain_record current;uint32_t current_length=0;
+   if(sanad_domain_read(a->domain,id,principal,1,response,cap,&current_length,a->scratch,a->scratch_capacity,&current)!=0)return -4;
+   if(!participant_visible(&current,(const uint8_t *)response,current_length,principal))return -7;
+   record_owner=current.owner_id;
+  }
+  int rc=sanad_domain_update(a->domain,id,record_owner,pub?SANAD_DOMAIN_F_PUBLIC:0,
     body,bodylen,a->scratch,a->scratch_capacity);
   if(rc)return -4;
   return reply_id(response,cap,outlen,id);
