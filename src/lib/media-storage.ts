@@ -1,11 +1,7 @@
 "use client";
-import { Functions } from "appwrite";
-import { appwriteClient } from "@/lib/appwrite";
 
 const MEDIA_API_BASE = process.env.NEXT_PUBLIC_SANAD_MEDIA_API_BASE || "https://sanad-api.snforem.workers.dev";
 const MEDIA_TOKEN_KEY = "sanad.media.session";
-const legacyFunctions = new Functions(appwriteClient);
-const LEGACY_FUNCTION_ID = "sanad-media-storage";
 
 type WorkerResult = { ok?: boolean; token?: string; intentId?: string; uploadUrl?: string; headers?: Record<string,string>; url?: string; post?: { $id: string; mediaKeys: string }; avatarId?: string; coverId?: string; deleted?: boolean; error?: { message?: string } };
 function mediaToken(){return typeof window==="undefined"?"":window.localStorage.getItem(MEDIA_TOKEN_KEY)||"";}
@@ -84,23 +80,13 @@ async function workerViewUrl(key:string):Promise<string>{
  if(!result.url)throw new Error("تعذر إنشاء رابط عرض الصورة.");
  return result.url;
 }
-async function legacyInvoke(payload:Record<string,unknown>){
- const execution=await legacyFunctions.createExecution({functionId:LEGACY_FUNCTION_ID,body:JSON.stringify(payload),async:false});
- if(execution.responseStatusCode<200||execution.responseStatusCode>=300)throw new Error("تعذر عرض ملف وسائط قديم.");
- let result:WorkerResult;try{result=JSON.parse(execution.responseBody||"{}");}catch{throw new Error("استجابة خدمة الوسائط القديمة غير صالحة.");}
- if(!result.ok)throw new Error(result.error?.message||"تعذر عرض ملف وسائط قديم.");
- return result;
-}
 export async function getProfileImageUrl(kind:"avatar"|"cover",key:string,userId:string):Promise<string>{
  const cacheKey=userId+":"+kind+":"+key,cached=profileImageCache.get(cacheKey);
  if(cached&&cached.expiresAt>Date.now()+60_000)return cached.url;
  const pending=profileImagePending.get(cacheKey);if(pending)return pending;
- const request=workerViewUrl(key).catch(async()=>{const result=await legacyInvoke({action:"create-profile-view",kind,key,userId});if(!result.url)throw new Error("تعذر إنشاء رابط عرض صورة الملف الشخصي.");return result.url;}).then(url=>{profileImageCache.set(cacheKey,{url,expiresAt:Date.now()+50*60_000});return url;}).finally(()=>profileImagePending.delete(cacheKey));
+ const request=workerViewUrl(key).then(url=>{profileImageCache.set(cacheKey,{url,expiresAt:Date.now()+50*60_000});return url;}).finally(()=>profileImagePending.delete(cacheKey));
  profileImagePending.set(cacheKey,request);return request;
 }
 export async function getPublicPostImageUrl(postId:string,key:string):Promise<string>{
- try{return await workerViewUrl(key);}catch{const result=await legacyInvoke({action:"create-view",postId,key});if(!result.url)throw new Error("تعذر إنشاء رابط عرض الصورة.");return result.url;}
-}
-export async function deletePostImage(key:string):Promise<void>{
- await legacyInvoke({action:"delete",key});
+ return workerViewUrl(key);
 }
