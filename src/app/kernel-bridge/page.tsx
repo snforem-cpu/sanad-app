@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { kernelCreate, kernelList, kernelLogin, kernelRegister, kernelRead, kernelRequest, type KernelUser } from "@/lib/sanad-kernel-client";
 
 type SavedIds = { profile: string; conversation: string; listing: string; post: string; comment: string; message: string };
@@ -13,6 +13,8 @@ export default function KernelBridgePage() {
   const [password, setPassword] = useState(PASSWORD);
   const [recipientId, setRecipientId] = useState("2");
   const [busy, setBusy] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
   const [status, setStatus] = useState("هذه صفحة تحقق تجريبية: المتصفح ← HTTP ← جلسة النواة ← مخزن ATA.");
   const [results, setResults] = useState<string[]>([]);
 
@@ -160,8 +162,8 @@ export default function KernelBridgePage() {
         <label className="mb-1 block text-sm font-bold" htmlFor="kernel-recipient">معرّف المستلم للاختبار</label>
         <input id="kernel-recipient" value={recipientId} onChange={(e) => setRecipientId(e.target.value)} className="mb-4 w-full rounded-xl border border-emerald-200 p-3" />
         <div className="flex flex-wrap gap-2">
-          <button id="run-create" disabled={busy} onClick={() => void createFlow().catch(() => {})} className="rounded-xl bg-emerald-700 px-4 py-3 font-bold text-white disabled:opacity-50">اختبار المنشورات والتعليقات والرسائل</button>
-          <button id="run-verify" disabled={busy} onClick={() => void verifyFlow().catch(() => {})} className="rounded-xl bg-emerald-100 px-4 py-3 font-bold text-emerald-900 disabled:opacity-50">التحقق بعد إعادة التشغيل</button>
+          <button id="run-create" data-ready={hydrated ? "true" : "false"} disabled={busy || !hydrated} onClick={() => void createFlow().catch(() => {})} className="rounded-xl bg-emerald-700 px-4 py-3 font-bold text-white disabled:opacity-50">اختبار المنشورات والتعليقات والرسائل</button>
+          <button id="run-verify" disabled={busy || !hydrated} onClick={() => void verifyFlow().catch(() => {})} className="rounded-xl bg-emerald-100 px-4 py-3 font-bold text-emerald-900 disabled:opacity-50">التحقق بعد إعادة التشغيل</button>
         </div>
       </div>
       <div id="kernel-status" role="status" className="my-4 rounded-xl border border-emerald-200 bg-white p-4 font-semibold">{status}</div>
