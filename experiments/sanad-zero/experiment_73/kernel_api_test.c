@@ -45,8 +45,8 @@ int main(void){
 
  const char post[]="{\"text\":\"feed item\"}";
  const char comment[]="{\"text\":\"comment\"}";
- const char *collections[]={"accounts","profiles","posts","comments","answers","reactions","messages","notifications","media","conversations","listings","feed_events"};
- for(uint32_t i=0;i<12u;i++){
+ const char *collections[]={"accounts","profiles","posts","comments","answers","reactions","messages","notifications","media","conversations","listings","feed_events","blocks","collaborations","reviews","presence"};
+ for(uint32_t i=0;i<16u;i++){
   char path[40];uint32_t z=0;const char pre[]="/v1/";
   for(uint32_t j=0;j<4u;j++)path[z++]=pre[j];
   for(const char *q=collections[i];*q;q++)path[z++]=*q;
@@ -88,6 +88,23 @@ int main(void){
  assert(!sanad_kernel_api_dispatch(&api,202,"GET",conversation_path,0,0,response,sizeof(response),&n));
  assert(sanad_kernel_api_dispatch(&api,999,"GET",conversation_path,0,0,response,sizeof(response),&n)==-7);
 
+ const char collaboration[]="{\"requesterId\":\"111\",\"ownerId\":\"202\",\"recipientId\":202,\"status\":\"proposed\"}";
+ assert(!sanad_kernel_api_dispatch(&api,111,"POST","/v1/collaborations",collaboration,sizeof(collaboration)-1u,response,sizeof(response),&n));
+ uint64_t collaboration_id=response_id(response,n);assert(collaboration_id>0);
+ char collaboration_path[64];memcpy(collaboration_path,"/v1/collaborations/",20u);uint32_t cp=20u;char rev[24];uint32_t rn=0;for(uint64_t v=collaboration_id;v;v/=10u)rev[rn++]=(char)('0'+v%10u);while(rn)collaboration_path[cp++]=rev[--rn];collaboration_path[cp]=0;
+ assert(!sanad_kernel_api_dispatch(&api,202,"GET",collaboration_path,0,0,response,sizeof(response),&n));
+ assert(sanad_kernel_api_dispatch(&api,999,"GET",collaboration_path,0,0,response,sizeof(response),&n)==-7);
+ const char updated_collaboration[]="{\"requesterId\":\"111\",\"ownerId\":\"202\",\"recipientId\":202,\"status\":\"in_progress\"}";
+ assert(!sanad_kernel_api_dispatch(&api,202,"PUT",collaboration_path,updated_collaboration,sizeof(updated_collaboration)-1u,response,sizeof(response),&n));
+ const char notification[]="{\"recipientId\":202,\"type\":\"test\",\"read\":false}";
+ assert(!sanad_kernel_api_dispatch(&api,111,"POST","/v1/notifications",notification,sizeof(notification)-1u,response,sizeof(response),&n));
+ uint64_t notification_id=response_id(response,n);assert(notification_id>0);
+ char notification_path[64];memcpy(notification_path,"/v1/notifications/",19u);uint32_t np=19u;rn=0;for(uint64_t v=notification_id;v;v/=10u)rev[rn++]=(char)('0'+v%10u);while(rn)notification_path[np++]=rev[--rn];notification_path[np]=0;
+ assert(!sanad_kernel_api_dispatch(&api,202,"GET",notification_path,0,0,response,sizeof(response),&n));
+ assert(sanad_kernel_api_dispatch(&api,999,"GET",notification_path,0,0,response,sizeof(response),&n)==-7);
+ const char read_notification[]="{\"recipientId\":202,\"type\":\"test\",\"read\":true}";
+ assert(!sanad_kernel_api_dispatch(&api,202,"PUT",notification_path,read_notification,sizeof(read_notification)-1u,response,sizeof(response),&n));
+
  assert(!sanad_object_store_mount(&objects,&fabric));
  assert(!sanad_domain_store_open(&domain,&objects));
  assert(!sanad_kernel_api_open(&api,&domain,scratch,sizeof(scratch)));
@@ -96,6 +113,6 @@ int main(void){
  assert(!sanad_kernel_api_dispatch(&api,108,"GET","/v1/media/9",0,0,response,sizeof(response),&n));
  response[n]=0;assert(strcmp((char*)response,"{\"$id\":\"9\",\"text\":\"feed item\"}")==0);
 
- puts("SANAD kernel API routes, eleven domain types, cursor paging, participant ACLs, update/delete and remount persistence: PASS");
+ puts("SANAD kernel API routes, sixteen domain types, cursor paging, participant ACLs, update/delete and remount persistence: PASS");
  return 0;
 }
