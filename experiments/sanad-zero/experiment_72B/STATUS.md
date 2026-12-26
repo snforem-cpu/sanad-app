@@ -10,3 +10,5 @@ Retry after pinning Mbed TLS source to the exact commit SHA.
 Retry: disabled filesystem-backed PSA ITS module, which requires POSIX file I/O.
 
 Retry: freestanding Mbed TLS configuration now explicitly includes standard fixed-width and size types for its third-party crypto modules.
+
+Retry: mapped Mbed TLS printf/snprintf to SANAD platform callbacks instead of implicit libc declarations.
