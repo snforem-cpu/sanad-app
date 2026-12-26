@@ -570,6 +570,8 @@ void syscall_handler(TaskFrame*frame){
    if(!getpid_seen[0]||!getpid_seen[1])die("GETPID WAS NOT EXECUTED BY BOTH TASKS\r\n");
    say("EXIT STATUS A=");say_hex(task_exit_status[0]);say(" B=");say_hex(task_exit_status[1]);say("\r\n");
    say("PID A=");say_hex(getpid_seen[0]);say(" B=");say_hex(getpid_seen[1]);say(" IPC A=");say_hex(ipc_sent[0]);say(" B=");say_hex(ipc_sent[1]);say("\r\n");
+   say("IPC RECV A=");say_hex(ipc_received[0]);say(" B=");say_hex(ipc_received[1]);say("\r\n");
+   say("FILE WRITE A=");say_hex(file_write_ok[0]);say(" B=");say_hex(file_write_ok[1]);say(" READ A=");say_hex(file_read_ok[0]);say(" B=");say_hex(file_read_ok[1]);say("\r\n");
    say("OPEN A=");say_hex(file_open_ok[0]);say(" B=");say_hex(file_open_ok[1]);say(" HREAD A=");say_hex(file_handle_read_ok[0]);say(" B=");say_hex(file_handle_read_ok[1]);say("\r\n");
    say("SEEK A=");say_hex(file_seek_ok[0]);say(" B=");say_hex(file_seek_ok[1]);say(" CLOSE A=");say_hex(file_close_ok[0]);say(" B=");say_hex(file_close_ok[1]);say("\r\n");
    say("STALE A=");say_hex(file_stale_reject[0]);say(" B=");say_hex(file_stale_reject[1]);say(" ACL A=");say_hex(file_acl_reject[0]);say(" B=");say_hex(file_acl_reject[1]);say("\r\n");
