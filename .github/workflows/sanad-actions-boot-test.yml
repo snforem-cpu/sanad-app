@@ -73,19 +73,28 @@ jobs:
             -device ide-hd,drive=disk,bus=ide.0,unit=0 \
             -netdev user,id=net0,hostfwd=tcp::18080-:8080 \
             -device rtl8139,netdev=net0 \
-            -display none -serial file:/tmp/sanad-qemu-serial.log -monitor none -no-reboot &
+            -display none -serial file:/tmp/sanad-qemu-serial.log -monitor none -no-reboot \
+            -d guest_errors,cpu_reset -D /tmp/sanad-qemu-debug.log \
+            > /tmp/sanad-qemu-stderr.log 2>&1 &
           QPID=$!
           cleanup() { kill "$QPID" 2>/dev/null || true; wait "$QPID" 2>/dev/null || true; }
           trap cleanup EXIT
           ready=0
           for i in $(seq 1 300); do
             if grep -Fq "SANAD API SERVER READY" /tmp/sanad-qemu-serial.log 2>/dev/null; then ready=1; break; fi
-            if ! kill -0 "$QPID" 2>/dev/null; then cat /tmp/sanad-qemu-serial.log; exit 1; fi
+            if ! kill -0 "$QPID" 2>/dev/null; then
+              echo "QEMU exited before kernel readiness"
+              cat /tmp/sanad-qemu-stderr.log || true
+              cat /tmp/sanad-qemu-serial.log || true
+              exit 1
+            fi
             sleep 0.1
           done
           if [ "$ready" -ne 1 ]; then
             echo "Kernel did not announce SANAD API SERVER READY"
             cat /tmp/sanad-qemu-serial.log || true
+            cat /tmp/sanad-qemu-stderr.log || true
+            cat /tmp/sanad-qemu-debug.log || true
             exit 1
           fi
           echo "KERNEL_BOOT_TO_API_READY: PASS"
@@ -108,5 +117,7 @@ jobs:
             sanad-qemu-serial.log
             /tmp/sanad-qemu-serial.log
             /tmp/sanad-health.json
+            /tmp/sanad-qemu-stderr.log
+            /tmp/sanad-qemu-debug.log
           if-no-files-found: warn
           retention-days: 14
