@@ -107,6 +107,11 @@ jobs:
           login=json.loads(body);token=login["token"]
           assert login["user_id"]==1 and len(token)==64,(status,body)
           print("LOGIN:",json.dumps({"ok":login["ok"],"user_id":login["user_id"],"token_length":len(token)}))
+          profile_headers={"Authorization":"Bearer "+token}
+          status,body=request("GET","/v1/auth/me",headers=profile_headers)
+          profile=json.loads(body)
+          assert status==200 and profile.get("username")=="sudan_user" and profile.get("user_id")==1,(status,body)
+          print("AUTHENTICATED PROFILE READ: PASS")
           post={"title":"SANAD authenticated persistence","body":"created by a signed-in account"}
           status,body=request("POST","/v1/posts",post)
           assert status==401,(status,body)
