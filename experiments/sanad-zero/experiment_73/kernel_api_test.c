@@ -30,16 +30,16 @@ int main(void){
  }
  assert(sanad_kernel_api_dispatch(&api,999,"GET","/v1/messages/7",0,0,response,sizeof(response),&n)==-4);
  assert(!sanad_kernel_api_dispatch(&api,102,"GET","/v1/posts/3",0,0,response,sizeof(response),&n));
- assert(n==sizeof(post)&&!memcmp(response,post,n));
+ response[n]=0;assert(strcmp((char*)response,"{\"$id\":3,\"text\":\"feed item\"}")==0);
  assert(!sanad_kernel_api_dispatch(&api,999,"GET","/v1/posts",0,0,response,sizeof(response),&n));
- response[n]=0;assert(strcmp((char*)response,"[{\"text\":\"feed item\"}]")==0);
+ response[n]=0;assert(strcmp((char*)response,"[{\"$id\":3,\"text\":\"feed item\"}]")==0);
  assert(sanad_kernel_api_dispatch(&api,999,"PUT","/v1/posts/3",comment,sizeof(comment),response,sizeof(response),&n)==-4);
  assert(!sanad_kernel_api_dispatch(&api,102,"PUT","/v1/posts/3",comment,sizeof(comment),response,sizeof(response),&n));
  assert(!sanad_kernel_api_dispatch(&api,102,"DELETE","/v1/posts/3",0,0,response,sizeof(response),&n));
  assert(sanad_kernel_api_dispatch(&api,102,"GET","/v1/posts/3",0,0,response,sizeof(response),&n)==-4);
  assert(!sanad_object_store_mount(&objects,&fabric));assert(!sanad_domain_store_open(&domain,&objects));assert(!sanad_kernel_api_open(&api,&domain,scratch,sizeof(scratch)));
  assert(!sanad_kernel_api_dispatch(&api,108,"GET","/v1/media/9",0,0,response,sizeof(response),&n));
- assert(n==sizeof(post)&&!memcmp(response,post,n));
+ response[n]=0;assert(strcmp((char*)response,"{\"$id\":9,\"text\":\"feed item\"}")==0);
  puts("SANAD kernel API routes, nine domain types, ownership, update/delete and reboot persistence: PASS");
  return 0;
 }
