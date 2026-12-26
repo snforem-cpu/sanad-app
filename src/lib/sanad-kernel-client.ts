@@ -4,7 +4,7 @@ export type KernelUser = { user_id: number; username: string; ok?: boolean };
 export type KernelRecord = { $id: string; [key: string]: unknown };
 
 const TOKEN_KEY = "sanad.kernel.session";
-const API_BASE = (process.env.NEXT_PUBLIC_SANAD_API_BASE || "http://127.0.0.1:18080").replace(/\\/$/, "");
+const API_BASE = (process.env.NEXT_PUBLIC_SANAD_API_BASE || "http://127.0.0.1:18080").replace(/\/$/, "");
 
 export function getKernelToken(): string {
   return typeof window === "undefined" ? "" : window.localStorage.getItem(TOKEN_KEY) || "";
