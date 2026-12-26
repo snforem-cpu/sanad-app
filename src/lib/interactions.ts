@@ -26,7 +26,7 @@ export type FollowSummary = { followerCount: number; following: boolean };
 
 type InteractionRow = Models.Row & {
   $id: string; targetType: InteractionTarget; targetId: string;
-  userId: string; reactionType: ReactionType;
+  userId: string; reactionType: ReactionType | "question_follow";
 };
 type FollowerRow = Models.Row & {
   $id: string; listingId: string; userId: string;
