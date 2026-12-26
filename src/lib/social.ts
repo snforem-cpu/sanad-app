@@ -129,11 +129,29 @@ export async function toggleSocialLike(postId:string){
  await kernelCreate("reactions",{targetId:postId,postId,userId:user.$id,reactionType:"like",createdAt:new Date().toISOString()});
  await createMemberNotification({recipientId:post.ownerId,type:"social_like",title:"إعجاب جديد بمنشورك",body:(user.name||"أحد أعضاء سند")+" أعجب بمنشورك.",targetType:"social_post",targetId:postId});
 }
-export async function toggleSocialFollow(ownerId:string){const user=await appwriteAccount.get();if(user.$id===ownerId)throw new Error("لا يمكنك متابعة مساحتك الشخصية.");if(await blockedBetween(user.$id,ownerId))throw new Error("لا يمكنك متابعة هذا الحساب بسبب الحظر.");const found=await db.listRows<Models.Row & {ownerId:string;followerId:string}>({databaseId:DATABASE_ID,tableId:FOLLOWS,queries:[Query.equal("ownerId",[ownerId]),Query.equal("followerId",[user.$id]),Query.limit(1)]});if(found.rows[0])await db.deleteRow({databaseId:DATABASE_ID,tableId:FOLLOWS,rowId:found.rows[0].$id});else {await db.createRow({databaseId:DATABASE_ID,tableId:FOLLOWS,rowId:ID.unique(),data:{ownerId,followerId:user.$id,createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any()),Permission.delete(Role.user(user.$id))]});await createMemberNotification({recipientId:ownerId,type:"profile_follow",title:"متابع جديد",body:(user.name||"أحد أعضاء سند")+" بدأ بمتابعتك.",targetType:"profile",targetId:user.$id});}}
-export async function getSocialFollowState(ownerId:string){const [followers,following]=await Promise.all([db.listRows<Models.Row & {ownerId:string;followerId:string}>({databaseId:DATABASE_ID,tableId:FOLLOWS,queries:[Query.equal("ownerId",[ownerId]),Query.limit(500)]}),db.listRows<Models.Row & {ownerId:string;followerId:string}>({databaseId:DATABASE_ID,tableId:FOLLOWS,queries:[Query.equal("followerId",[ownerId]),Query.limit(500)]})]);let uid="";try{uid=(await appwriteAccount.get()).$id}catch{}return {followers:followers.total,following:following.total,isFollowing:followers.rows.some(x=>x.followerId===uid)};}
+export async function toggleSocialFollow(ownerId:string){
+ const user=await appwriteAccount.get();
+ if(user.$id===ownerId)throw new Error("لا يمكنك متابعة مساحتك الشخصية.");
+ if(await blockedBetween(user.$id,ownerId))throw new Error("لا يمكنك متابعة هذا الحساب بسبب الحظر.");
+ const reactions=await kernelList<Models.Row & {ownerId:string;userId:string;reactionType:string}>("reactions");
+ const found=reactions.find(row=>row.reactionType==="social_follow"&&row.ownerId===ownerId&&row.userId===user.$id);
+ if(found){await kernelDelete("reactions",found.$id);return;}
+ await kernelCreate("reactions",{ownerId,userId:user.$id,reactionType:"social_follow",targetType:"profile",targetId:ownerId,createdAt:new Date().toISOString()});
+ await createMemberNotification({recipientId:ownerId,type:"profile_follow",title:"متابع جديد",body:(user.name||"أحد أعضاء سند")+" بدأ بمتابعتك.",targetType:"profile",targetId:user.$id});
+}
+export async function getSocialFollowState(ownerId:string){
+ const [reactions,user]=await Promise.all([kernelList<Models.Row & {ownerId:string;userId:string;reactionType:string}>("reactions"),appwriteAccount.get().catch(()=>null)]);
+ const follows=reactions.filter(row=>row.reactionType==="social_follow");
+ const followers=follows.filter(row=>row.ownerId===ownerId);
+ const following=follows.filter(row=>row.userId===ownerId);
+ return {followers:followers.length,following:following.length,isFollowing:followers.some(row=>row.userId===user?.$id)};
+}
 export async function listSocialFollowMembers(ownerId:string,kind:"followers"|"following"){
- const result=await db.listRows<Models.Row & {ownerId:string;followerId:string}>({databaseId:DATABASE_ID,tableId:FOLLOWS,queries:[Query.equal(kind==="followers"?"ownerId":"followerId",[ownerId]),Query.orderDesc("$createdAt"),Query.limit(500)]});
- const userIds=[...new Set(result.rows.map(row=>kind==="followers"?row.followerId:row.ownerId).filter(Boolean))];
+ const reactions=await kernelList<Models.Row & {ownerId:string;userId:string;reactionType:string;createdAt?:string}>("reactions");
+ const follows=reactions.filter(row=>row.reactionType==="social_follow");
+ const userIds=[...new Set(follows.filter(row=>kind==="followers"?row.ownerId===ownerId:row.userId===ownerId)
+  .sort((a,b)=>Date.parse(b.createdAt||"")-Date.parse(a.createdAt||""))
+  .map(row=>kind==="followers"?row.userId:row.ownerId).filter(Boolean))];
  if(!userIds.length)return [];
  const profiles=await kernelList<MemberProfile>("profiles");
  const byUser=new Map(profiles.map(profile=>[profile.userId,profile]));
