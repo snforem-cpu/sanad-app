@@ -9,6 +9,6 @@
 - Guest sent `GET /v1/account` with the active SANAD project ID `6b2d2fbc00318dc7526e`.
 - Appwrite returned `HTTP/1.1 401 Unauthorized`, as expected without a user session: PASS.
 - The older project ID `6b263b09001dc986c50a` returned HTTP 404; repository source `src/lib/appwrite.ts` identifies `6b2d2fbc00318dc7526e` as the active project.
-- Successful workflow: https://github.com/snforem-cpu/sanad-app/actions/runs/51943804674
+- Successful workflow: https://github.com/snforem-cpu/sanad-app/actions/runs/51943898488
 
 This proves the SANAD guest can reach the real Appwrite REST API over publicly trusted HTTPS and receive the expected authentication boundary. It does not yet replace Appwrite or provide a complete independent SANAD backend.
