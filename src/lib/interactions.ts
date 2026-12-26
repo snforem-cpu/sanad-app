@@ -1,17 +1,12 @@
 import type { Models } from "appwrite";
-import { Query, TablesDB } from "appwrite";
-import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
+import { kernelCurrentUser } from "@/lib/sanad-kernel-client";
 import { createMemberNotification } from "@/lib/community";
-import { kernelCreate, kernelDelete, kernelList, kernelRead } from "@/lib/sanad-kernel-client";
+import { kernelCreate, kernelCurrentUser, kernelDelete, kernelList, kernelRead } from "@/lib/sanad-kernel-client";
 
-const db = new TablesDB(appwriteClient);
-const DATABASE_ID = "sanad";
 async function blockedBetween(firstId:string,secondId:string){
-  const [a,b]=await Promise.all([
-    db.listRows({databaseId:DATABASE_ID,tableId:"user_blocks",queries:[Query.equal("blockerId",[firstId]),Query.equal("blockedId",[secondId]),Query.limit(1)]}),
-    db.listRows({databaseId:DATABASE_ID,tableId:"user_blocks",queries:[Query.equal("blockerId",[secondId]),Query.equal("blockedId",[firstId]),Query.limit(1)]}),
-  ]);
-  return a.rows.length>0||b.rows.length>0;
+  const a=Number(firstId),b=Number(secondId);if(!a||!b)return false;
+  const rows=await kernelList<{blockerId:string;blockedId:string}>("blocks");
+  return rows.some(row=>(Number(row.blockerId)===a&&Number(row.blockedId)===b)||(Number(row.blockerId)===b&&Number(row.blockedId)===a));
 }
 
 export type InteractionTarget = "listing" | "reply";
@@ -36,7 +31,7 @@ export async function getInteractionSummaries(targetType:InteractionTarget,targe
  const summaries:Record<string,InteractionSummary>={};
  for(const id of targetIds)summaries[id]={likeCount:0,endorseCount:0,liked:false,endorsed:false};
  if(!targetIds.length)return summaries;
- let currentUserId="";try{currentUserId=(await appwriteAccount.get()).$id}catch{}
+ let currentUserId="";try{currentUserId=(await kernelCurrentUser()).$id}catch{}
  const rows=await kernelList<InteractionRow & {createdAt?:string}>("reactions");
  for(const row of rows){
   const summary=summaries[row.targetId];
@@ -48,7 +43,7 @@ export async function getInteractionSummaries(targetType:InteractionTarget,targe
 }
 
 export async function toggleReaction(targetType:InteractionTarget,targetId:string,reactionType:ReactionType):Promise<void>{
- const user=await appwriteAccount.get();
+ const user=await kernelCurrentUser();
  const parent=targetType==="listing"
   ?await kernelRead<Models.Row & {ownerId:string;listingId?:string}>("listings",targetId)
   :await kernelRead<Models.Row & {ownerId:string;listingId?:string}>("answers",targetId);
@@ -65,7 +60,7 @@ export async function getFollowSummaries(listingIds:string[]):Promise<Record<str
  const summaries:Record<string,FollowSummary>={};
  for(const id of listingIds)summaries[id]={followerCount:0,following:false};
  if(!listingIds.length)return summaries;
- let currentUserId="";try{currentUserId=(await appwriteAccount.get()).$id}catch{}
+ let currentUserId="";try{currentUserId=(await kernelCurrentUser()).$id}catch{}
  const rows=await kernelList<InteractionRow>("reactions");
  for(const row of rows){
   const summary=summaries[row.targetId];
@@ -76,7 +71,7 @@ export async function getFollowSummaries(listingIds:string[]):Promise<Record<str
 }
 
 export async function toggleQuestionFollow(listingId:string):Promise<void>{
- const user=await appwriteAccount.get();
+ const user=await kernelCurrentUser();
  const listing=await kernelRead<Models.Row & {ownerId:string}>("listings",listingId);
  const ownerId=String(listing.ownerId||"");
  if(ownerId&&ownerId!==user.$id&&await blockedBetween(user.$id,ownerId))throw new Error("لا يمكنك متابعة هذا السؤال بسبب الحظر.");
