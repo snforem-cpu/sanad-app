@@ -6,6 +6,7 @@ import type { Models } from "appwrite";
 import { ID } from "appwrite";
 import { ArrowLeft, Eye, EyeOff, HeartHandshake, LockKeyhole, LogOut, Mail, ShieldCheck, UserRound, X } from "lucide-react";
 import { appwriteAccount } from "@/lib/appwrite";
+import { ensureKernelSession, kernelLogout, getKernelToken } from "@/lib/sanad-kernel-client";
 import { getMemberProfile, saveMemberProfile } from "@/lib/social";
 
 export default function AuthPanel() {
@@ -81,8 +82,19 @@ export default function AuthPanel() {
       }
       await appwriteAccount.createEmailPasswordSession({ email: email.trim(), password });
       const currentUser = await appwriteAccount.get();
+      const kernelUser = await ensureKernelSession(currentUser.$id, password);
       setUser(currentUser);
-      void getMemberProfile(currentUser.$id).then(existing => existing || saveMemberProfile({displayName:currentUser.name||"عضو سند",bio:"",city:"",interests:"",website:""})).catch(() => {});
+      void getMemberProfile(currentUser.$id).then(existing => saveMemberProfile({
+        username: existing?.username,
+        displayName: existing?.displayName || currentUser.name || "عضو سند",
+        bio: existing?.bio || "",
+        city: existing?.city || "",
+        interests: existing?.interests || "",
+        website: existing?.website || "",
+        phone: existing?.phone || "",
+        email: existing?.email || "",
+        kernelUserId: String(kernelUser.user_id),
+      })).catch(() => {});
       window.dispatchEvent(new Event("sanad-auth-changed"));
       setMessage(mode === "signup" ? "تم إنشاء حسابك وتسجيل الدخول بنجاح." : "تم تسجيل الدخول بنجاح.");
       setPassword("");
@@ -98,6 +110,7 @@ export default function AuthPanel() {
   async function signOut() {
     setBusy(true);
     try {
+      await kernelLogout().catch(() => {});
       await appwriteAccount.deleteSession({ sessionId: "current" });
       setUser(null);
       window.dispatchEvent(new Event("sanad-auth-changed"));
