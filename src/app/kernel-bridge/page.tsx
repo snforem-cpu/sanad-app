@@ -109,7 +109,7 @@ export default function KernelBridgePage() {
   async function verifyFlow() {
     setBusy(true); setResults([]); setStatus("جارٍ التحقق من السجلات بعد إعادة تشغيل النواة...");
     try {
-      await signIn();
+      const user = await signIn();
       const raw = window.localStorage.getItem(IDS_KEY);
       if (!raw) throw new Error("لا توجد معرّفات اختبار محفوظة من مرحلة الكتابة.");
       const ids = JSON.parse(raw) as SavedIds;
@@ -119,7 +119,7 @@ export default function KernelBridgePage() {
       const post = await kernelRead<{ $id: string; title: string }>("posts", ids.post);
       const comment = await kernelRead<{ $id: string; body: string }>("comments", ids.comment);
       const message = await kernelRead<{ $id: string; body: string }>("messages", ids.message);
-      if (profile.displayName !== "عضو اختبار المتصفح" || conversation.conversationId !== "browser-test-" + (await signIn()).user_id || listing.title !== "عرض خدمة محفوظ في نواة سند" || !post.title.includes("اختبار من واجهة") || comment.body !== "تعليق من اختبار المتصفح" || message.body !== "رسالة خاصة من اختبار المتصفح") {
+      if (profile.displayName !== "عضو اختبار المتصفح" || conversation.conversationId !== "browser-test-" + user.user_id || listing.title !== "عرض خدمة محفوظ في نواة سند" || !post.title.includes("اختبار من واجهة") || comment.body !== "تعليق من اختبار المتصفح" || message.body !== "رسالة خاصة من اختبار المتصفح") {
         throw new Error("لم تتطابق البيانات بعد إعادة تشغيل النواة.");
       }
       pass("استعادة ملف العضو بعد إعادة التشغيل", profile.$id);
