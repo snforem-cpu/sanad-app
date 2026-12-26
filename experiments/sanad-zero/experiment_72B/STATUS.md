@@ -16,3 +16,6 @@ Retry: mapped Mbed TLS printf/snprintf to SANAD platform callbacks instead of im
 Retry: declared SANAD allocator callback ABI before Mbed TLS translation units consume allocator macros.
 
 Retry: disabled PSA persistent key storage because SANAD has not yet implemented the PSA Internal Trusted Storage API; persistent key storage will require a real disk-backed implementation, not a fake shim.
+
+
+Next validation adds a relocatable whole-archive link of the TLS/X.509/crypto libraries and an API probe; the gate rejects POSIX sockets, host clocks, filesystem and libc allocation/formatting dependencies.
