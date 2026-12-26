@@ -97,7 +97,7 @@ int sanad_appwrite_https_probe(void){
             }
             if(used>=12&&response[0]=='H'&&response[1]=='T'&&response[2]=='T'&&response[3]=='P'&&response[4]=='/'&&response[8]==' '){
                 sanad_appwrite_http_status=(response[9]-'0')*100+(response[10]-'0')*10+(response[11]-'0');
-                if(sanad_appwrite_http_status>=100&&sanad_appwrite_http_status<=599)return 0;
+                if(sanad_appwrite_http_status==401||sanad_appwrite_http_status==403)return 0;
             }
             continue;
         }
