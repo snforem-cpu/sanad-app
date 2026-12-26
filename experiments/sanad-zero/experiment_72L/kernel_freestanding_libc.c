@@ -10,6 +10,11 @@ void *memcpy(void *destination,const void *source,size_t length){
     for(size_t i=0;i<length;i++)d[i]=s[i];
     return destination;
 }
+/* Secure zeroization: volatile stores prevent the compiler from eliding the wipe. */
+void explicit_bzero(void *pointer,size_t length){
+    volatile unsigned char *p=(volatile unsigned char*)pointer;
+    while(length--)*p++=0;
+}
 int memcmp(const void *left,const void *right,size_t length){
     const uint8_t *a=(const uint8_t*)left,*b=(const uint8_t*)right;
     for(size_t i=0;i<length;i++)if(a[i]!=b[i])return a[i]<b[i]?-1:1;
