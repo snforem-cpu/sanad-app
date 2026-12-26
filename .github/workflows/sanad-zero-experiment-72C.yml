@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "experiments/sanad-zero/experiment_72C/**"
+      - "experiments/sanad-zero/experiment_71/boot.S"
       - "experiments/sanad-zero/experiment_72C/kernel.c"
       - ".github/workflows/sanad-zero-experiment-72C.yml"
 jobs:
