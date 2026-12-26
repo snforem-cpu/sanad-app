@@ -1404,6 +1404,19 @@ static uint32_t api_like_count(uint32_t target_id){
  }return count;
 }
 static int api_like_exists(uint32_t target_id,uint32_t actor_id){for(uint32_t i=1u;i<=api_meta.count;i++)if(api_like_match(i,target_id,actor_id))return 1;return 0;}
+static int api_follow_state(uint32_t target_id,uint32_t actor_id){
+ int active=0;
+ for(uint32_t i=1u;i<=api_meta.count;i++){
+  uint8_t payload[484];uint32_t length=0u,target=0u,actor=0u;char type[16];
+  if(!api_post_read(i,payload,sizeof(payload),&length)||
+     !api_json_string(payload,length,"type",type,sizeof(type))||
+     !api_json_u32(payload,length,"target_id",&target)||target!=target_id||
+     !api_json_u32(payload,length,"actor_id",&actor)||actor!=actor_id)continue;
+  if(api_string_length(type)==6u&&type[0]=='f'&&type[1]=='o'&&type[2]=='l'&&type[3]=='l'&&type[4]=='o'&&type[5]=='w')active=1;
+  else if(api_string_length(type)==8u&&type[0]=='u'&&type[1]=='n'&&type[2]=='f'&&type[3]=='o'&&type[4]=='l'&&type[5]=='l'&&type[6]=='o'&&type[7]=='w')active=0;
+ }
+ return active;
+}
 static int api_hex_value(uint8_t c){
  if(c>='0'&&c<='9')return c-'0';
  if(c>='a'&&c<='f')return c-'a'+10;
@@ -1465,7 +1478,7 @@ static int api_revoke_session(const uint8_t *request,uint32_t header_end){
 
 static void rtl_sanad_api_server(void){
  uint32_t initial_count=api_meta.count;
- uint32_t expected=initial_count?4u:26u;
+ uint32_t expected=initial_count?4u:29u;
  ok("SANAD API LISTENER INITIALIZED ON PORT 8080");say("SANAD API SERVER READY\r\n");
  for(uint32_t connection=0;connection<expected;connection++){
   TcpPeer peer;uint32_t server_seq=0,client_next=0,request_len=0;
@@ -1567,6 +1580,32 @@ static void rtl_sanad_api_server(void){
     p=api_append_text(body,p,sizeof(body),username);
     p=api_append_text(body,p,sizeof(body),"\"}");
     body_len=p;status=200u;ok("SANAD API PUBLIC PROFILE READ FROM ATA");
+   }
+  }else if(api_prefix(request,request_len,"PUT /v1/users/")||api_prefix(request,request_len,"DELETE /v1/users/")){
+   int is_follow=api_prefix(request,request_len,"PUT /v1/users/");
+   uint32_t user=api_authenticated_user(request,header_end),i=is_follow?15u:18u;id=0u;
+   while(i<request_len&&request[i]>='0'&&request[i]<='9'){
+    uint32_t d=(uint32_t)(request[i++]-'0');
+    if(id>(0xFFFFFFFFu-d)/10u){id=0u;break;}
+    id=id*10u+d;
+   }
+   char target_name[SANAD_USERNAME_MAX+1u];
+   if(!user){status=401u;static const uint8_t unauthorized[]="{\\"error\\":\\"unauthorized\\"}";body_len=sizeof(unauthorized)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=unauthorized[j];}
+   else if(!id||!api_prefix(request+i,request_len-i,"/follow ")||sanad_identity_store_get_username(&api_identity_store,id,target_name,sizeof(target_name))!=0){
+    status=404u;body_len=sizeof(not_found)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=not_found[j];
+   }else if(id==user){status=409u;static const uint8_t self[]="{\\"error\\":\\"self_follow_not_allowed\\"}";body_len=sizeof(self)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=self[j];}
+   else{
+    int active=api_follow_state(id,user);
+    if(is_follow&&active){status=409u;static const uint8_t duplicate[]="{\\"error\\":\\"already_following\\"}";body_len=sizeof(duplicate)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=duplicate[j];}
+    else if(!is_follow&&!active){status=200u;static const uint8_t unchanged[]="{\\"ok\\":true,\\"following\\":false}";body_len=sizeof(unchanged)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=unchanged[j];}
+    else{
+     uint8_t event[128];uint32_t p=0u;
+     p=api_append_text(event,p,sizeof(event),is_follow?"{\\"type\\":\\"follow\\",\\"target_id\\":":"{\\"type\\":\\"unfollow\\",\\"target_id\\":");
+     p=api_append_u32(event,p,sizeof(event),id);p=api_append_text(event,p,sizeof(event),",\\"actor_id\\":");
+     p=api_append_u32(event,p,sizeof(event),user);p=api_append_text(event,p,sizeof(event),"}");
+     if(!api_post_create(event,p,user,0)){status=507u;body_len=sizeof(bad_request)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=bad_request[j];}
+     else{status=200u;static const uint8_t changed[]="{\\"ok\\":true,\\"following\\":true}";body_len=sizeof(changed)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=changed[j];ok(is_follow?"SANAD MEMBER FOLLOW STORED ON ATA":"SANAD MEMBER UNFOLLOW STORED ON ATA");}
+    }
    }
   }else if(api_prefix(request,request_len,"POST /v1/messages ")){
    uint32_t content_len=api_content_length(request,header_end),actual=header_end?request_len-header_end:0u;
