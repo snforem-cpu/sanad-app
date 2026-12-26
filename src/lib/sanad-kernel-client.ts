@@ -66,7 +66,18 @@ export async function kernelRead<T extends KernelRecord>(collection: string, id:
 }
 
 export async function kernelList<T extends KernelRecord>(collection: string): Promise<T[]> {
-  return kernelRequest<T[]>("/v1/" + collection);
+  const all: T[] = [];
+  let cursor = 0;
+  for (;;) {
+    const page = await kernelRequest<{ items: T[]; nextCursor: number }>(
+      "/v1/" + collection + (cursor ? "?after=" + cursor : ""),
+    );
+    if (!Array.isArray(page.items)) throw new Error("استجابة قائمة سجلات النواة غير صالحة.");
+    all.push(...page.items);
+    const next = Number(page.nextCursor || 0);
+    if (!next || next <= cursor) return all;
+    cursor = next;
+  }
 }
 
 export async function kernelUpdate<T>(collection: string, id: string, data: Record<string, unknown>): Promise<T> {
