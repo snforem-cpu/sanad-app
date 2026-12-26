@@ -57,6 +57,7 @@ try {
     console.log("SANAD_SERVICES_PAGE_TEXT:", (await page.locator("body").innerText()).slice(0, 3000));
     await page.getByText("عرض خدمة محفوظ في نواة سند", { exact: false }).waitFor({ timeout: 30000 });
     console.log("SANAD_SERVICES_PAGE_READS_KERNEL_LISTINGS: PASS");
+    await page.waitForTimeout(2500); // Let home-feed impression/view writes finish before the QEMU cold reboot.
   } else if (mode === "verify") {
     await page.click("#run-verify");
     await page.waitForFunction(() => document.querySelector("#kernel-status")?.textContent?.includes("جارٍ التحقق"), null, { timeout: 5000 });
