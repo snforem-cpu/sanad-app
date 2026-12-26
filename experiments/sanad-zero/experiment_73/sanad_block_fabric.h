@@ -8,5 +8,6 @@ int sanad_block_fabric_init(sanad_block_fabric *fabric);
 int sanad_block_fabric_add(sanad_block_fabric *fabric,sanad_block_fabric_node *node,sanad_block_device *device);
 int sanad_block_fabric_read(sanad_block_fabric *fabric,uint64_t lba,uint32_t count,void *buffer);
 int sanad_block_fabric_write(sanad_block_fabric *fabric,uint64_t lba,uint32_t count,const void *buffer);
+int sanad_block_fabric_flush(sanad_block_fabric *fabric);
 uint64_t sanad_block_fabric_capacity(const sanad_block_fabric *fabric);
 #endif
