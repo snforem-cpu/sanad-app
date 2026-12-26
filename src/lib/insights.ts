@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { kernelCurrentUser, kernelList } from "@/lib/sanad-kernel-client";
 import { listOwnedContentViews } from "@/lib/content-views";
