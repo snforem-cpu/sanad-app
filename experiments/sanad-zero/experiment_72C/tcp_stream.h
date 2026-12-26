@@ -24,6 +24,9 @@ typedef struct {
     uint8_t fin_seen;
     uint8_t rx_data[SANAD_TCP_CAP];
     uint32_t rx_tag[SANAD_TCP_CAP];
+    uint8_t rx_present[SANAD_TCP_CAP];
+    uint8_t fin_pending;
+    uint32_t fin_seq;
     uint8_t app_data[SANAD_TCP_CAP];
     uint32_t app_head;
     uint32_t app_len;
