@@ -1,0 +1,132 @@
+name: SANAD Zero Experiment 72J - kernel API and ATA persistence
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/experiment_72J/**"
+      - ".github/workflows/sanad-zero-experiment-72J.yml"
+jobs:
+  kernel-api-persistence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install QEMU and freestanding i386 toolchain
+        run: sudo apt-get update && sudo apt-get install -y gcc-multilib binutils grub-pc-bin grub-common xorriso mtools qemu-system-x86
+      - name: Compile and link SANAD kernel API
+        run: |
+          set -eu
+          cd experiments/sanad-zero/experiment_72J
+          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -c kernel.c -o kernel.o
+          gcc -m32 -ffreestanding -fno-pie -fno-pic -c boot.S -o boot.o
+          ld -m elf_i386 -T linker.ld -nostdlib -o kernel.elf boot.o kernel.o
+          grub-file --is-x86-multiboot2 kernel.elf
+      - name: Build boot ISO and persistent ATA disk
+        run: |
+          set -eu
+          mkdir -p /tmp/sanad72j/boot/grub
+          cp experiments/sanad-zero/experiment_72J/kernel.elf /tmp/sanad72j/boot/kernel.elf
+          printf '%s\n' 'set timeout=0' 'set default=0' 'menuentry "SANAD Core API 72J" { multiboot2 /boot/kernel.elf; boot }' > /tmp/sanad72j/boot/grub/grub.cfg
+          truncate -s 16M /tmp/sanad72j-disk.img
+          grub-mkrescue -o /tmp/sanad72j.iso /tmp/sanad72j
+      - name: Test HTTP health, create, read, cold reboot, and persistent readback
+        shell: bash
+        run: |
+          set -euo pipefail
+          qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad72j.iso -boot d \
+            -drive if=none,id=disk,format=raw,file=/tmp/sanad72j-disk.img \
+            -device ide-hd,drive=disk,bus=ide.0,unit=0 \
+            -netdev user,id=net0,hostfwd=tcp::18080-:8080 \
+            -device rtl8139,netdev=net0 -display none \
+            -serial file:/tmp/sanad72j-first.log -monitor none -no-reboot &
+          QPID=$!
+          trap 'kill "$QPID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 300); do
+            grep -Fq "SANAD API SERVER READY" /tmp/sanad72j-first.log 2>/dev/null && break
+            if ! kill -0 "$QPID" 2>/dev/null; then cat /tmp/sanad72j-first.log; exit 1; fi
+            sleep 0.1
+          done
+          grep -Fq "SANAD API SERVER READY" /tmp/sanad72j-first.log
+          python3 - <<'PY'
+          import http.client, json, time
+          def connect():
+              last=None
+              for _ in range(100):
+                  try:
+                      c=http.client.HTTPConnection("127.0.0.1",18080,timeout=5)
+                      c.connect()
+                      return c
+                  except OSError as e:
+                      last=e;time.sleep(.1)
+              raise last
+          c=connect()
+          c.request("GET","/health")
+          r=c.getresponse();body=r.read()
+          assert r.status==200 and json.loads(body)["service"]=="SANAD-CORE",(r.status,body)
+          c.close();print("HEALTH:",body.decode())
+          payload=json.dumps({"title":"SANAD persistence test","body":"first boot write"}).encode()
+          c=connect()
+          c.request("POST","/v1/posts",body=payload,headers={"Content-Type":"application/json","Content-Length":str(len(payload))})
+          r=c.getresponse();body=r.read()
+          assert r.status==200,(r.status,body)
+          created=json.loads(body);assert created["ok"] is True and created["id"]==1,created
+          c.close();print("CREATE:",body.decode())
+          c=connect()
+          c.request("GET","/v1/posts/1")
+          r=c.getresponse();body=r.read()
+          assert r.status==200 and json.loads(body)["title"]=="SANAD persistence test",(r.status,body)
+          c.close();print("READ BEFORE REBOOT:",body.decode())
+          PY
+          for i in $(seq 1 100); do
+            grep -Fq "SANAD API REQUEST BATCH COMPLETED: PASS" /tmp/sanad72j-first.log && break
+            sleep .1
+          done
+          grep -Fq "SANAD API POST COMMITTED TO ATA: PASS" /tmp/sanad72j-first.log
+          grep -Fq "SANAD API POST READ FROM ATA: PASS" /tmp/sanad72j-first.log
+          kill "$QPID" 2>/dev/null || true
+          wait "$QPID" 2>/dev/null || true
+          trap - EXIT
+          qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad72j.iso -boot d \
+            -drive if=none,id=disk,format=raw,file=/tmp/sanad72j-disk.img \
+            -device ide-hd,drive=disk,bus=ide.0,unit=0 \
+            -netdev user,id=net0,hostfwd=tcp::18080-:8080 \
+            -device rtl8139,netdev=net0 -display none \
+            -serial file:/tmp/sanad72j-second.log -monitor none -no-reboot &
+          QPID=$!
+          trap 'kill "$QPID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 300); do
+            grep -Fq "SANAD API SERVER READY" /tmp/sanad72j-second.log 2>/dev/null && break
+            if ! kill -0 "$QPID" 2>/dev/null; then cat /tmp/sanad72j-second.log; exit 1; fi
+            sleep .1
+          done
+          grep -Fq "SANAD API SERVER READY" /tmp/sanad72j-second.log
+          python3 - <<'PY'
+          import http.client, json, time
+          last=None
+          for _ in range(100):
+              try:
+                  c=http.client.HTTPConnection("127.0.0.1",18080,timeout=5)
+                  c.connect();break
+              except OSError as e:
+                  last=e;time.sleep(.1)
+          else: raise last
+          c.request("GET","/v1/posts/1")
+          r=c.getresponse();body=r.read()
+          assert r.status==200,(r.status,body)
+          obj=json.loads(body)
+          assert obj["title"]=="SANAD persistence test" and obj["body"]=="first boot write",obj
+          c.close()
+          print("READ AFTER COLD REBOOT:",body.decode())
+          PY
+          for i in $(seq 1 100); do
+            grep -Fq "SANAD API COLD-BOOT RECOVERY COMPLETE" /tmp/sanad72j-second.log && break
+            sleep .1
+          done
+          cat /tmp/sanad72j-first.log
+          cat /tmp/sanad72j-second.log
+          grep -Fq "SANAD API DOUBLE-COPY METADATA RECOVERED: PASS" /tmp/sanad72j-first.log
+          grep -Fq "SANAD API POST COMMITTED TO ATA: PASS" /tmp/sanad72j-first.log
+          grep -Fq "SANAD API POST READ FROM ATA: PASS" /tmp/sanad72j-first.log
+          grep -Fq "SANAD API METADATA RECOVERED AFTER COLD BOOT: PASS" /tmp/sanad72j-second.log
+          grep -Fq "SANAD API POST READ FROM ATA: PASS" /tmp/sanad72j-second.log
+          grep -Fq "SANAD API COLD-BOOT RECOVERY COMPLETE" /tmp/sanad72j-second.log
+          echo "EXPERIMENT 72J PASS: kernel HTTP API and persistent ATA post survived a cold QEMU reboot."
