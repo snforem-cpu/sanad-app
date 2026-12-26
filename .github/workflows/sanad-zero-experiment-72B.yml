@@ -65,6 +65,7 @@ jobs:
       - name: Relocatable freestanding TLS archive link and forbidden dependency gate
         run: |
           set -eu
+          mkdir -p /tmp/sanad72b-audit
           crypto="$(find /tmp/mbedtls-build -name libmbedcrypto.a -print -quit)"
           x509="$(find /tmp/mbedtls-build -name libmbedx509.a -print -quit)"
           tls="$(find /tmp/mbedtls-build -name libmbedtls.a -print -quit)"
