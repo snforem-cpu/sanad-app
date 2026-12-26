@@ -117,16 +117,18 @@ export async function startConversation(listingId: string): Promise<Conversation
 
 export async function listMyConversations(): Promise<Conversation[]> {
   const user=await appwriteAccount.get();
-  const rows=await kernelList<Models.Row & {
-    conversationId:string;ownerId:string;recipientUserId:string;recipientId:number;senderKernelId:number;
-    listingId?:string;listingTitle?:string;createdAt:string;updatedAt?:string;
-  }>("conversations");
+  const [rows,messages]=await Promise.all([
+    kernelList<Models.Row & {conversationId:string;ownerId:string;recipientUserId:string;recipientId:number;senderKernelId:number;listingId?:string;listingTitle?:string;createdAt:string;updatedAt?:string}>("conversations"),
+    kernelList<KernelMessageRow>("messages"),
+  ]);
   return rows.filter(row=>row.ownerId===user.$id||row.recipientUserId===user.$id).map(row=>{
     const isOwner=row.ownerId===user.$id;
+    const latest=messages.filter(message=>message.conversationId===row.conversationId)
+      .sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt))[0];
     return {
       id:row.conversationId,listingId:row.listingId||"",listingTitle:row.listingTitle||"محادثة مباشرة",
       participantIds:[row.ownerId,row.recipientUserId],
-      updatedAt:row.updatedAt||row.createdAt,
+      updatedAt:latest?.createdAt||row.updatedAt||row.createdAt,
       recipientKernelId:isOwner?Number(row.recipientId):Number(row.senderKernelId),
     };
   }).sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt));
