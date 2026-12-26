@@ -37,7 +37,7 @@ function toListing(row: ListingRow): Listing {
     remote: row.remote,
     availability: row.availability,
     terms: row.terms,
-    createdAt: row.createdAt || row.$createdAt,
+    createdAt: row.createdAt || row.$createdAt || new Date(0).toISOString(),
     status: row.status === "completed" ? "completed" : "open",
   };
 }
