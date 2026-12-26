@@ -4,7 +4,7 @@ import type { Models } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 import { createMemberNotification } from "@/lib/community";
 import { uploadPostImage, uploadProfileImageToB2, deletePostImage } from "@/lib/media-storage";
-import { kernelCreate, kernelDelete, kernelList, kernelRead, kernelUpdate } from "@/lib/sanad-kernel-client";
+import { kernelCreate, kernelCurrentUser, kernelDelete, kernelList, kernelRead, kernelUpdate } from "@/lib/sanad-kernel-client";
 const db=new TablesDB(appwriteClient); const storage=new Storage(appwriteClient);
 const DATABASE_ID="sanad"; const POSTS="social_posts"; const REACTIONS="social_reactions"; const COMMENTS="social_comments"; const BUCKET="sanad-social-media";
 async function blockedBetween(firstId:string,secondId:string){
@@ -188,8 +188,8 @@ export async function checkMemberUsernameAvailability(username:string,currentUse
 export function normalizeUsername(value:string){return value.trim().replace(/^@+/,"").toLowerCase();}
 export function validateUsername(value:string){return /^[a-z][a-z0-9_]{2,23}$/.test(value);}
 export async function saveMemberProfile(input:{username?:string;displayName:string;bio:string;city:string;interests:string;website:string;phone?:string;email?:string;kernelUserId?:string}){
- const user=await appwriteAccount.get();const existing=await getMemberProfile(user.$id);
- const username=normalizeUsername(input.username||existing?.username||("member_"+user.$id.slice(0,8)));
+ const user=await kernelCurrentUser();const existing=await getMemberProfile(user.$id);
+ const username=normalizeUsername(input.username||existing?.username||("member_"+user.user_id));
  if(!validateUsername(username))throw new Error("اسم المستخدم يجب أن يبدأ بحرف إنجليزي، ويحتوي على 3 إلى 24 حرفاً أو رقماً أو شرطة سفلية فقط.");
  const profiles=await kernelList<MemberProfile>("profiles");
  const collision=profiles.find(profile=>profile.userId!==user.$id&&(
@@ -203,8 +203,8 @@ export async function saveMemberProfile(input:{username?:string;displayName:stri
   bio:input.bio.trim().slice(0,500),city:input.city.trim().slice(0,80),
   interests:input.interests.trim().slice(0,300),website:input.website.trim().slice(0,180),
   phone:(input.phone||existing?.phone||"").trim().slice(0,30),
-  email:(input.email||existing?.email||"").trim().slice(0,254),
-  kernelUserId:(input.kernelUserId||existing?.kernelUserId||"").trim(),
+  email:(input.email||user.email||existing?.email||"").trim().slice(0,254),
+  kernelUserId:String(user.user_id),
   avatarId:existing?.avatarId||"",coverId:existing?.coverId||"",
   pinnedPostId:existing?.pinnedPostId||"",createdAt:existing?.createdAt||new Date().toISOString(),
   updatedAt:new Date().toISOString(),
