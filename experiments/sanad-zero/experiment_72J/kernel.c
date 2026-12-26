@@ -1348,15 +1348,18 @@ static int api_json_string(const uint8_t *body,uint32_t length,const char *key,c
   uint32_t j=0;while(j<k&&body[i+1u+j]==(uint8_t)key[j])j++;
   if(j!=k||body[i+1u+k]!='"')continue;
   uint32_t p=i+k+2u;while(p<length&&(body[p]==' '||body[p]=='\t'))p++;
-  if(p>=length||body[p]!=':')continue;p++;
+  if(p>=length||body[p]!=':')continue;
+  p++;
   while(p<length&&(body[p]==' '||body[p]=='\t'))p++;
-  if(p>=length||body[p]!='"')return 0;p++;uint32_t n=0;
+  if(p>=length||body[p]!='"')return 0;
+  p++;uint32_t n=0;
   while(p<length&&body[p]!='"'){
    uint8_t ch=body[p++];
    if(ch<0x20u||ch=='\\'||n+1u>=capacity)return 0;
    out[n++]=(char)ch;
   }
-  if(p>=length)return 0;out[n]=0;return n>0u;
+  if(p>=length)return 0;
+  out[n]=0;return n>0u;
  }
  return 0;
 }
@@ -1373,7 +1376,8 @@ static int api_bearer_token(const uint8_t *request,uint32_t header_end,uint8_t t
   if(j!=sizeof(prefix)-1u)continue;
   for(uint32_t n=0;n<32u;n++){
    int hi=api_hex_value(request[i+j+n*2u]),lo=api_hex_value(request[i+j+n*2u+1u]);
-   if(hi<0||lo<0)return 0;token[n]=(uint8_t)((hi<<4)|lo);
+   if(hi<0||lo<0)return 0;
+   token[n]=(uint8_t)((hi<<4)|lo);
   }
   return 1;
  }
