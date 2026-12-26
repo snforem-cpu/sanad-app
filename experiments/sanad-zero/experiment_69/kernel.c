@@ -1169,6 +1169,7 @@ static int state_store(const uint8_t*data,uint32_t length){
  if(state_load()){old_active=state_active;generation=state_meta.generation;target_slot=state_meta.data_slot^1u;}
  for(uint32_t i=0;i<512u;i++)state_data[i]=i<length?data[i]:0u;
  if(!ata_sector(STATE_DATA_BASE+target_slot,(uint16_t*)state_data,1))return 0;
+ if(!ata_sector(STATE_DATA_BASE+target_slot,(uint16_t*)state_data,0)||state_checksum(state_data,length)!=state_checksum(data,length))return 0;
  StateMeta next;for(uint32_t i=0;i<512u;i++)((uint8_t*)&next)[i]=0;
  next.magic=STATE_MAGIC;next.version=1u;next.generation=generation+1u;next.data_slot=target_slot;next.length=length;next.data_checksum=state_checksum(state_data,length);next.header_checksum=state_header_checksum(&next);
  uint32_t target_meta=old_active^1u,lba=STATE_META_BASE+target_meta;
@@ -1214,7 +1215,7 @@ static void rtl_http_route_response(const TcpPeer*peer,uint32_t server_seq,uint3
   ok("HTTP GET /api/state RESTORED AFTER COLD BOOT");
  }
  if(route!=4u){while(body[body_len])body_len++;}
- uint8_t response[512];uint32_t pos=0;
+ uint8_t response[1024];uint32_t pos=0;
  pos=append_text(response,pos,"HTTP/1.0 200 OK\\r\\nContent-Type: application/json\\r\\nContent-Length: ");
  pos=append_number(response,pos,body_len);
  pos=append_text(response,pos,"\\r\\nConnection: close\\r\\n\\r\\n");
