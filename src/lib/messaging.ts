@@ -46,8 +46,11 @@ export type ConversationProfile = { userId: string; displayName: string; avatarI
 export async function getConversationProfiles(userIds: string[]): Promise<Record<string, ConversationProfile>> {
   const ids = [...new Set(userIds.filter(Boolean))];
   if (!ids.length) return {};
-  const result = await db.listRows<Models.Row & ConversationProfile>({ databaseId: DATABASE_ID, tableId: "user_profiles", queries: [Query.equal("userId", ids), Query.limit(100)] });
-  return Object.fromEntries(result.rows.map((row) => [row.userId, { userId: row.userId, displayName: row.displayName || "عضو سند", avatarId: row.avatarId || "" }]));
+  const profiles = await kernelList<Models.Row & ConversationProfile>("profiles");
+  return Object.fromEntries(profiles.filter(profile => ids.includes(profile.userId)).map(profile => [
+    profile.userId,
+    { userId: profile.userId, displayName: profile.displayName || "عضو سند", avatarId: profile.avatarId || "" },
+  ]));
 }
 
 function toMessage(row: MessageRow): DirectMessage {
