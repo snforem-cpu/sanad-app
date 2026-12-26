@@ -5,7 +5,7 @@
 #include <mbedtls/ctr_drbg.h>
 #include <mbedtls/x509_crt.h>
 #include "test_ca.h"
-#include "test_ca_bad.h"
+#include "test_wrong_ca.h"
 #include "test_wrong_ca.h"
 #include "../experiment_72C/tcp_transport.h"
 #include "../experiment_72E/rtc_time.h"
