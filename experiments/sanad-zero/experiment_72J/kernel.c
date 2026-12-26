@@ -1557,10 +1557,16 @@ static void rtl_sanad_api_server(void){
    uint32_t owner=api_authenticated_user(request,header_end),recipient=0u;
    char message_text[400],recipient_name[SANAD_USERNAME_MAX+1u];
    if(!owner){status=401u;static const uint8_t unauthorized[]="{\"error\":\"unauthorized\"}";body_len=sizeof(unauthorized)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=unauthorized[j];}
-   else if(!header_end||!api_has_json_content_type(request,header_end)||content_len!=actual||actual>484u||
-           !api_json_u32(request+header_end,actual,"recipient_id",&recipient)||
-           sanad_identity_store_get_username(&api_identity_store,recipient,recipient_name,sizeof(recipient_name))!=0||
-           !api_json_string(request+header_end,actual,"body",message_text,sizeof(message_text))){
+   else if(!header_end||!api_has_json_content_type(request,header_end)||content_len!=actual||actual>484u){say("MESSAGE BAD HTTP BODY\r\n");
+    status=400u;body_len=sizeof(bad_request)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=bad_request[j];
+   }else if(!api_json_u32(request+header_end,actual,"recipient_id",&recipient)){say("MESSAGE RECIPIENT PARSE FAILED\r\n");
+    status=422u;body_len=sizeof(bad_request)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=bad_request[j];
+   }else if(sanad_identity_store_get_username(&api_identity_store,recipient,recipient_name,sizeof(recipient_name))!=0){say("MESSAGE RECIPIENT UNKNOWN\r\n");
+    status=404u;body_len=sizeof(not_found)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=not_found[j];
+   }else if(!api_json_string(request+header_end,actual,"body",message_text,sizeof(message_text))){say("MESSAGE BODY PARSE FAILED\r\n");
+    status=400u;body_len=sizeof(bad_request)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=bad_request[j];
+   }else if(!api_post_create(request+header_end,actual,owner,&id)){say("MESSAGE ATA STORE FAILED\r\n");status=507u;body_len=sizeof(bad_request)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=bad_request[j];
+   }else{status=201u;uint32_t p=0;for(uint32_t j=0;j<sizeof(created)-1u;j++)body[p++]=created[j];p=api_append_u32(body,p,sizeof(body),id);body[p++]='}';body_len=p;ok("SANAD DIRECT MESSAGE STORED WITH SENDER OWNERSHIP");}
     status=400u;body_len=sizeof(bad_request)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=bad_request[j];
    }else if(!api_post_create(request+header_end,actual,owner,&id)){status=507u;body_len=sizeof(bad_request)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=bad_request[j];}
    else{status=201u;uint32_t p=0;for(uint32_t j=0;j<sizeof(created)-1u;j++)body[p++]=created[j];p=api_append_u32(body,p,sizeof(body),id);body[p++]='}';body_len=p;ok("SANAD DIRECT MESSAGE STORED WITH SENDER OWNERSHIP");}
