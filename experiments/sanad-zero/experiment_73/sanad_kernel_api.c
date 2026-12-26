@@ -14,7 +14,7 @@ static uint32_t route_type(const char *p,int *public_read){
  if(eq(p,"posts")){*public_read=1;return SANAD_DOMAIN_POST;}
  if(eq(p,"comments")){*public_read=1;return SANAD_DOMAIN_COMMENT;}
  if(eq(p,"answers")){*public_read=1;return SANAD_DOMAIN_ANSWER;}
- if(eq(p,"reactions"))return SANAD_DOMAIN_REACTION;
+ if(eq(p,"reactions")){*public_read=1;return SANAD_DOMAIN_REACTION;}
  if(eq(p,"messages")){*public_read=1;return SANAD_DOMAIN_MESSAGE;}
  if(eq(p,"notifications"))return SANAD_DOMAIN_NOTIFICATION;
  if(eq(p,"media"))return SANAD_DOMAIN_MEDIA;
@@ -53,7 +53,7 @@ static int json_u64_field(const uint8_t *json,uint32_t length,const char *key,ui
 }
 static int message_visible(const sanad_domain_record *r,const uint8_t *payload,uint32_t length,uint64_t principal){
  if(r->owner_id==principal)return 1;
- uint64_t recipient=0;return json_u64_field(payload,length,"recipientId",&recipient)&&recipient==principal;
+ uint64_t recipient=0;int found=json_u64_field(payload,length,"recipientId",&recipient);if(!found)found=json_u64_field(payload,length,"recipient_id",&recipient);return found&&recipient==principal;
 }
 static int append_domain_record(uint8_t *dst,uint32_t cap,uint32_t *used,uint64_t id,const uint8_t *payload,uint32_t length){
  if(length<2u||payload[0]!='{'||payload[length-1u]!='}')return -1;
@@ -83,7 +83,7 @@ int sanad_kernel_api_dispatch(sanad_kernel_api *a,uint64_t principal,const char 
   sanad_domain_record r;uint32_t n=0;
   int rc=sanad_domain_read(a->domain,id,principal,1,response,cap,&n,a->scratch,a->scratch_capacity,&r);
   if(rc)return -4;
-  if(type==SANAD_DOMAIN_MESSAGE&&!message_visible(&r,(const uint8_t *)response,n,principal))return -4;
+  if(type==SANAD_DOMAIN_MESSAGE&&!message_visible(&r,(const uint8_t *)response,n,principal))return -7;
   uint8_t payload[1000];if(n>sizeof(payload))return -5;memcpy(payload,response,n);
   uint32_t used=0;if(append_domain_record((uint8_t *)response,cap,&used,id,payload,n))return -5;
   *outlen=used;return 0;
