@@ -31,6 +31,6 @@ This is a first hardware-port experiment, not a universal PC image:
 
 ## Evidence boundary
 
-A successful workflow proves that the image was built and its BIOS boot catalog and Multiboot2 kernel header were inspected. It does **not** prove that a physical PC has booted it. That final claim requires a captured log or witnessed result from an actual machine. No physical machine is attached to this GitHub build runner.
+The build runner uses Ubuntu only as a compilation and image-assembly tool; that host does not execute the kernel. The workflow does not install or invoke QEMU. It checks the Multiboot2 header, ELF32 executable type, loadable segments, absence of unresolved symbols, absence of a dynamic loader/shared-library dependencies, and the BIOS boot catalog. These checks establish that a freestanding boot image was produced; they do **not** establish that the kernel has executed without a host OS. Runtime proof requires a bare-metal execution environment and a captured kernel log. GitHub-hosted Actions runners do not expose their physical machine as a bare-metal target to this workflow.
 
-The kernel currently uses `SANAD_TEST_MODE=1` for this experiment; do not treat this image as a production SANAD service or expose it to the public internet.
+The BIOS image is compiled without `SANAD_TEST_MODE`; the test-only shutdown endpoint is therefore excluded. The kernel still contains experimental subsystems and a limited API/storage implementation, so this is a bare-metal boot experiment, not a production SANAD deployment. Do not expose it to the public internet.
