@@ -10,6 +10,7 @@
 #define SANAD_SESSION_TOKEN_BYTES 32u
 #define SANAD_PASSWORD_ITERATIONS 210000u
 typedef int (*sanad_random_fn)(void *ctx, unsigned char *out, size_t length);
+int sanad_identity_hardware_random(void *ctx, unsigned char *out, size_t length);
 typedef struct {
     uint32_t user_id;
     char username[SANAD_USERNAME_MAX + 1u];
