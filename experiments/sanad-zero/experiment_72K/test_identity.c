@@ -25,7 +25,7 @@ int main(void) {
     sanad_session_record session;
     const uint8_t password[]="correct horse battery staple";
     require(sanad_password_derive((const uint8_t*)"password",8,
-            (const uint8_t*)"salt\0\0\0\0\0\0\0\0\0\0\0\0",1,derived)==0 &&
+            (const uint8_t*)"salt",4,1,derived)==0 &&
             memcmp(derived,expected,sizeof(expected))==0,
             "PBKDF2-HMAC-SHA256 published password/salt known-answer vector");
     require(sanad_username_valid("sudan_user7") &&
