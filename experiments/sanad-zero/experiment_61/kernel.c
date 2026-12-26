@@ -930,7 +930,7 @@ static uint8_t rtl_mac[6];
 static uint8_t rtl_rx[65536u+16u] __attribute__((aligned(256)));
 static uint8_t rtl_tx[4][2048] __attribute__((aligned(16)));
 static uint8_t rtl_frame[1600];
-static uint32_t rtl_rx_offset;
+static uint32_t rtl_rx_offset,rtl_tx_index;
 static uint32_t pci_read32(uint8_t bus,uint8_t dev,uint8_t fn,uint8_t reg){
  uint32_t address=0x80000000u|((uint32_t)bus<<16)|((uint32_t)dev<<11)|((uint32_t)fn<<8)|(reg&0xFCu);
  outl(PCI_CONFIG_ADDRESS,address);return inl(PCI_CONFIG_DATA);
@@ -973,10 +973,18 @@ static int rtl_init(void){
 }
 static int rtl_send(const uint8_t*frame,uint32_t length){
  if(length<14u||length>2048u)return 0;
- for(uint32_t i=0;i<length;i++)rtl_tx[0][i]=frame[i];
- outl(rtl_io+0x20u,(uint32_t)(uintptr_t)rtl_tx[0]);
- outl(rtl_io+0x10u,length);
- for(uint32_t i=0;i<2000000u;i++){uint32_t status=inl(rtl_io+0x10u);if(status&(1u<<15))return 1;if(status&(1u<<14))return 0;__asm__ volatile("pause");}
+ uint32_t descriptor=rtl_tx_index&3u;
+ uint16_t tsd=(uint16_t)(rtl_io+0x10u+descriptor*4u);
+ uint16_t tsad=(uint16_t)(rtl_io+0x20u+descriptor*4u);
+ for(uint32_t i=0;i<length;i++)rtl_tx[descriptor][i]=frame[i];
+ outl(tsad,(uint32_t)(uintptr_t)rtl_tx[descriptor]);
+ outl(tsd,length);
+ for(uint32_t i=0;i<2000000u;i++){
+  uint32_t status=inl(tsd);
+  if(status&(1u<<15)){rtl_tx_index=(descriptor+1u)&3u;return 1;}
+  if(status&(1u<<14))return 0;
+  __asm__ volatile("pause");
+ }
  return 0;
 }
 static int rtl_receive(uint8_t*out,uint32_t capacity,uint32_t*length){
