@@ -27,7 +27,8 @@ static void civil_from_days(int64_t z,int *year,unsigned int *month,unsigned int
 }
 static int rtc_snapshot(int *year,unsigned int *month,unsigned int *day,unsigned int *hour,unsigned int *minute,unsigned int *second){
     for(unsigned int attempt=0;attempt<8;attempt++){
-        while(cmos(0x0Au)&0x80u){}
+        unsigned int wait=0;while(wait<100000u&&(cmos(0x0Au)&0x80u))wait++;
+        if(wait==100000u)continue;
         unsigned int s1=cmos(0x00u),mi=cmos(0x02u),h=cmos(0x04u),d=cmos(0x07u),mo=cmos(0x08u),y=cmos(0x09u),cent=cmos(0x32u),b=cmos(0x0Bu),valid=cmos(0x0Du);
         unsigned int s2=cmos(0x00u);
         if(s1!=s2 || !(valid&0x80u))continue;
