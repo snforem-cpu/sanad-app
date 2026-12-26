@@ -100,7 +100,7 @@ export async function startDirectConversation(targetUserId: string): Promise<Con
 
 export async function startConversation(listingId: string): Promise<Conversation> {
   const user = await appwriteAccount.get();
-  const listing = await db.getRow<Models.Row & { ownerId:string; title:string; postType?:string }>({databaseId:DATABASE_ID,tableId:"listings",rowId:listingId});
+  const listing = await kernelRead<Models.Row & { ownerId:string; title:string; postType?:string }>("listings",listingId);
   if(!listing.ownerId||listing.ownerId===user.$id)throw new Error("لا يمكنك بدء محادثة مع نفسك.");
   if(listing.postType==="question")throw new Error("المراسلة الخاصة مخصصة لطلبات الخدمات وعروضها.");
   const recipientKernelId=await profileKernelId(listing.ownerId);
