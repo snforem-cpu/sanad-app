@@ -115,28 +115,29 @@ jobs:
             /tmp/sanad_tls_api_probe.o -o /tmp/sanad-mbedtls-freestanding-reloc.o
           nm -u /tmp/sanad-mbedtls-freestanding-reloc.o | awk '{print $2}' | sort -u > /tmp/sanad72b-audit.external-symbols.txt
           cat /tmp/sanad72b-audit.external-symbols.txt
-          if grep -E '^(socket|connect|accept|bind|listen|recv|send|read|write|close|open|time|gmtime|calloc|malloc|free|printf|snprintf|fprintf|fopen|fread|fwrite|inet_pton|__errno_location|__memcpy_chk|__memset_chk)        run: |
+          if grep -E '^(socket|connect|accept|bind|listen|recv|send|read|write|close|open|time|gmtime|calloc|malloc|free|printf|snprintf|fprintf|fopen|fread|fwrite|inet_pton|__errno_location|__memcpy_chk|__memset_chk)$' /tmp/sanad72b-audit.external-symbols.txt; then
+            echo "FORBIDDEN HOST OS OR LIBC DEPENDENCY DETECTED"
+            exit 1
+          fi
+          echo "EXPERIMENT 72B RELOCATABLE FREESTANDING TLS LINK: PASS"
+          echo "External symbols listed above are kernel ABI requirements; this is not yet a guest link."
+      - name: Compile fail-closed entropy callback contract
+        run: |
           cat > /tmp/sanad_entropy_contract.c <<'EOF'
           #include <stddef.h>
           #include <mbedtls/entropy.h>
-          static int trusted_entropy_source_installed;
           int sanad_entropy_poll(void *ctx, unsigned char *out, size_t len, size_t *olen) {
-              (void)ctx;
-              (void)out;
-              (void)len;
+              (void)ctx; (void)out; (void)len;
               if (olen) *olen = 0;
-              if (!trusted_entropy_source_installed) return MBEDTLS_ERR_ENTROPY_SOURCE_FAILED;
               return MBEDTLS_ERR_ENTROPY_SOURCE_FAILED;
           }
           int sanad_entropy_contract_probe(void) {
-              unsigned char out[32];
-              size_t olen = 99;
+              unsigned char out[32]; size_t olen = 99;
               int rc = sanad_entropy_poll(0, out, sizeof(out), &olen);
               return (rc == MBEDTLS_ERR_ENTROPY_SOURCE_FAILED && olen == 0) ? 0 : 1;
           }
           EOF
-          gcc -m32 -std=c11 -Wall -Wextra -Werror -ffreestanding -fno-pic -fno-stack-protector \
-            -I/tmp/mbedtls/include -c /tmp/sanad_entropy_contract.c -o /tmp/sanad_entropy_contract.o
+          gcc -m32 -std=c11 -Wall -Wextra -Werror -ffreestanding -fno-pic -fno-stack-protector -I/tmp/mbedtls/include -c /tmp/sanad_entropy_contract.c -o /tmp/sanad_entropy_contract.o
           file /tmp/sanad_entropy_contract.o
           nm -u /tmp/sanad_entropy_contract.o
           echo "EXPERIMENT 72B FAIL-CLOSED ENTROPY CALLBACK CONTRACT COMPILE: PASS"
