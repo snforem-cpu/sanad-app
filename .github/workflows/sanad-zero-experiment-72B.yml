@@ -183,7 +183,7 @@ jobs:
           test ! -s /tmp/sanad72b/guest.undefined.txt
           grub-file --is-x86-multiboot2 /tmp/sanad72b/kernel.elf
           cp /tmp/sanad72b/kernel.elf /tmp/sanad72b/boot/kernel.elf
-          printf '%s\n' 'set timeout=0' 'set default=0' 'menuentry "SANAD TLS Guest" { multiboot2 /boot/kernel.elf; boot }' > /tmp/sanad72b/boot/grub/grub.cfg
+          printf '%s\n' 'serial --unit=0 --speed=115200' 'terminal_input serial' 'terminal_output serial' 'set timeout=0' 'set default=0' 'menuentry "SANAD TLS Guest" { multiboot2 /boot/kernel.elf; boot }' > /tmp/sanad72b/boot/grub/grub.cfg
           grub-mkrescue -o /tmp/sanad72b.iso /tmp/sanad72b/boot
       - name: Run guest TLS initialization and outbound TCP regression
         shell: bash
@@ -202,7 +202,7 @@ jobs:
               sys.exit(0)
           PY
           SPID=$!
-          qemu-system-i386 -machine pc -m 64M -kernel /tmp/sanad72b/kernel.elf -netdev user,id=net0 -device rtl8139,netdev=net0 -display none -serial file:/tmp/sanad72b.log -monitor none -no-reboot -d guest_errors -D /tmp/sanad72b-qemu.log &
+          qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad72b.iso -boot d -netdev user,id=net0 -device rtl8139,netdev=net0 -display none -serial file:/tmp/sanad72b.log -monitor none -no-reboot -d guest_errors -D /tmp/sanad72b-qemu.log &
           QPID=$!
           for i in $(seq 1 200); do
             grep -Eq "MBEDTLS GUEST INIT AND BOUNDED ALLOCATOR: PASS|MBEDTLS GUEST INIT: FAIL" /tmp/sanad72b.log 2>/dev/null && break
