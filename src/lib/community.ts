@@ -20,6 +20,8 @@ export async function reportContent(input:{targetType:ReportTarget;targetId:stri
  if(input.targetOwnerId===reporterId)throw new Error("لا يمكنك الإبلاغ عن محتوى حسابك.");
  const labels:Record<ReportTarget,string>={listing:"طلب أو عرض",reply:"رد",post:"منشور",comment:"تعليق",user:"حساب",message:"رسالة"};
  const details=[input.reason.trim(),(input.details||"").trim()].filter(Boolean).join("\n\n");
+ const existing=await kernelList<any>("reports");
+ if(existing.some(row=>row.reporterId===reporterId&&row.targetType===input.targetType&&row.targetId===input.targetId&&["new","in_progress"].includes(String(row.status))))throw new Error("سبق أن أرسلت بلاغاً عن هذا المحتوى وما زال قيد المتابعة.");
  const id=await kernelCreate("reports",{reporterId,recipientId:numericId(input.targetOwnerId||"0"),targetType:input.targetType,targetId:input.targetId,targetOwnerId:input.targetOwnerId||"",reason:input.reason.trim().slice(0,300),details:(input.details||"").trim().slice(0,250),status:"new",createdAt:new Date().toISOString()});
  return kernelRead("reports",id);
 }
