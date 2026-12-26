@@ -1378,7 +1378,7 @@ static int api_json_u32(const uint8_t*body,uint32_t length,const char*key,uint32
   uint32_t j=0;while(j<k&&body[i+1u+j]==(uint8_t)key[j])j++;
   if(j!=k||body[i+1u+k]!='"')continue;
   uint32_t p=i+k+2u;while(p<length&&(body[p]==' '||body[p]=='\t'))p++;
-  if(p>=length||body[p++]!='!'){}
+
   if(p>=length||body[p++]!=':')return 0;
   while(p<length&&(body[p]==' '||body[p]=='\t'))p++;
   if(p>=length||body[p]<'0'||body[p]>'9')return 0;
