@@ -6,7 +6,7 @@ import { createMemberNotification } from "@/lib/community";
 import { uploadPostImage, uploadProfileImageToB2, deletePostImage } from "@/lib/media-storage";
 import { kernelCreate, kernelDelete, kernelList, kernelRead, kernelUpdate } from "@/lib/sanad-kernel-client";
 const db=new TablesDB(appwriteClient); const storage=new Storage(appwriteClient);
-const DATABASE_ID="sanad"; const POSTS="social_posts"; const FOLLOWS="social_follows"; const REACTIONS="social_reactions"; const COMMENTS="social_comments"; const BUCKET="sanad-social-media";
+const DATABASE_ID="sanad"; const POSTS="social_posts"; const REACTIONS="social_reactions"; const COMMENTS="social_comments"; const BUCKET="sanad-social-media";
 async function blockedBetween(firstId:string,secondId:string){
  const [a,b]=await Promise.all([
   db.listRows({databaseId:DATABASE_ID,tableId:"user_blocks",queries:[Query.equal("blockerId",[firstId]),Query.equal("blockedId",[secondId]),Query.limit(1)]}),
