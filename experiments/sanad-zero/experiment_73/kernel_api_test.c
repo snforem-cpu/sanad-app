@@ -23,7 +23,7 @@ int main(void){
   char path[40];uint32_t z=0;const char pre[]="/v1/";for(uint32_t j=0;j<4;j++)path[z++]=pre[j];
   for(const char*q=collections[i];*q;q++) { path[z++]=*q; }
   path[z]=0;
-  assert(!sanad_kernel_api_dispatch(&api,100+i,"POST",path,post,sizeof(post),response,sizeof(response),&n));
+  assert(!sanad_kernel_api_dispatch(&api,100+i,"POST",path,post,sizeof(post)-1u,response,sizeof(response),&n));
   response[n]=0;assert(strncmp((char*)response,"{\"id\":",6)==0);
   ids[i]=0;for(uint32_t j=6;j<n&&response[j]>='0'&&response[j]<='9';j++)ids[i]=ids[i]*10u+(uint64_t)(response[j]-'0');
   assert(ids[i]>0);
@@ -33,7 +33,7 @@ int main(void){
  response[n]=0;assert(strcmp((char*)response,"{\"$id\":3,\"text\":\"feed item\"}")==0);
  assert(!sanad_kernel_api_dispatch(&api,999,"GET","/v1/posts",0,0,response,sizeof(response),&n));
  response[n]=0;assert(strcmp((char*)response,"[{\"$id\":3,\"text\":\"feed item\"}]")==0);
- assert(sanad_kernel_api_dispatch(&api,999,"PUT","/v1/posts/3",comment,sizeof(comment),response,sizeof(response),&n)==-4);
+ assert(sanad_kernel_api_dispatch(&api,999,"PUT","/v1/posts/3",comment,sizeof(comment)-1u,response,sizeof(response),&n)==-4);
  assert(!sanad_kernel_api_dispatch(&api,102,"PUT","/v1/posts/3",comment,sizeof(comment),response,sizeof(response),&n));
  assert(!sanad_kernel_api_dispatch(&api,102,"DELETE","/v1/posts/3",0,0,response,sizeof(response),&n));
  assert(sanad_kernel_api_dispatch(&api,102,"GET","/v1/posts/3",0,0,response,sizeof(response),&n)==-4);
