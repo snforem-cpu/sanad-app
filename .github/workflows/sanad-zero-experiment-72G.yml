@@ -27,7 +27,7 @@ jobs:
           openssl req -x509 -new -key /tmp/sanad-test-ca.key -sha256 -days 3650 -subj "/CN=SANAD 72G Test CA" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" -out /tmp/sanad-test-ca.pem
           python3 - <<'PY'
           pem=open("/tmp/sanad-test-ca.pem",encoding="ascii").read()
-          literal=pem.replace("\\","\\\\").replace('"','\\"').replace("\n","\\n\"\n\"")
+          literal=pem.replace("\\","\\\\").replace('"','\\"').replace("\n","\n\"\n\"")
           open("experiments/sanad-zero/experiment_72F/test_ca.h","w",encoding="ascii").write(
               "#ifndef SANAD_TEST_CA_H\n#define SANAD_TEST_CA_H\n"
               "static const unsigned char SANAD_TEST_CA_PEM[] = \"" + literal + "\";\n#endif\n")
@@ -101,7 +101,8 @@ jobs:
           gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -DMBEDTLS_CONFIG_FILE=\"/tmp/mbedtls/include/mbedtls/sanad_mbedtls_tls_config.h\" -I/tmp/mbedtls/include -c mbedtls_hardware_entropy.c -o /tmp/sanad72g/mbedtls_entropy.o
           gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -DMBEDTLS_CONFIG_FILE=\"/tmp/mbedtls/include/mbedtls/sanad_mbedtls_tls_config.h\" -I/tmp/mbedtls/include -c mbedtls_time_adapter.c -o /tmp/sanad72g/mbedtls_time.o
           gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -DMBEDTLS_CONFIG_FILE=\"/tmp/mbedtls/include/mbedtls/sanad_mbedtls_tls_config.h\" -I/tmp/mbedtls/include -c tls_init_probe.c -o /tmp/sanad72g/tls_init_probe.o
-          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -c tls_kernel_entry.c -o /tmp/sanad72g/tls_kernel_entry.o
+          cd ../experiment_72G
+          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -c ../experiment_72G/tls_kernel_entry.c -o /tmp/sanad72g/tls_kernel_entry.o
           gcc -m32 -ffreestanding -fno-pie -fno-pic -c ../experiment_71/boot.S -o /tmp/sanad72g/boot.o
           ld -m elf_i386 -T ../experiment_71/linker.ld -nostdlib -o /tmp/sanad72g/kernel.elf /tmp/sanad72g/boot.o /tmp/sanad72g/kernel_tcp.o /tmp/sanad72g/tcp_stream.o /tmp/sanad72g/entropy.o /tmp/sanad72g/rtc.o /tmp/sanad72g/tls_platform.o /tmp/sanad72g/mbedtls_entropy.o /tmp/sanad72g/mbedtls_time.o /tmp/sanad72g/tls_init_probe.o /tmp/sanad72g/tls_kernel_entry.o --start-group "$tls" "$x509" "$crypto" "$everest" "$p256m" --end-group "$(gcc -m32 -print-libgcc-file-name)"
           nm -u /tmp/sanad72g/kernel.elf > /tmp/sanad72g/undefined.txt
@@ -127,13 +128,13 @@ jobs:
               raw,_=listener.accept(); raw.settimeout(15)
               client=context.wrap_socket(raw,server_side=True)
               request=b""
-              while b"\\r\\n\\r\\n" not in request and len(request)<4096:
+              while b"\r\n\r\n" not in request and len(request)<4096:
                   part=client.recv(1024)
                   if not part: break
                   request+=part
               assert b"GET /tls-probe" in request, request
               body=b"SANAD-HTTPS-VERIFIED"
-              client.sendall(b"HTTP/1.0 200 OK\\r\\nContent-Length: "+str(len(body)).encode()+b"\\r\\nConnection: close\\r\\n\\r\\n"+body)
+              client.sendall(b"HTTP/1.0 200 OK\r\nContent-Length: "+str(len(body)).encode()+b"\r\nConnection: close\r\n\r\n"+body)
               client.close(); listener.close()
           except Exception as e:
               print("HOST TLS SERVER ERROR:",repr(e),file=sys.stderr); sys.exit(1)
