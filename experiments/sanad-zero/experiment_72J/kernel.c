@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include <string.h>
 #include "../experiment_72K/sanad_identity.h"
 #include "../experiment_72L/sanad_identity_store.h"
 #include "../experiment_73/sanad_block_device.h"
