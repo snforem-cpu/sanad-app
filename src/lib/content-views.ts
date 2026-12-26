@@ -17,11 +17,11 @@ export async function recordContentView(input:{
  if(!input.targetId||!input.ownerId)return;
  try{
   const user=await kernelCurrentUser();
-  if(user.$id===input.ownerId||!crypto?.subtle)return;
+  if(user.$id===input.ownerId||typeof crypto==="undefined"||!crypto.subtle)return;
   const now=Date.now(),viewerKey=await digestId(input.targetType+":"+input.targetId+":"+user.$id);
   const bucket=Math.floor(now/VIEW_WINDOW_MS);
   const rows=await kernelList<ViewEvent>("feed_events");
-  if(rows.some(row=>row.userId===viewerKey&&row.targetType===input.targetType&&row.targetId===input.targetId&&row.city==="bucket:"+bucket))return;
+  if(rows.some(row=>row.userId===viewerKey&&row.targetType===input.targetType&&row.targetId===input.targetId&&row.city.startsWith("bucket:"+bucket+";")))return;
   const recipientId=Number(input.ownerId);
   if(!Number.isSafeInteger(recipientId)||recipientId<=0)return;
   await kernelCreate("feed_events",{
