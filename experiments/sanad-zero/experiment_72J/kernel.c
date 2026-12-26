@@ -1409,6 +1409,15 @@ static void rtl_udp_server_test(void){
 }
 void kernel_main(void){
  outb(COM+1,0);outb(COM+3,0x80);outb(COM,3);outb(COM+1,0);outb(COM+3,3);outb(COM+2,0xC7);outb(COM+4,0x0B);
+ expect(api_meta_load(),"SANAD API METADATA RECOVERY FAILED\\r\\n");
+ if(api_meta.count){
+  ok("SANAD API METADATA RECOVERED AFTER COLD BOOT");
+  rtl_arp_gateway_test();
+  rtl_dhcp_offer_test();
+  rtl_sanad_api_server();
+  say("SANAD API COLD-BOOT RECOVERY COMPLETE\\r\\n");
+  for(;;)__asm__ volatile("cli;hlt");
+ }
  uint32_t pending_index=0;
  if(alloc_intent_load(&pending_index)){
   alloc_intent_recovery_test(pending_index);
