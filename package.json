@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "node --experimental-strip-types --test tests/matching.test.mjs"
+    "test": "node --experimental-strip-types --test tests/matching.test.mjs tests/notification-rules.test.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
