@@ -20,6 +20,7 @@ static uint32_t route_type(const char *p,int *public_read){
  if(eq(p,"media"))return SANAD_DOMAIN_MEDIA;
  if(eq(p,"conversations")){*public_read=1;return SANAD_DOMAIN_CONVERSATION;}
  if(eq(p,"listings")){*public_read=1;return SANAD_DOMAIN_LISTING;}
+ if(eq(p,"feed_events"))return SANAD_DOMAIN_FEED_EVENT;
  return 0;
 }
 int sanad_kernel_api_open(sanad_kernel_api *a,sanad_domain_store *d,void *scratch,uint32_t cap){
