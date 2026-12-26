@@ -651,6 +651,11 @@ void kernel_main(void){
  if(phase==1u){
   if(!file_verify_disk(0u,0xA11CEu)||!file_verify_disk(1u,0xB0Bu))die("INITIAL FILE VERSION INVALID BEFORE CRASH TEST\r\n");
   if(!file_write_uncommitted(0u,0xDEADu))die("UNCOMMITTED DATA SLOT WRITE FAILED\r\n");
+  FileMeta old_meta;uint32_t old_active=0;
+  if(!file_meta_load(0u,&old_meta,&old_active)||old_meta.generation!=1u||old_meta.data_slot!=0u)die("UNCOMMITTED UPDATE CHANGED ACTIVE METADATA\r\n");
+  if(!ata_sector(file_data_lba(0u,1u),(uint16_t*)file_buffer,0)||((uint32_t*)file_buffer)[0]!=0xDEADu)die("UNCOMMITTED DATA SLOT NOT FOUND\r\n");
+  if(!file_verify_disk(0u,0xA11CEu))die("OLD VERSION NOT VISIBLE AFTER UNCOMMITTED WRITE\r\n");
+  ok("UNCOMMITTED DATA SLOT PRESENT WHILE OLD METADATA REMAINS ACTIVE");
   if(!file_phase_store(2u))die("CRASH PHASE MARKER WRITE FAILED\r\n");
   ok("NEW DATA WRITTEN WITHOUT METADATA COMMIT");
   die("EXPERIMENT 50 PHASE 2 COMPLETE\r\n");
