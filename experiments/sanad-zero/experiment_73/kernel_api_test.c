@@ -46,14 +46,13 @@ int main(void){
  const char post[]="{\"text\":\"feed item\"}";
  const char comment[]="{\"text\":\"comment\"}";
  const char *collections[]={"accounts","profiles","posts","comments","answers","reactions","messages","notifications","media","conversations","listings"};
- uint64_t ids[11];
  for(uint32_t i=0;i<11u;i++){
   char path[40];uint32_t z=0;const char pre[]="/v1/";
   for(uint32_t j=0;j<4u;j++)path[z++]=pre[j];
   for(const char *q=collections[i];*q;q++)path[z++]=*q;
   path[z]=0;
   assert(!sanad_kernel_api_dispatch(&api,100u+i,"POST",path,post,sizeof(post)-1u,response,sizeof(response),&n));
-  assert(response_id(response,n)>0);ids[i]=response_id(response,n);
+  uint64_t created_id=response_id(response,n);assert(created_id>0);
  }
  assert(sanad_kernel_api_dispatch(&api,999,"GET","/v1/messages/7",0,0,response,sizeof(response),&n)==-7);
 
