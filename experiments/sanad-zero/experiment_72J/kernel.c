@@ -228,11 +228,11 @@ static int api_domain_path(const uint8_t *request,uint32_t n,char method[8],char
  return 1;
 }
 static int api_domain_candidate(const char *method,const char *path){
- static const char *collections[]={"accounts","profiles","posts","comments","answers","reactions","messages","notifications","media","conversations","listings"};
+ static const char *collections[]={"accounts","profiles","posts","comments","answers","reactions","messages","notifications","media","conversations","listings","feed_events"};
  if(!(api_text_eq(method,"GET")||api_text_eq(method,"POST")||api_text_eq(method,"PUT")||api_text_eq(method,"DELETE")))return 0;
  if(strncmp(path,"/v1/",4u)!=0)return 0;
  const char *p=path+4u;uint32_t k=0;while(p[k]&&p[k]!='/'&&p[k]!='?')k++;
- for(uint32_t j=0;j<11u;j++){
+ for(uint32_t j=0;j<12u;j++){
   uint32_t n=0;while(collections[j][n])n++;
   if(n!=k||strncmp(p,collections[j],n)!=0)continue;
   if(!p[k])return 1;
