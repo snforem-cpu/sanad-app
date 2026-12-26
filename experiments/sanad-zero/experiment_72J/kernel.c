@@ -1424,7 +1424,7 @@ static int api_revoke_session(const uint8_t *request,uint32_t header_end){
 
 static void rtl_sanad_api_server(void){
  uint32_t initial_count=api_meta.count;
- uint32_t expected=initial_count?2u:10u;
+ uint32_t expected=initial_count?2u:12u;
  ok("SANAD API LISTENER INITIALIZED ON PORT 8080");say("SANAD API SERVER READY\r\n");
  for(uint32_t connection=0;connection<expected;connection++){
   TcpPeer peer;uint32_t server_seq=0,client_next=0,request_len=0;
