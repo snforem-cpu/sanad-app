@@ -67,7 +67,7 @@ jobs:
           c=connect()
           c.request("POST","/v1/posts",body=payload,headers={"Content-Type":"application/json","Content-Length":str(len(payload))})
           r=c.getresponse();body=r.read()
-          assert r.status==200,(r.status,body)
+          assert r.status==201,(r.status,body)
           created=json.loads(body);assert created["ok"] is True and created["id"]==1,created
           c.close();print("CREATE:",body.decode())
           c=connect()
