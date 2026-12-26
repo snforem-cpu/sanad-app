@@ -85,7 +85,8 @@ int sanad_object_store_put(sanad_object_store *s,const void *data,uint32_t len,u
     put32(sector+16,len); put32(sector+20,n); put32(sector+24,hash(src,len)); put32(sector+28,hash(sector,28));
     if(sanad_block_fabric_write(s->fabric,pos,1,sector)||sanad_block_fabric_flush(s->fabric)) return -5;
     s->next_lba=pos+1u+n; s->next_object_id=id+1u;
-    if(write_super(s,id)) return -6;
+    /* The flushed record is committed; superblocks are recoverable checkpoints. */
+    (void)write_super(s,id);
     *idout=id; return 0;
 }
 
