@@ -133,8 +133,8 @@ export async function listSocialFollowMembers(ownerId:string,kind:"followers"|"f
  const result=await db.listRows<Models.Row & {ownerId:string;followerId:string}>({databaseId:DATABASE_ID,tableId:FOLLOWS,queries:[Query.equal(kind==="followers"?"ownerId":"followerId",[ownerId]),Query.orderDesc("$createdAt"),Query.limit(500)]});
  const userIds=[...new Set(result.rows.map(row=>kind==="followers"?row.followerId:row.ownerId).filter(Boolean))];
  if(!userIds.length)return [];
- const profiles=await db.listRows<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,queries:[Query.equal("userId",userIds),Query.limit(500)]});
- const byUser=new Map(profiles.rows.map(profile=>[profile.userId,profile]));
+ const profiles=await kernelList<MemberProfile>("profiles");
+ const byUser=new Map(profiles.map(profile=>[profile.userId,profile]));
  return userIds.map(userId=>({userId,profile:byUser.get(userId)||null}));
 }
 export async function listSocialComments(postId:string){
