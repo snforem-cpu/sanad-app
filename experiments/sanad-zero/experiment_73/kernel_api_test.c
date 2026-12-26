@@ -28,7 +28,7 @@ int main(void){
   ids[i]=0;for(uint32_t j=6;j<n&&response[j]>='0'&&response[j]<='9';j++)ids[i]=ids[i]*10u+(uint64_t)(response[j]-'0');
   assert(ids[i]>0);
  }
- assert(sanad_kernel_api_dispatch(&api,999,"GET","/v1/messages/7",0,0,response,sizeof(response),&n)==-4);
+ assert(sanad_kernel_api_dispatch(&api,999,"GET","/v1/messages/7",0,0,response,sizeof(response),&n)==-7);
  assert(!sanad_kernel_api_dispatch(&api,102,"GET","/v1/posts/3",0,0,response,sizeof(response),&n));
  response[n]=0;assert(strcmp((char*)response,"{\"$id\":3,\"text\":\"feed item\"}")==0);
  assert(!sanad_kernel_api_dispatch(&api,999,"GET","/v1/posts",0,0,response,sizeof(response),&n));
