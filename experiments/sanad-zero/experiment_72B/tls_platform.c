@@ -9,7 +9,7 @@ typedef struct tls_block {
     size_t size;
     struct tls_block *next;
     uint32_t free;
-} tls_block_t;
+} __attribute__((aligned(TLS_ALIGN))) tls_block_t;
 
 static uint8_t tls_arena[TLS_ARENA_BYTES] __attribute__((aligned(TLS_ALIGN)));
 static tls_block_t *tls_head;
