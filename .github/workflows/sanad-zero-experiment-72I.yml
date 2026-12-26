@@ -47,8 +47,11 @@ jobs:
           def field(pem,which):
               p="/tmp/appwrite-cert-current.pem"
               open(p,"w").write(pem+"\n")
-              out=subprocess.check_output(["openssl","x509","-in",p,"-noout","-"+which,"-nameopt","RFC2253"],text=True).strip()
-              return out.split("=",1)[1]
+              result=subprocess.run(["openssl","x509","-in",p,"-noout","-"+which,"-nameopt","RFC2253"],text=True,capture_output=True)
+              if result.returncode!=0:
+                  return ""
+              out=result.stdout.strip()
+              return out.split("=",1)[1] if "=" in out else ""
           last_issuer=field(certs[-1],"issuer")
           bundle=open("/etc/ssl/certs/ca-certificates.crt",encoding="ascii").read()
           roots=re.findall(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----",bundle,re.S)
