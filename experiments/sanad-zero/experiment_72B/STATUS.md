@@ -27,3 +27,5 @@ Retry: disabled Mbed TLS host timing and built-in host entropy providers; added 
 Workflow rewritten cleanly to remove malformed duplicate YAML sections; rerunning full build and relocatable link.
 
 Retry: Mbed TLS secure zeroization is now delegated to the kernel ABI; the RSA self-test-only fallback RNG is changed to fail closed rather than call libc rand().
+
+72B2 now links the freestanding Mbed TLS archives into the actual 32-bit guest image, provides a bounded kernel-owned allocator and zeroization callback, then runs TLS context/config/hostname initialization inside QEMU before the existing outbound TCP regression. The RNG callback remains fail-closed; no handshake is attempted yet.
