@@ -148,19 +148,29 @@ jobs:
           context.set_ciphers("ECDHE-ECDSA-AES128-GCM-SHA256")
           context.load_cert_chain("/tmp/sanad-server.pem","/tmp/sanad-server.key")
           listener=socket.socket(); listener.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
-          listener.bind(("0.0.0.0",18443)); listener.listen(1); listener.settimeout(30)
+          listener.bind(("0.0.0.0",18443)); listener.listen(3); listener.settimeout(60)
           try:
-              raw,_=listener.accept(); raw.settimeout(15)
-              client=context.wrap_socket(raw,server_side=True)
-              request=b""
-              while b"\r\n\r\n" not in request and len(request)<4096:
-                  part=client.recv(1024)
-                  if not part: break
-                  request+=part
-              assert b"GET /tls-probe" in request, request
-              body=b"SANAD-HTTPS-VERIFIED"
-              client.sendall(b"HTTP/1.0 200 OK\r\nContent-Length: "+str(len(body)).encode()+b"\r\nConnection: close\r\n\r\n"+body)
-              client.close(); listener.close()
+              for index in range(3):
+                  raw,_=listener.accept(); raw.settimeout(20)
+                  try:
+                      client=context.wrap_socket(raw,server_side=True)
+                      if index!=0:
+                          raise AssertionError("guest accepted a certificate that should be rejected")
+                      request=b""
+                      while b"\\r\\n\\r\\n" not in request and len(request)<4096:
+                          part=client.recv(1024)
+                          if not part: break
+                          request+=part
+                      assert b"GET /tls-probe" in request, request
+                      body=b"SANAD-HTTPS-VERIFIED"
+                      client.sendall(b"HTTP/1.0 200 OK\\r\\nContent-Length: "+str(len(body)).encode()+b"\\r\\nConnection: close\\r\\n\\r\\n"+body)
+                      client.close()
+                  except ssl.SSLError as e:
+                      if index==0: raise
+                      print("EXPECTED CERTIFICATE REJECTION",index,repr(e),file=sys.stderr)
+                  finally:
+                      raw.close()
+              listener.close()
           except Exception as e:
               print("HOST TLS SERVER ERROR:",repr(e),file=sys.stderr); sys.exit(1)
           PY
