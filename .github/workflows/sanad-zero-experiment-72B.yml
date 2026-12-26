@@ -184,7 +184,7 @@ jobs:
           grub-file --is-x86-multiboot2 /tmp/sanad72b/kernel.elf
           cp /tmp/sanad72b/kernel.elf /tmp/sanad72b/boot/kernel.elf
           printf '%s\n' 'set timeout=0' 'set default=0' 'menuentry "SANAD TLS Guest" { multiboot2 /boot/kernel.elf; boot }' > /tmp/sanad72b/boot/grub/grub.cfg
-          grub-mkrescue -o /tmp/sanad72b.iso /tmp/sanad72b/boot
+          grub-mkrescue -o /tmp/sanad72b.iso /tmp/sanad72b
       - name: Run guest TLS initialization and outbound TCP regression
         shell: bash
         run: |
