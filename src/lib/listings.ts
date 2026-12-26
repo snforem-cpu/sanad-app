@@ -1,5 +1,4 @@
 import type { Models } from "appwrite";
-import { kernelCurrentUser } from "@/lib/sanad-kernel-client";
 import type { Listing, ListingKind } from "@/lib/matching";
 import { kernelCreate, kernelCurrentUser, kernelDelete, kernelList, kernelRead, kernelUpdate } from "@/lib/sanad-kernel-client";
 
