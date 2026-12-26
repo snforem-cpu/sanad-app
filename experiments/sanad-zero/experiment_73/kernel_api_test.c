@@ -17,9 +17,9 @@ int main(void){
  assert(!sanad_object_store_format(&objects,&fabric));assert(!sanad_domain_store_open(&domain,&objects));
  assert(!sanad_kernel_api_open(&api,&domain,scratch,sizeof(scratch)));
  const char post[]="{\"text\":\"feed item\"}";const char comment[]="{\"text\":\"comment\"}";
- const char *collections[]={"accounts","profiles","posts","comments","answers","reactions","messages","notifications","media"};
- uint64_t ids[9];
- for(uint32_t i=0;i<9;i++){
+ const char *collections[]={"accounts","profiles","posts","comments","answers","reactions","messages","notifications","media","conversations"};
+ uint64_t ids[10];
+ for(uint32_t i=0;i<10;i++){
   char path[40];uint32_t z=0;const char pre[]="/v1/";for(uint32_t j=0;j<4;j++)path[z++]=pre[j];
   for(const char*q=collections[i];*q;q++) { path[z++]=*q; }
   path[z]=0;
@@ -38,8 +38,8 @@ int main(void){
  assert(!sanad_kernel_api_dispatch(&api,102,"DELETE","/v1/posts/3",0,0,response,sizeof(response),&n));
  assert(sanad_kernel_api_dispatch(&api,102,"GET","/v1/posts/3",0,0,response,sizeof(response),&n)==-4);
  assert(!sanad_object_store_mount(&objects,&fabric));assert(!sanad_domain_store_open(&domain,&objects));assert(!sanad_kernel_api_open(&api,&domain,scratch,sizeof(scratch)));
- assert(!sanad_kernel_api_dispatch(&api,108,"GET","/v1/media/9",0,0,response,sizeof(response),&n));
- response[n]=0;assert(strcmp((char*)response,"{\"$id\":9,\"text\":\"feed item\"}")==0);
+ assert(!sanad_kernel_api_dispatch(&api,108,"GET","/v1/media/10",0,0,response,sizeof(response),&n));
+ response[n]=0;assert(strcmp((char*)response,"{\"$id\":10,\"text\":\"feed item\"}")==0);
  puts("SANAD kernel API routes, nine domain types, ownership, update/delete and reboot persistence: PASS");
  return 0;
 }
