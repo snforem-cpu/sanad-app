@@ -21,7 +21,7 @@ jobs:
           git -C /tmp/mbedtls checkout --detach c765c831e5c2a0971410692f92f7a81d6ec65ec2
           git -C /tmp/mbedtls submodule update --init --depth 1
           cmake -S /tmp/mbedtls -B /tmp/mbedtls-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DUSE_STATIC_MBEDTLS_LIBRARY=ON -DENABLE_TESTING=OFF -DENABLE_PROGRAMS=OFF
-          cmake --build /tmp/mbedtls-build --parallel 2
+          cmake --build /tmp/mbedtls-build --target mbedcrypto --parallel 2
       - name: Compile and run persistent account integration tests
         run: |
           set -euo pipefail
