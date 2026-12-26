@@ -17,7 +17,7 @@ export async function supportAction<T = unknown>(payload: Record<string, unknown
  if(action==="support-create"){
   const category=String(payload.category||"technical");
   const subject=String(payload.subject||"").trim().slice(0,180);
-  const details=String(payload.details||"").trim().slice(0,4000);
+  const details=String(payload.details||"").trim().slice(0,300);
   if(!subject||details.length<10)throw new Error("يرجى إدخال عنوان وتفاصيل صحيحة.");
   if(!["report","complaint","technical","suggestion"].includes(category))throw new Error("نوع الطلب غير صحيح.");
   const created=now();
@@ -40,7 +40,7 @@ export async function supportAction<T = unknown>(payload: Record<string, unknown
   return {ok:true,ticket,messages:messages.filter(m=>m.ticketId===id).sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt))} as T;
  }
  if(action==="support-user-reply"){
-  const id=String(payload.ticketId||""),body=String(payload.body||"").trim().slice(0,4000);
+  const id=String(payload.ticketId||""),body=String(payload.body||"").trim().slice(0,300);
   if(!body)throw new Error("اكتب ردك أولاً.");
   const ticket=await kernelRead<TicketRow>("support_tickets",id);
   if(ticket.requesterId!==uid)throw new Error("لا تملك صلاحية الوصول إلى هذه التذكرة.");
