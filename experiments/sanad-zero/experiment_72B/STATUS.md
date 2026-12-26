@@ -6,3 +6,5 @@ Retry after pinning Mbed TLS source to the exact commit SHA.
 
 
 72B freestanding profile retry: custom Mbed TLS config disables POSIX sockets, filesystem I/O and default wall-clock hooks; routes allocation through explicit SANAD allocator callbacks. This remains a build audit, not a guest TLS claim.
+
+Retry: disabled filesystem-backed PSA ITS module, which requires POSIX file I/O.
