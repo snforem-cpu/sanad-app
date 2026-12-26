@@ -1,12 +1,7 @@
 import type { Models } from "appwrite";
-import { Permission, Query, Role, TablesDB } from "appwrite";
-import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
-import { kernelCreate, kernelList, kernelRead } from "@/lib/sanad-kernel-client";
+import { kernelCreate, kernelCurrentUser, kernelList, kernelRead, kernelUpdate } from "@/lib/sanad-kernel-client";
 import { getMemberProfile } from "@/lib/social";
 
-const db = new TablesDB(appwriteClient);
-
-const DATABASE_ID = "sanad";
 
 
 type MessageRow = Models.Row & {
@@ -86,7 +81,7 @@ async function profileKernelId(userId: string): Promise<number> {
 }
 
 export async function startDirectConversation(targetUserId: string): Promise<Conversation> {
-  const user = await appwriteAccount.get();
+  const user = await kernelCurrentUser();
   const target = targetUserId.trim();
   if (!target || target === user.$id) throw new Error("لا يمكنك بدء محادثة مع نفسك.");
   const recipientKernelId = await profileKernelId(target);
@@ -102,7 +97,7 @@ export async function startDirectConversation(targetUserId: string): Promise<Con
 }
 
 export async function startConversation(listingId: string): Promise<Conversation> {
-  const user = await appwriteAccount.get();
+  const user = await kernelCurrentUser();
   const listing = await kernelRead<Models.Row & { ownerId:string; title:string; postType?:string }>("listings",listingId);
   if(!listing.ownerId||listing.ownerId===user.$id)throw new Error("لا يمكنك بدء محادثة مع نفسك.");
   if(listing.postType==="question")throw new Error("المراسلة الخاصة مخصصة لطلبات الخدمات وعروضها.");
@@ -119,7 +114,7 @@ export async function startConversation(listingId: string): Promise<Conversation
 }
 
 export async function listMyConversations(): Promise<Conversation[]> {
-  const user=await appwriteAccount.get();
+  const user=await kernelCurrentUser();
   const [rows,messages]=await Promise.all([
     kernelList<Models.Row & {conversationId:string;ownerId:string;recipientUserId:string;recipientId:number;senderKernelId:number;listingId?:string;listingTitle?:string;createdAt:string;updatedAt?:string}>("conversations"),
     kernelList<KernelMessageRow>("messages"),
@@ -150,7 +145,7 @@ export async function markMessageDelivered(_messageId: string): Promise<void> {
 export async function sendMessage(conversationId: string, body: string): Promise<DirectMessage> {
   const cleanBody=body.trim();
   if(cleanBody.length<1||cleanBody.length>3000)throw new Error("يجب أن تكون الرسالة بين حرف واحد و3000 حرف.");
-  const user=await appwriteAccount.get();
+  const user=await kernelCurrentUser();
   const conversation=(await listMyConversations()).find(item=>item.id===conversationId);
   if(!conversation)throw new Error("المحادثة غير متاحة لهذا الحساب.");
   const recipientUserId=conversation.participantIds.find(id=>id!==user.$id)||"";
@@ -196,13 +191,15 @@ export function subscribeToIncomingMessages(
 export type PresenceRecord = { userId: string; lastSeenAt: string };
 const PRESENCE_TABLE = "user_presence";
 export async function heartbeatPresence(): Promise<void> {
- const user=await appwriteAccount.get(),now=new Date().toISOString();
- try { await db.updateRow({databaseId:DATABASE_ID,tableId:PRESENCE_TABLE,rowId:user.$id,data:{userId:user.$id,lastSeenAt:now}}); }
- catch(error) { const e=error as {code?:number;type?:string}; if(e.code!==404&&e.type!=="row_not_found")throw error; await db.createRow({databaseId:DATABASE_ID,tableId:PRESENCE_TABLE,rowId:user.$id,data:{userId:user.$id,lastSeenAt:now},permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id))]}); }
+ const user=await kernelCurrentUser(),now=new Date().toISOString();
+ const rows=await kernelList<Models.Row & PresenceRecord>("presence");
+ const existing=rows.find(row=>row.userId===user.$id);
+ if(existing){const {$id,...data}=existing;await kernelUpdate("presence",existing.$id,{...data,lastSeenAt:now});}
+ else await kernelCreate("presence",{userId:user.$id,lastSeenAt:now});
 }
 export async function getConversationPresence(userIds:string[]):Promise<Record<string,PresenceRecord>> {
- const ids=[...new Set(userIds.filter(Boolean))];if(!ids.length)return {};
- try {const r=await db.listRows<Models.Row & PresenceRecord>({databaseId:DATABASE_ID,tableId:PRESENCE_TABLE,queries:[Query.equal("userId",ids),Query.limit(100)]});return Object.fromEntries(r.rows.map(x=>[x.userId,{userId:x.userId,lastSeenAt:x.lastSeenAt}]));}catch{return {};}
+ const ids=new Set(userIds.filter(Boolean));if(!ids.size)return {};
+ try {const rows=await kernelList<Models.Row & PresenceRecord>("presence");return Object.fromEntries(rows.filter(row=>ids.has(row.userId)).map(row=>[row.userId,{userId:row.userId,lastSeenAt:row.lastSeenAt}]));}catch{return {};}
 }
 export async function listLatestMessages(conversationIds:string[]):Promise<Record<string,DirectMessage>>{
  const ids=new Set(conversationIds.filter(Boolean));
