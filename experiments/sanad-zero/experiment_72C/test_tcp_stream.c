@@ -21,9 +21,9 @@ int main(void) {
     CHECK(sanad_tcp_retransmit_due(&s,110,&retry,&retry_len)==1 && retry_len==7 && memcmp(retry,tx,7)==0);
     CHECK(sanad_tcp_ack(&s,5007,32)==1 && !s.tx.active && s.peer_window==32);
     CHECK(sanad_tcp_ack(&s,9000,32)<0); /* ACK beyond snd_nxt */
-    CHECK(sanad_tcp_receive(&s,1012,(const uint8_t*)"x",1,0,0)==0);
-    CHECK(sanad_tcp_receive(&s,1012,(const uint8_t*)"y",1,0,0)==-3); /* conflicting overlap */
-    CHECK(sanad_tcp_receive(&s,1012,(const uint8_t*)"z",1,1,0)==0);
+    CHECK(sanad_tcp_receive(&s,1012,(const uint8_t*)"y",1,0,0)==0);
+    CHECK(sanad_tcp_receive(&s,1012,(const uint8_t*)"x",1,0,0)==-3); /* conflicting overlap */
+    CHECK(sanad_tcp_receive(&s,1012,(const uint8_t*)"y",1,1,0)==0);
     CHECK(s.fin_seen && s.state==SANAD_TCP_CLOSE_WAIT);
     sanad_tcp_init(&s,1,1,10);
     CHECK(sanad_tcp_receive(&s,1,0,0,0,1)==0 && s.state==SANAD_TCP_RESET);
