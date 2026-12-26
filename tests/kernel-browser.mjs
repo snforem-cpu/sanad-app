@@ -22,6 +22,9 @@ try {
     assert.equal(browserErrors.length, 0, browserErrors.join("\n"));
     console.log("BROWSER_TO_KERNEL_CREATE_READ: PASS");
     console.log(items.join("\n"));
+    await page.goto("http://127.0.0.1:3000/", { waitUntil: "domcontentloaded" });
+    await page.getByText("هذا المنشور أُرسل من المتصفح إلى خادم HTTP في نواة سند.", { exact: false }).waitFor({ timeout: 30000 });
+    console.log("SANAD_HOME_FEED_READS_KERNEL_POSTS: PASS");
   } else if (mode === "verify") {
     await page.click("#run-verify");
     await page.waitForFunction(() => document.querySelector("#kernel-status")?.textContent?.includes("نجح اختبار استعادة"), null, { timeout: 45000 });
