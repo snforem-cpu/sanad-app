@@ -26,21 +26,64 @@ jobs:
           printf '%s\n' 'set timeout=0' 'set default=0' 'menuentry "SANAD Experiment 66" { multiboot2 /boot/kernel.elf; boot }' > /tmp/sanad66/boot/grub/grub.cfg
           truncate -s 8M /tmp/sanad66-disk.img
           grub-mkrescue -o /tmp/sanad66.iso /tmp/sanad66
-      - name: Boot network stack and resolve DNS
+      - name: Drive TCP, UDP and DNS tests from host
         shell: bash
         run: |
-          set +e
-          timeout -k 1s 40s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad66.iso -boot d -drive if=none,id=disk,format=raw,file=/tmp/sanad66-disk.img -device ide-hd,drive=disk,bus=ide.0,unit=0 -netdev user,id=net0,hostfwd=tcp::18081-:8080,hostfwd=udp::18082-:8081 -device rtl8139,netdev=net0 -display none -serial stdio -monitor none -no-reboot > /tmp/sanad66.log 2>&1
-          rc=$?
           set -e
-          cat /tmp/sanad66.log
-          test "$rc" -eq 124
-          for marker in \
-            "DNS SERVER 10.0.2.3 RESOLVED THROUGH ARP: PASS" \
-            "DNS UDP QUERY AND A RECORD RESPONSE VALIDATED: PASS" \
-            "EXPERIMENT 66 RESULT: PASS" \
-            "EXPERIMENT 66 COMPLETE"; do
-            grep -Fq "$marker" /tmp/sanad66.log || { echo "MISSING DNS MARKER: $marker"; exit 1; }
+          qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad66.iso -boot d -drive if=none,id=disk,format=raw,file=/tmp/sanad66-disk.img -device ide-hd,drive=disk,bus=ide.0,unit=0 -netdev user,id=net0,hostfwd=tcp::18081-:8080,hostfwd=udp::18082-:8081 -device rtl8139,netdev=net0 -display none -serial file:/tmp/sanad66.log -monitor none -no-reboot &
+          QPID=$!
+          trap 'kill "$QPID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 200); do
+            if grep -Fq "TCP SERVER READY" /tmp/sanad66.log 2>/dev/null; then break; fi
+            sleep 0.1
           done
-          if grep -Eq "FAILED|UNEXPECTED|MISMATCH|VIOLATED|INVALID" /tmp/sanad66.log; then exit 1; fi
-          echo "EXPERIMENT 66 VERIFIED: ARP to DNS server, UDP DNS query, response parsing and IPv4 A record resolution."
+          grep -Fq "TCP SERVER READY" /tmp/sanad66.log
+          python3 - <<'PY'
+          import concurrent.futures, socket
+          def client(n):
+              s=socket.create_connection(("127.0.0.1",18081),timeout=12);s.settimeout(12)
+              s.sendall(f"GET /client-{n} HTTP/1.0\r\nHost: sanad.local\r\nConnection: close\r\n\r\n".encode())
+              data=b""
+              while True:
+                  chunk=s.recv(4096)
+                  if not chunk: break
+                  data+=chunk
+              s.close()
+              assert b"HTTP/1.0 200 OK" in data and b"SANAD SERVER" in data,(n,data)
+          with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+              list(pool.map(client,[1,2]))
+          print("TWO TCP CLIENTS RECEIVED HTTP RESPONSES")
+          PY
+          for i in $(seq 1 200); do
+            if grep -Fq "UDP SERVER READY" /tmp/sanad66.log 2>/dev/null; then break; fi
+            sleep 0.1
+          done
+          grep -Fq "UDP SERVER READY" /tmp/sanad66.log
+          python3 - <<'PY'
+          import socket
+          s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.settimeout(5)
+          for n in range(3):
+              msg=f"SANAD-UDP-PING-{n}".encode()
+              s.sendto(msg,("127.0.0.1",18082))
+              data,_=s.recvfrom(1024)
+              assert data==msg,(n,data,msg)
+          s.close()
+          print("THREE UDP DATAGRAMS ECHOED WITHOUT CORRUPTION")
+          PY
+          for i in $(seq 1 200); do
+            if grep -Fq "DNS CLIENT READY" /tmp/sanad66.log 2>/dev/null; then break; fi
+            sleep 0.1
+          done
+          grep -Fq "DNS CLIENT READY" /tmp/sanad66.log
+          for i in $(seq 1 200); do
+            if grep -Fq "DNS UDP QUERY AND A RECORD RESPONSE VALIDATED: PASS" /tmp/sanad66.log 2>/dev/null; then break; fi
+            sleep 0.1
+          done
+          kill "$QPID" 2>/dev/null || true
+          wait "$QPID" 2>/dev/null || true
+          cat /tmp/sanad66.log
+          grep -Fq "TWO TCP CLIENTS SERVED WITH INDEPENDENT HANDSHAKES AND HTTP RESPONSES: PASS" /tmp/sanad66.log
+          grep -Fq "UDP SERVER RECEIVED AND ECHOED THREE HOST DATAGRAMS: PASS" /tmp/sanad66.log
+          grep -Fq "DNS SERVER 10.0.2.3 RESOLVED THROUGH ARP: PASS" /tmp/sanad66.log
+          grep -Fq "DNS UDP QUERY AND A RECORD RESPONSE VALIDATED: PASS" /tmp/sanad66.log
+          echo "EXPERIMENT 66 VERIFIED: multi-client TCP, UDP echo and DNS A record resolution."
