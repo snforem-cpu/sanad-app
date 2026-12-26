@@ -76,7 +76,7 @@ int sanad_tls_handshake_probe(void){
     }
     if(rc!=0)return rc;
     if(mbedtls_ssl_get_verify_result(&ssl)!=0)return -0x7203;
-    static const unsigned char request[]="GET /tls-probe HTTP/1.0\\r\\nHost: sanad.local\\r\\nConnection: close\\r\\n\\r\\n";
+    static const unsigned char request[]="GET /tls-probe HTTP/1.0\r\nHost: sanad.local\r\nConnection: close\r\n\r\n";
     size_t sent=0;
     while(sent<sizeof(request)-1){
         rc=mbedtls_ssl_write(&ssl,request+sent,sizeof(request)-1-sent);
