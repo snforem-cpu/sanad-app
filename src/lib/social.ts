@@ -98,8 +98,8 @@ async function getSocialCountsBatch(postIds:string[]){
  if(!postIds.length)return out;
  let uid="";try{uid=(await kernelCurrentUser()).$id}catch{}
  const [reactions,comments,displayed]=await Promise.all([
-  kernelList<Models.Row & {targetId:string;postId?:string;userId:string;reactionType?:string;createdAt?:string}>("reactions"),
-  kernelList<Models.Row & {postId:string;createdAt:string}>("comments"),
+  kernelList<KernelRecord & {targetId:string;postId?:string;userId:string;reactionType?:string;createdAt?:string}>("reactions"),
+  kernelList<KernelRecord & {postId:string;createdAt:string}>("comments"),
   kernelList<SocialPost>("posts"),
  ]);
  const rootById=new Map(displayed.map(post=>[post.$id,post.sharedPostId||post.$id]));
@@ -116,7 +116,7 @@ export async function toggleSocialLike(postId:string){
  const user=await kernelCurrentUser();
  const post=await kernelRead<SocialPost>("posts",postId);
  if(post.ownerId!==user.$id&&await blockedBetween(user.$id,post.ownerId))throw new Error("لا يمكنك التفاعل بسبب الحظر بين الحسابين.");
- const reactions=await kernelList<Models.Row & {targetId:string;userId:string;reactionType?:string}>("reactions");
+ const reactions=await kernelList<KernelRecord & {targetId:string;userId:string;reactionType?:string}>("reactions");
  const found=reactions.find(row=>row.targetId===postId&&row.userId===user.$id&&(row.reactionType||"like")==="like");
  if(found){await kernelDelete("reactions",found.$id);return;}
  await kernelCreate("reactions",{targetId:postId,postId,userId:user.$id,reactionType:"like",createdAt:new Date().toISOString()});
@@ -126,21 +126,21 @@ export async function toggleSocialFollow(ownerId:string){
  const user=await kernelCurrentUser();
  if(user.$id===ownerId)throw new Error("لا يمكنك متابعة مساحتك الشخصية.");
  if(await blockedBetween(user.$id,ownerId))throw new Error("لا يمكنك متابعة هذا الحساب بسبب الحظر.");
- const reactions=await kernelList<Models.Row & {ownerId:string;userId:string;reactionType:string}>("reactions");
+ const reactions=await kernelList<KernelRecord & {ownerId:string;userId:string;reactionType:string}>("reactions");
  const found=reactions.find(row=>row.reactionType==="social_follow"&&row.ownerId===ownerId&&row.userId===user.$id);
  if(found){await kernelDelete("reactions",found.$id);return;}
  await kernelCreate("reactions",{ownerId,userId:user.$id,reactionType:"social_follow",targetType:"profile",targetId:ownerId,createdAt:new Date().toISOString()});
  await createMemberNotification({recipientId:ownerId,type:"profile_follow",title:"متابع جديد",body:(user.name||"أحد أعضاء سند")+" بدأ بمتابعتك.",targetType:"profile",targetId:user.$id});
 }
 export async function getSocialFollowState(ownerId:string){
- const [reactions,user]=await Promise.all([kernelList<Models.Row & {ownerId:string;userId:string;reactionType:string}>("reactions"),kernelCurrentUser().catch(()=>null)]);
+ const [reactions,user]=await Promise.all([kernelList<KernelRecord & {ownerId:string;userId:string;reactionType:string}>("reactions"),kernelCurrentUser().catch(()=>null)]);
  const follows=reactions.filter(row=>row.reactionType==="social_follow");
  const followers=follows.filter(row=>row.ownerId===ownerId);
  const following=follows.filter(row=>row.userId===ownerId);
  return {followers:followers.length,following:following.length,isFollowing:followers.some(row=>row.userId===user?.$id)};
 }
 export async function listSocialFollowMembers(ownerId:string,kind:"followers"|"following"){
- const reactions=await kernelList<Models.Row & {ownerId:string;userId:string;reactionType:string;createdAt?:string}>("reactions");
+ const reactions=await kernelList<KernelRecord & {ownerId:string;userId:string;reactionType:string;createdAt?:string}>("reactions");
  const follows=reactions.filter(row=>row.reactionType==="social_follow");
  const userIds=[...new Set(follows.filter(row=>kind==="followers"?row.ownerId===ownerId:row.userId===ownerId)
   .sort((a,b)=>Date.parse(b.createdAt||"")-Date.parse(a.createdAt||""))
@@ -151,7 +151,7 @@ export async function listSocialFollowMembers(ownerId:string,kind:"followers"|"f
  return userIds.map(userId=>({userId,profile:byUser.get(userId)||null}));
 }
 export async function listSocialComments(postId:string){
- const rows=await kernelList<Models.Row & {postId:string;ownerId:string;ownerName:string;body:string;createdAt:string}>("comments");
+ const rows=await kernelList<KernelRecord & {postId:string;ownerId:string;ownerName:string;body:string;createdAt:string}>("comments");
  return rows.filter(row=>row.postId===postId).sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt));
 }
 export async function addSocialComment(postId:string,body:string){
@@ -161,9 +161,9 @@ export async function addSocialComment(postId:string,body:string){
  const clean=body.trim();if(clean.length<2||clean.length>2000)throw new Error("يجب أن يكون التعليق بين حرفين و2000 حرف.");
  const id=await kernelCreate("comments",{postId,ownerId:user.$id,ownerName:user.name||"عضو سند",ownerType:"member",body:clean,createdAt:new Date().toISOString()});
  await createMemberNotification({recipientId:post.ownerId,type:"social_comment",title:"تعليق جديد على منشورك",body:(user.name||"أحد أعضاء سند")+" علّق على منشورك: "+clean.slice(0,100),targetType:"social_post",targetId:postId});
- return kernelRead<Models.Row & {postId:string;ownerId:string;ownerName:string;body:string;createdAt:string}>("comments",id);
+ return kernelRead<KernelRecord & {postId:string;ownerId:string;ownerName:string;body:string;createdAt:string}>("comments",id);
 }
-export type MemberProfile = Models.Row & { $id:string; userId:string; ownerId?:string; username:string; usernameAliases?:string[]; displayName:string; bio:string; city:string; interests:string; website:string; avatarId:string; coverId:string; phone:string; email:string; pinnedPostId?:string; kernelUserId?:string; createdAt?:string; updatedAt?:string; };
+export type MemberProfile = KernelRecord & { $id:string; userId:string; ownerId?:string; username:string; usernameAliases?:string[]; displayName:string; bio:string; city:string; interests:string; website:string; avatarId:string; coverId:string; phone:string; email:string; pinnedPostId?:string; kernelUserId?:string; createdAt?:string; updatedAt?:string; };
 export async function getMemberProfile(userId:string):Promise<MemberProfile|null>{
  try{return (await kernelList<MemberProfile>("profiles")).find(profile=>profile.userId===userId||profile.ownerId===userId)||null;}catch{return null;}
 }
@@ -233,11 +233,11 @@ export async function listMemberPosts(userId:string){
  return hydrateSharedPosts(rows.filter(post=>post.ownerId===userId).sort((a,b)=>Date.parse(b.createdAt||"")-Date.parse(a.createdAt||"")));
 }
 export async function listMemberListings(userId:string){
- return (await kernelList<Models.Row & {ownerId:string;title:string;description:string;postType:string;city:string;createdAt:string}>("listings"))
+ return (await kernelList<KernelRecord & {ownerId:string;title:string;description:string;postType:string;city:string;createdAt:string}>("listings"))
   .filter(row=>row.ownerId===userId).sort((a,b)=>Date.parse(b.createdAt||"")-Date.parse(a.createdAt||"")).slice(0,100);
 }
 export async function listMemberReplies(userId:string){
- return (await kernelList<Models.Row & {ownerId:string;listingId:string;body:string;createdAt:string}>("answers"))
+ return (await kernelList<KernelRecord & {ownerId:string;listingId:string;body:string;createdAt:string}>("answers"))
   .filter(row=>row.ownerId===userId).sort((a,b)=>Date.parse(b.createdAt||"")-Date.parse(a.createdAt||"")).slice(0,100);
 }
 export type SearchMember = Pick<MemberProfile,"$id"|"userId"|"username"|"displayName"|"bio"|"city"|"avatarId">;
