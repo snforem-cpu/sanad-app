@@ -362,6 +362,8 @@ static void address_space_isolation_test(void){
  ok("INDEPENDENT ADDRESS SPACES, SAME VIRTUAL ADDRESS AND PRIVATE DATA");
 }
 
+static int user_range_valid(uint32_t task,uint32_t address,uint32_t length);
+static int file_meta_load(uint32_t owner,uint32_t file_id,FileMeta*out,uint32_t*active);
 static uint32_t dir_checksum(const DirMeta*m){
  const uint8_t*p=(const uint8_t*)m;uint32_t h=2166136261u;
  for(uint32_t i=0;i<512u;i++){if(i>=20u&&i<24u)continue;h^=p[i];h*=16777619u;}
