@@ -18,6 +18,7 @@ static uint32_t route_type(const char *p,int *public_read){
  if(eq(p,"messages")){*public_read=1;return SANAD_DOMAIN_MESSAGE;}
  if(eq(p,"notifications"))return SANAD_DOMAIN_NOTIFICATION;
  if(eq(p,"media"))return SANAD_DOMAIN_MEDIA;
+ if(eq(p,"conversations")){*public_read=1;return SANAD_DOMAIN_CONVERSATION;}
  return 0;
 }
 int sanad_kernel_api_open(sanad_kernel_api *a,sanad_domain_store *d,void *scratch,uint32_t cap){
@@ -51,7 +52,7 @@ static int json_u64_field(const uint8_t *json,uint32_t length,const char *key,ui
  }
  return 0;
 }
-static int message_visible(const sanad_domain_record *r,const uint8_t *payload,uint32_t length,uint64_t principal){
+static int participant_visible(const sanad_domain_record *r,const uint8_t *payload,uint32_t length,uint64_t principal){
  if(r->owner_id==principal)return 1;
  uint64_t recipient=0;int found=json_u64_field(payload,length,"recipientId",&recipient);if(!found)found=json_u64_field(payload,length,"recipient_id",&recipient);return found&&recipient==principal;
 }
@@ -83,7 +84,7 @@ int sanad_kernel_api_dispatch(sanad_kernel_api *a,uint64_t principal,const char 
   sanad_domain_record r;uint32_t n=0;
   int rc=sanad_domain_read(a->domain,id,principal,1,response,cap,&n,a->scratch,a->scratch_capacity,&r);
   if(rc)return -4;
-  if(type==SANAD_DOMAIN_MESSAGE&&!message_visible(&r,(const uint8_t *)response,n,principal))return -7;
+  if((type==SANAD_DOMAIN_MESSAGE||type==SANAD_DOMAIN_CONVERSATION)&&!participant_visible(&r,(const uint8_t *)response,n,principal))return -7;
   uint8_t payload[1000];if(n>sizeof(payload))return -5;memcpy(payload,response,n);
   uint32_t used=0;if(append_domain_record((uint8_t *)response,cap,&used,id,payload,n))return -5;
   *outlen=used;return 0;
@@ -101,7 +102,7 @@ int sanad_kernel_api_dispatch(sanad_kernel_api *a,uint64_t principal,const char 
    uint32_t n=0;sanad_domain_record current;
    rc=sanad_domain_read(a->domain,records[j].id,principal,1,item,sizeof(item),&n,a->scratch,a->scratch_capacity,&current);
    if(rc)return -4;
-   if(type==SANAD_DOMAIN_MESSAGE&&!message_visible(&current,item,n,principal))continue;
+   if((type==SANAD_DOMAIN_MESSAGE||type==SANAD_DOMAIN_CONVERSATION)&&!participant_visible(&current,item,n,principal))continue;
    if(emitted&&used<cap)dst[used++]=',';
    if(append_domain_record(dst,cap,&used,records[j].id,item,n))return -5;
    emitted++;
