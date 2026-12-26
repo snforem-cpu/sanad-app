@@ -1,6 +1,11 @@
 #include <stdint.h>
 #include "../experiment_72K/sanad_identity.h"
 #include "../experiment_72L/sanad_identity_store.h"
+#include "../experiment_73/sanad_block_device.h"
+#include "../experiment_73/sanad_block_fabric.h"
+#include "../experiment_73/sanad_object_store.h"
+#include "../experiment_73/sanad_domain_store.h"
+#include "../experiment_73/sanad_kernel_api.h"
 #define COM 0x3F8
 #define PAGE 4096u
 #define PDE_COUNT 1024u
@@ -91,6 +96,16 @@ static sanad_identity_store api_identity_store;
 #define API_SESSION_MAX 8u
 static sanad_session_record api_sessions[API_SESSION_MAX];
 static uint32_t api_session_used[API_SESSION_MAX];
+#define DOMAIN_ATA_BASE 8192u
+#define DOMAIN_ATA_SECTORS 24576u
+static sanad_block_device domain_block_device;
+static sanad_block_fabric domain_fabric;
+static sanad_block_fabric_node domain_fabric_node;
+static sanad_object_store domain_objects;
+static sanad_domain_store domain_records;
+static sanad_kernel_api domain_api;
+static uint8_t domain_scratch[4096] __attribute__((aligned(16)));
+static uint16_t domain_blank_check[2][256] __attribute__((aligned(4)));
 static uint16_t api_meta_verify[256] __attribute__((aligned(4)));
 static uint16_t api_record_verify[256] __attribute__((aligned(4)));
 extern void page_fault_stub(void);
@@ -170,6 +185,65 @@ static int ata_sector(uint32_t lba,uint16_t*buffer,int wr){
  return 1;
 }
 
+static int domain_block_read(void *ctx,uint64_t lba,uint32_t count,void *buffer){
+ (void)ctx;if(lba>=DOMAIN_ATA_SECTORS||(uint64_t)count>DOMAIN_ATA_SECTORS-lba)return -1;
+ uint8_t *p=(uint8_t*)buffer;
+ for(uint32_t i=0;i<count;i++)if(!ata_sector(DOMAIN_ATA_BASE+(uint32_t)lba+i,(uint16_t*)(p+i*512u),0))return -2;
+ return 0;
+}
+static int domain_block_write(void *ctx,uint64_t lba,uint32_t count,const void *buffer){
+ (void)ctx;if(lba>=DOMAIN_ATA_SECTORS||(uint64_t)count>DOMAIN_ATA_SECTORS-lba)return -1;
+ const uint8_t *p=(const uint8_t*)buffer;
+ for(uint32_t i=0;i<count;i++)if(!ata_sector(DOMAIN_ATA_BASE+(uint32_t)lba+i,(uint16_t*)(uintptr_t)(p+i*512u),1))return -2;
+ return 0;
+}
+static int domain_block_flush(void *ctx){(void)ctx;return 0;}
+static int domain_store_init(void){
+ if(sanad_block_device_init(&domain_block_device,0,DOMAIN_ATA_SECTORS,512u,73u,
+    SANAD_BLOCK_F_READ|SANAD_BLOCK_F_WRITE|SANAD_BLOCK_F_FLUSH,
+    domain_block_read,domain_block_write,domain_block_flush)!=0)return -1;
+ if(sanad_block_fabric_init(&domain_fabric)!=0||
+    sanad_block_fabric_add(&domain_fabric,&domain_fabric_node,&domain_block_device)!=0)return -2;
+ int rc=sanad_object_store_mount(&domain_objects,&domain_fabric);
+ if(rc!=0){
+  if(domain_block_read(0,0,2u,domain_blank_check)!=0)return -3;
+  for(uint32_t s=0;s<2u;s++)for(uint32_t i=0;i<256u;i++)if(domain_blank_check[s][i]!=0u)return -4;
+  if(sanad_object_store_format(&domain_objects,&domain_fabric)!=0)return -5;
+ }
+ if(sanad_domain_store_open(&domain_records,&domain_objects)!=0)return -6;
+ if(sanad_kernel_api_open(&domain_api,&domain_records,domain_scratch,sizeof(domain_scratch))!=0)return -7;
+ ok("SANAD DOMAIN OBJECT STORE MOUNTED ON RESERVED ATA EXTENT");
+ return 0;
+}
+static int api_text_eq(const char *a,const char *b){while(*a&&*b&&*a==*b){a++;b++;}return *a==0&&*b==0;}
+static int api_domain_path(const uint8_t *request,uint32_t n,char method[8],char path[64]){
+ uint32_t i=0,m=0,p=0;
+ while(i<n&&request[i]!=' '&&m<7u)method[m++]=(char)request[i++];
+ if(i>=n||request[i++]!=' '||m==0u)return 0;method[m]=0;
+ while(i<n&&request[i]!=' '&&p<63u)path[p++]=(char)request[i++];
+ if(i>=n||request[i]!=' '||p==0u)return 0;path[p]=0;return 1;
+}
+static int api_domain_candidate(const char *method,const char *path){
+ static const char *collections[]={"accounts","profiles","posts","comments","answers","reactions","messages","notifications","media"};
+ if(!(api_text_eq(method,"GET")||api_text_eq(method,"POST")||api_text_eq(method,"PUT")||api_text_eq(method,"DELETE")))return 0;
+ if(strncmp(path,"/v1/",4u)!=0)return 0;
+ const char *p=path+4u;uint32_t k=0;while(p[k]&&p[k]!='/')k++;
+ for(uint32_t j=0;j<9u;j++){
+  uint32_t n=0;while(collections[j][n])n++;
+  if(n!=k||strncmp(p,collections[j],n)!=0)continue;
+  if(!p[k])return 1;
+  if(p[k]!='/')return 0;
+  p+=k+1u;if(!*p)return 0;
+  while(*p){if(*p<'0'||*p>'9')return 0;p++;}
+  return 1;
+ }
+ return 0;
+}
+static int api_domain_public_get(const char *method,const char *path){
+ if(!api_text_eq(method,"GET"))return 0;
+ return strncmp(path,"/v1/profiles",12u)==0||strncmp(path,"/v1/posts",9u)==0||
+        strncmp(path,"/v1/comments",12u)==0||strncmp(path,"/v1/answers",11u)==0;
+}
 static int api_identity_read_sector(void *ctx,uint32_t lba,uint8_t out[512]){
  (void)ctx;uint16_t words[256] __attribute__((aligned(4)));
  if(!ata_sector(lba,words,0))return -1;
@@ -1485,7 +1559,7 @@ static void rtl_sanad_api_server(void){
   uint8_t request[1024];for(uint32_t i=0;i<sizeof(request);i++)request[i]=0;
   expect(api_http_receive(&peer,&server_seq,&client_next,request,&request_len),"SANAD API REQUEST ASSEMBLY FAILED\r\n");
   uint32_t header_end=api_find_header_end(request,request_len),status=200u,body_len=0;
-  uint8_t body[600];uint32_t id=0;
+  uint8_t body[1000];uint32_t id=0;
   static const uint8_t health[]="{\"ok\":true,\"service\":\"SANAD-CORE\",\"storage\":\"ATA\"}";
   static const uint8_t created[]="{\"ok\":true,\"id\":";
   static const uint8_t not_found[]="{\"error\":\"not_found\"}";
@@ -1560,7 +1634,34 @@ static void rtl_sanad_api_server(void){
     status=401u;static const uint8_t unauthorized[]="{\"error\":\"unauthorized\"}";
     body_len=sizeof(unauthorized)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=unauthorized[i];
    }
-  }else if(api_prefix(request,request_len,"GET /v1/users/")){
+  }else {
+   char domain_method[8],domain_path[64];
+   int parsed=api_domain_path(request,request_len,domain_method,domain_path);
+   if(parsed&&api_domain_candidate(domain_method,domain_path)){
+    uint32_t principal=api_authenticated_user(request,header_end);
+    int public_get=api_domain_public_get(domain_method,domain_path);
+    if(!principal&&!public_get){
+     status=401u;static const uint8_t unauthorized[]="{\"error\":\"unauthorized\"}";
+     body_len=sizeof(unauthorized)-1u;for(uint32_t z=0;z<body_len;z++)body[z]=unauthorized[z];
+    }else{
+     if(!principal)principal=0xFFFFFFFFu;
+     uint32_t content_len=header_end?api_content_length(request,header_end):0u;
+     uint32_t actual=header_end?request_len-header_end:0u;
+     if((!api_text_eq(domain_method,"GET")&&(!header_end||!api_has_json_content_type(request,header_end)||content_len!=actual))||
+        (api_text_eq(domain_method,"GET")&&actual!=0u)){
+      status=400u;body_len=sizeof(bad_request)-1u;for(uint32_t z=0;z<body_len;z++)body[z]=bad_request[z];
+     }else{
+      uint32_t outn=0;int drc=sanad_kernel_api_dispatch(&domain_api,principal,domain_method,domain_path,
+        header_end?request+header_end:0,actual,body,sizeof(body),&outn);
+      if(drc==0){body_len=outn;status=api_text_eq(domain_method,"POST")?201u:200u;
+       ok("SANAD HTTP REQUEST AUTHORIZED AND COMMITTED THROUGH DOMAIN STORE");
+      }else{
+       status=drc==-3?507u:(drc==-4?404u:(drc==-5?413u:400u));
+       body_len=sizeof(bad_request)-1u;for(uint32_t z=0;z<body_len;z++)body[z]=bad_request[z];
+      }
+     }
+    }
+   }else if(api_prefix(request,request_len,"GET /v1/users/")){
    uint32_t i=14u;id=0u;
    while(i<request_len&&request[i]>='0'&&request[i]<='9'){
     uint32_t digit=(uint32_t)(request[i]-'0');
@@ -1735,6 +1836,7 @@ void kernel_main(void){
  expect(api_meta_load(),"SANAD API METADATA RECOVERY FAILED\\r\\n");
  expect(sanad_identity_store_open(&api_identity_store,0,api_identity_read_sector,api_identity_write_sector,
                                   sanad_identity_hardware_random,0)==0,"SANAD IDENTITY STORE INITIALIZATION FAILED\\r\\n");
+ expect(domain_store_init()==0,"SANAD DOMAIN STORE INITIALIZATION FAILED\\r\\n");
  if(api_meta.count){
   ok("SANAD API METADATA RECOVERED AFTER COLD BOOT");
   paging_init();pic_timer_init();__asm__ volatile("sti");
