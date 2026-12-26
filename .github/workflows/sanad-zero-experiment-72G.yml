@@ -149,13 +149,13 @@ jobs:
                       if index!=0:
                           raise AssertionError("guest accepted a certificate that should be rejected")
                       request=b""
-                      while b"\\r\\n\\r\\n" not in request and len(request)<4096:
+                      while b"\r\n\r\n" not in request and len(request)<4096:
                           part=client.recv(1024)
                           if not part: break
                           request+=part
                       assert b"GET /tls-probe" in request, request
                       body=b"SANAD-HTTPS-VERIFIED"
-                      client.sendall(b"HTTP/1.0 200 OK\\r\\nContent-Length: "+str(len(body)).encode()+b"\\r\\nConnection: close\\r\\n\\r\\n"+body)
+                      client.sendall(b"HTTP/1.0 200 OK\r\nContent-Length: "+str(len(body)).encode()+b"\r\nConnection: close\r\n\r\n"+body)
                       client.close()
                   except ssl.SSLError as e:
                       if index==0: raise
