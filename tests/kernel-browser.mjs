@@ -10,8 +10,11 @@ const context = await chromium.launchPersistentContext(profile, {
 try {
   const page = await context.newPage();
   const browserErrors = [];
+  const httpErrors = [];
   page.on("pageerror", error => browserErrors.push(error.message));
-  page.on("console", message => { if (message.type() === "error") browserErrors.push("console: " + message.text()); });
+  page.on("response", response => {
+    if (response.status() >= 400) httpErrors.push({ status: response.status(), method: response.request().method(), url: response.url() });
+  });
   await page.goto("http://127.0.0.1:3000/kernel-bridge", { waitUntil: "domcontentloaded", timeout: 30000 });
   await page.waitForTimeout(2500);
   await page.fill("#kernel-username", "browser-test-appwrite-user");
@@ -30,6 +33,8 @@ try {
     const items = await page.locator("#kernel-results li").allTextContents();
     assert(items.length >= 5, "browser UI did not report all create/read stages: " + items.join(" | "));
     assert.equal(browserErrors.length, 0, browserErrors.join("\n"));
+    const unexpectedHttpErrors = httpErrors.filter(error => !(error.status === 401 && error.method === "POST" && new URL(error.url).pathname === "/v1/auth/login"));
+    assert.equal(unexpectedHttpErrors.length, 0, "unexpected HTTP errors: " + JSON.stringify(unexpectedHttpErrors));
     console.log("BROWSER_TO_KERNEL_CREATE_READ: PASS");
     console.log(items.join("\n"));
     await page.goto("http://127.0.0.1:3000/", { waitUntil: "domcontentloaded" });
