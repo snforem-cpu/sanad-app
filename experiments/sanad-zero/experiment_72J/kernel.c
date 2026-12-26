@@ -1567,9 +1567,6 @@ static void rtl_sanad_api_server(void){
     status=400u;body_len=sizeof(bad_request)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=bad_request[j];
    }else if(!api_post_create(request+header_end,actual,owner,&id)){say("MESSAGE ATA STORE FAILED\r\n");status=507u;body_len=sizeof(bad_request)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=bad_request[j];
    }else{status=201u;uint32_t p=0;for(uint32_t j=0;j<sizeof(created)-1u;j++)body[p++]=created[j];p=api_append_u32(body,p,sizeof(body),id);body[p++]='}';body_len=p;ok("SANAD DIRECT MESSAGE STORED WITH SENDER OWNERSHIP");}
-    status=400u;body_len=sizeof(bad_request)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=bad_request[j];
-   }else if(!api_post_create(request+header_end,actual,owner,&id)){status=507u;body_len=sizeof(bad_request)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=bad_request[j];}
-   else{status=201u;uint32_t p=0;for(uint32_t j=0;j<sizeof(created)-1u;j++)body[p++]=created[j];p=api_append_u32(body,p,sizeof(body),id);body[p++]='}';body_len=p;ok("SANAD DIRECT MESSAGE STORED WITH SENDER OWNERSHIP");}
   }else if(api_prefix(request,request_len,"POST /v1/posts ")){
    uint32_t content_len=api_content_length(request,header_end),actual=header_end?request_len-header_end:0u;
    uint32_t owner=api_authenticated_user(request,header_end);
@@ -1599,7 +1596,7 @@ static void rtl_sanad_api_server(void){
   }else{
    status=404u;body_len=sizeof(not_found)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=not_found[i];
   }
-  const char*reason=status==200u?"OK":(status==201u?"Created":(status==400u?"Bad Request":(status==401u?"Unauthorized":(status==403u?"Forbidden":(status==507u?"Insufficient Storage":"Not Found")))));
+  const char*reason=status==200u?"OK":(status==201u?"Created":(status==400u?"Bad Request":(status==401u?"Unauthorized":(status==422u?"Unprocessable Content":(status==403u?"Forbidden":(status==507u?"Insufficient Storage":"Not Found"))))));
   expect(api_send_http(&peer,server_seq,client_next,status,reason,body,body_len),"SANAD API HTTP RESPONSE FAILED\r\n");
  }
  if(initial_count)ok("SANAD API RECORD RECOVERED AFTER COLD BOOT");
