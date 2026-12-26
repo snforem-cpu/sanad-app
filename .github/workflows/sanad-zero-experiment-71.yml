@@ -34,14 +34,14 @@ jobs:
           s=socket.socket();s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);s.bind(("0.0.0.0",18083));s.listen(1);s.settimeout(25)
           c,_=s.accept();c.settimeout(10);data=c.recv(2048)
           assert b"GET /probe" in data,data
-          c.sendall(b"HTTP/1.0 200 OK\r\nContent-Length: 22\r\nConnection: close\r\n\r\nSANAD-OUTBOUND-TCP-OK")
+          c.sendall(b"HTTP/1.0 200 OK\r\nContent-Length: 21\r\nConnection: close\r\n\r\nSANAD-OUTBOUND-TCP-OK")
           c.close();s.close()
           PY
           SPID=$!
           trap 'kill "$SPID" 2>/dev/null || true' EXIT
           qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad71.iso -boot d -netdev user,id=net0 -device rtl8139,netdev=net0 -display none -serial file:/tmp/sanad71.log -monitor none -no-reboot &
           QPID=$!
-          trap 'kill "$QID" "$SPID" 2>/dev/null || true' EXIT
+          trap 'kill "$QPID" "$SPID" 2>/dev/null || true' EXIT
           for i in $(seq 1 200); do grep -Fq "EXPERIMENT 71 OUTBOUND TCP CLIENT: PASS" /tmp/sanad71.log 2>/dev/null && break; sleep 0.1; done
           kill "$QPID" 2>/dev/null || true
           wait "$QPID" 2>/dev/null || true
