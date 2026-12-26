@@ -7,7 +7,7 @@
 
 typedef struct {
     uint8_t data[4u * 512u];
-    uint32_t reads, writes;
+    uint32_t reads, writes, flushes;
 } Disk;
 
 static int rd(void *context, uint64_t lba, uint32_t count, void *buffer) {
@@ -17,6 +17,8 @@ static int rd(void *context, uint64_t lba, uint32_t count, void *buffer) {
     d->reads++;
     return 0;
 }
+
+static int fl(void *context) { ((Disk *)context)->flushes++; return 0; }
 
 static int wr(void *context, uint64_t lba, uint32_t count, const void *buffer) {
     Disk *d = (Disk *)context;
@@ -35,7 +37,7 @@ int main(void) {
 
     for (size_t i = 0; i < sizeof(input); i++) input[i] = (uint8_t)(i * 13u);
     CHECK(!sanad_block_device_init(&da, &a, 4, 512, 1,
-        SANAD_BLOCK_F_READ | SANAD_BLOCK_F_WRITE, rd, wr, NULL));
+        SANAD_BLOCK_F_READ | SANAD_BLOCK_F_WRITE | SANAD_BLOCK_F_FLUSH, rd, wr, fl));
     CHECK(!sanad_block_device_init(&db, &b, 4, 512, 2,
         SANAD_BLOCK_F_READ | SANAD_BLOCK_F_WRITE, rd, wr, NULL));
     CHECK(!sanad_block_device_init(&dc, &c, 4, 512, 3,
@@ -50,6 +52,8 @@ int main(void) {
     CHECK(!sanad_block_fabric_read(&fabric, 2, 6, output));
     CHECK(!memcmp(input, output, sizeof(input)));
     CHECK(a.reads == 1 && b.reads == 1);
+    CHECK(!sanad_block_fabric_flush(&fabric));
+    CHECK(a.flushes == 1 && b.flushes == 1 && c.flushes == 1);
     CHECK(sanad_block_fabric_read(&fabric, 11, 2, output) == -1);
     CHECK(sanad_block_fabric_add(&fabric, &na, &da) == -3);
 
