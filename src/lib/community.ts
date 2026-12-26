@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Functions, ID, Permission, Query, Role, TablesDB } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
+import { kernelRead } from "@/lib/sanad-kernel-client";
 import { supportAction } from "@/lib/support";
 
 const db=new TablesDB(appwriteClient), functions=new Functions(appwriteClient), databaseId="sanad";
@@ -54,7 +55,7 @@ export async function getBlockedMemberIds():Promise<string[]>{
 
 export async function startCollaboration(listingId:string){
  const uid=await userId();
- const listing=await db.getRow({databaseId,tableId:"listings",rowId:listingId}) as any;
+ const listing=await kernelRead<any>("listings",listingId);
  if(!listing.ownerId||listing.ownerId===uid)throw new Error("لا يمكنك بدء تعاون مع نفسك.");
  if(listing.postType==="question")throw new Error("إدارة التعاون متاحة للطلبات والعروض فقط.");
  const [outgoingBlock,incomingBlock]=await Promise.all([
@@ -97,7 +98,7 @@ export async function listMyCollaborations(){
  const reviewedIds=new Set(reviewRows.rows.map((row:any)=>row.collaborationId));
  return Promise.all([...rows.values()].map(async row=>{
   let listingType=row.listingType||"";
-  if(!listingType&&row.listingId){try{const listing=await db.getRow({databaseId,tableId:"listings",rowId:row.listingId}) as any;listingType=listing.postType||listing.kind||"";}catch{}}
+  if(!listingType&&row.listingId){try{const listing=await kernelRead<any>("listings",row.listingId);listingType=listing.postType||listing.kind||"";}catch{}}
   return {...row,listingType,reviewedByMe:reviewedIds.has(row.$id)};
  }));
 }
@@ -106,7 +107,7 @@ export async function submitCollaborationReview(input:{collaborationId:string;re
  if(!Number.isInteger(input.rating)||input.rating<1||input.rating>5)throw new Error("التقييم يجب أن يكون من نجمة إلى خمس نجوم.");
  const collaboration=await db.getRow({databaseId,tableId:"collaborations",rowId:input.collaborationId}) as any;
  if(collaboration.status!=="completed")throw new Error("يمكن تقييم التعاون بعد إكماله فقط.");
- const listing=await db.getRow({databaseId,tableId:"listings",rowId:collaboration.listingId}) as any;
+ const listing=await kernelRead<any>("listings",collaboration.listingId);
  if((listing.postType||listing.kind)!=="offer")throw new Error("التقييم متاح للخدمات والمهارات المعروضة فقط.");
  if(uid!==collaboration.requesterId||input.reviewedUserId!==collaboration.ownerId)throw new Error("التقييم مخصص لصاحب الخدمة من الشخص الذي استفاد منها.");
  const duplicate=await db.listRows({databaseId,tableId:"reviews",queries:[Query.equal("collaborationId",[input.collaborationId]),Query.equal("reviewerId",[uid]),Query.limit(1)]});
