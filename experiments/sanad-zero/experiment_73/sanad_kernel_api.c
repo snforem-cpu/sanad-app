@@ -108,7 +108,7 @@ int sanad_kernel_api_dispatch(sanad_kernel_api *a,uint64_t principal,const char 
   sanad_domain_record r;uint32_t n=0;
   int rc=sanad_domain_read(a->domain,id,principal,1,response,cap,&n,a->scratch,a->scratch_capacity,&r);
   if(rc)return -4;
-  if((type==SANAD_DOMAIN_MESSAGE||type==SANAD_DOMAIN_CONVERSATION||type==SANAD_DOMAIN_BLOCK||type==SANAD_DOMAIN_COLLABORATION||type==SANAD_DOMAIN_NOTIFICATION)&&!participant_visible(&r,(const uint8_t *)response,n,principal))return -7;
+  if((type==SANAD_DOMAIN_MESSAGE||type==SANAD_DOMAIN_CONVERSATION||type==SANAD_DOMAIN_BLOCK||type==SANAD_DOMAIN_COLLABORATION||type==SANAD_DOMAIN_NOTIFICATION||type==SANAD_DOMAIN_FEED_EVENT)&&!participant_visible(&r,(const uint8_t *)response,n,principal))return -7;
   uint8_t payload[1000];if(n>sizeof(payload))return -5;memcpy(payload,response,n);
   uint32_t used=0;if(append_domain_record((uint8_t *)response,cap,&used,id,payload,n))return -5;
   *outlen=used;return 0;
