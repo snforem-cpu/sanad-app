@@ -46,6 +46,7 @@ jobs:
           #define MBEDTLS_NO_PLATFORM_ENTROPY
           #define MBEDTLS_PLATFORM_NO_STD_FUNCTIONS
           #define MBEDTLS_PLATFORM_MEMORY
+          #define MBEDTLS_PLATFORM_ZEROIZE_ALT
           #define MBEDTLS_PLATFORM_CALLOC_MACRO sanad_tls_calloc
           #define MBEDTLS_PLATFORM_FREE_MACRO sanad_tls_free
           #define MBEDTLS_PLATFORM_PRINTF_MACRO sanad_tls_printf
@@ -53,6 +54,22 @@ jobs:
           int sanad_tls_printf(const char *format, ...);
           int sanad_tls_snprintf(char *buffer, size_t size, const char *format, ...);
           EOF
+          python3 - <<'PY'
+          p = "/tmp/mbedtls/library/rsa.c"
+          s = open(p, encoding="utf-8").read()
+          start = s.index("static int myrand(")
+          end = s.index("#endif /* MBEDTLS_PKCS1_V15 */", start)
+          replacement = """static int myrand(void *rng_state, unsigned char *output, size_t len)
+          {
+              (void) rng_state;
+              (void) output;
+              (void) len;
+              return MBEDTLS_ERR_RSA_RNG_FAILED;
+          }
+          """
+          s = s[:start] + replacement + s[end:]
+          open(p, "w", encoding="utf-8").write(s)
+          PY
           cmake -S /tmp/mbedtls -B /tmp/mbedtls-build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=gcc \
