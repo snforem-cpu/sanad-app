@@ -13,6 +13,8 @@
 .global _start
 .extern kernel_main
 _start:
+ mov %eax, sanad_boot_multiboot_magic
+ mov %ebx, sanad_boot_multiboot_info
  cli
  lgdt gdt_pointer
  ljmp $0x08,$gdt_loaded
@@ -770,6 +772,13 @@ gdt_pointer:
  .long gdt
 
 .section .bss
+.align 4
+.global sanad_boot_multiboot_magic
+sanad_boot_multiboot_magic:
+ .long 0
+.global sanad_boot_multiboot_info
+sanad_boot_multiboot_info:
+ .long 0
 .align 16
 .skip 262144
 .global kernel_stack_top
