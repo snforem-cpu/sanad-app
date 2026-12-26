@@ -1172,12 +1172,13 @@ static int rtl_server_receive(TcpPeer*peer){
   uint8_t*ip=rtl_frame+14u;uint32_t ihl=(uint32_t)(ip[0]&15u)*4u;
   if((ip[0]>>4)!=4u||ihl<20u||ip[9]!=6u||length<14u+ihl+20u)continue;
   uint8_t*tcp=ip+ihl;uint32_t thl=(uint32_t)(tcp[12]>>4)*4u;
-  if(thl<20u||length<14u+ihl+thl||get16(tcp+2u)!=8080u)continue;
+  uint32_t ip_total=get16(ip+2u);
+  if(thl<20u||ip_total<ihl+thl||length<14u+ip_total||get16(tcp+2u)!=8080u)continue;
   for(uint32_t i=0;i<6u;i++)peer->mac[i]=rtl_frame[6u+i];
   for(uint32_t i=0;i<4u;i++)peer->ip[i]=ip[12u+i];
   peer->port=get16(tcp);peer->seq=((uint32_t)tcp[4]<<24)|((uint32_t)tcp[5]<<16)|((uint32_t)tcp[6]<<8)|tcp[7];
   peer->ack=((uint32_t)tcp[8]<<24)|((uint32_t)tcp[9]<<16)|((uint32_t)tcp[10]<<8)|tcp[11];
-  peer->flags=tcp[13];peer->payload_len=length-(14u+ihl+thl);
+  peer->flags=tcp[13];peer->payload_len=ip_total-ihl-thl;
   if(peer->payload_len>sizeof(rtl_tcp_payload))continue;
   for(uint32_t i=0;i<peer->payload_len;i++)rtl_tcp_payload[i]=tcp[thl+i];
   return 1;
