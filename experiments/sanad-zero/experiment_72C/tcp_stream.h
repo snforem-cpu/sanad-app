@@ -3,7 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #define SANAD_TCP_CAP 4096u
-#define SANAD_TCP_MAX_SEGMENT 1200u
+#define SANAD_TCP_MAX_SEGMENT 1460u
 #define SANAD_TCP_RETRY_LIMIT 5u
 typedef struct {
     uint32_t seq;
