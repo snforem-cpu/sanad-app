@@ -62,6 +62,112 @@ jobs:
             -DENABLE_TESTING=OFF \
             -DENABLE_PROGRAMS=OFF
           cmake --build /tmp/mbedtls-build --parallel 2
+      - name: Relocatable freestanding TLS archive link and forbidden dependency gate
+        run: |
+          set -eu
+          crypto="$(find /tmp/mbedtls-build -name libmbedcrypto.a -print -quit)"
+          x509="$(find /tmp/mbedtls-build -name libmbedx509.a -print -quit)"
+          tls="$(find /tmp/mbedtls-build -name libmbedtls.a -print -quit)"
+          everest="$(find /tmp/mbedtls-build -name libeverest.a -print -quit)"
+          p256m="$(find /tmp/mbedtls-build -name libp256m.a -print -quit)"
+          test -n "$crypto" && test -n "$x509" && test -n "$tls"
+          cat > /tmp/sanad_tls_api_probe.c <<'EOF'
+          #include <stddef.h>
+          #include <mbedtls/ssl.h>
+          #include <mbedtls/x509_crt.h>
+          #include <mbedtls/entropy.h>
+          int sanad_rng(void *ctx, unsigned char *out, size_t len) {
+              (void)ctx; (void)out; (void)len;
+              return MBEDTLS_ERR_ENTROPY_SOURCE_FAILED;
+          }
+          static int bio_send(void *ctx, const unsigned char *buf, size_t len) {
+              (void)ctx; (void)buf; (void)len; return MBEDTLS_ERR_SSL_WANT_WRITE;
+          }
+          static int bio_recv(void *ctx, unsigned char *buf, size_t len) {
+              (void)ctx; (void)buf; (void)len; return MBEDTLS_ERR_SSL_WANT_READ;
+          }
+          int sanad_tls_api_link_probe(void) {
+              mbedtls_ssl_context ssl;
+              mbedtls_ssl_config conf;
+              mbedtls_x509_crt ca;
+              mbedtls_ssl_init(&ssl);
+              mbedtls_ssl_config_init(&conf);
+              mbedtls_x509_crt_init(&ca);
+              int rc = mbedtls_ssl_config_defaults(&conf, MBEDTLS_SSL_IS_CLIENT,
+                        MBEDTLS_SSL_TRANSPORT_STREAM, MBEDTLS_SSL_PRESET_DEFAULT);
+              mbedtls_ssl_conf_rng(&conf, sanad_rng, 0);
+              mbedtls_ssl_conf_authmode(&conf, MBEDTLS_SSL_VERIFY_REQUIRED);
+              mbedtls_ssl_conf_ca_chain(&conf, &ca, 0);
+              if (rc == 0) rc = mbedtls_ssl_setup(&ssl, &conf);
+              if (rc == 0) mbedtls_ssl_set_hostname(&ssl, "sanad.local");
+              mbedtls_ssl_set_bio(&ssl, 0, bio_send, bio_recv, 0);
+              mbedtls_ssl_free(&ssl);
+              mbedtls_ssl_config_free(&conf);
+              mbedtls_x509_crt_free(&ca);
+              return rc;
+          }
+          EOF
+          gcc -m32 -std=c99 -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-pic -fno-stack-protector \
+            -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 -I/tmp/mbedtls/include \
+            -c /tmp/sanad_tls_api_probe.c -o /tmp/sanad_tls_api_probe.o
+          ld -m elf_i386 -r --whole-archive "$crypto" "$x509" "$tls" \
+            ${everest:+"$everest"} ${p256m:+"$p256m"} --no-whole-archive \
+            /tmp/sanad_tls_api_probe.o -o /tmp/sanad-mbedtls-freestanding-reloc.o
+          nm -u /tmp/sanad-mbedtls-freestanding-reloc.o | awk '{print $2}' | sort -u > /tmp/sanad72b-audit.external-symbols.txt
+          cat /tmp/sanad72b-audit.external-symbols.txt
+          if grep -E '^(socket|connect|accept|bind|listen|recv|send|read|write|close|open|time|gmtime|calloc|malloc|free|printf|snprintf|fprintf|fopen|fread|fwrite|inet_pton|__errno_location|__memcpy_chk|__memset_chk)        run: |
+          cat > /tmp/sanad_entropy_contract.c <<'EOF'
+          #include <stddef.h>
+          #include <mbedtls/entropy.h>
+          static int trusted_entropy_source_installed;
+          int sanad_entropy_poll(void *ctx, unsigned char *out, size_t len, size_t *olen) {
+              (void)ctx;
+              (void)out;
+              (void)len;
+              if (olen) *olen = 0;
+              if (!trusted_entropy_source_installed) return MBEDTLS_ERR_ENTROPY_SOURCE_FAILED;
+              return MBEDTLS_ERR_ENTROPY_SOURCE_FAILED;
+          }
+          int sanad_entropy_contract_probe(void) {
+              unsigned char out[32];
+              size_t olen = 99;
+              int rc = sanad_entropy_poll(0, out, sizeof(out), &olen);
+              return (rc == MBEDTLS_ERR_ENTROPY_SOURCE_FAILED && olen == 0) ? 0 : 1;
+          }
+          EOF
+          gcc -m32 -std=c11 -Wall -Wextra -Werror -ffreestanding -fno-pic -fno-stack-protector \
+            -I/tmp/mbedtls/include -c /tmp/sanad_entropy_contract.c -o /tmp/sanad_entropy_contract.o
+          file /tmp/sanad_entropy_contract.o
+          nm -u /tmp/sanad_entropy_contract.o
+          echo "EXPERIMENT 72B FAIL-CLOSED ENTROPY CALLBACK CONTRACT COMPILE: PASS"
+      - name: Inventory unresolved archive symbols
+        run: |
+          set -eu
+          mkdir -p /tmp/sanad72b-audit
+          for lib in libmbedcrypto.a libmbedx509.a libmbedtls.a; do
+            archive="$(find /tmp/mbedtls-build -name "$lib" -print -quit)"
+            test -n "$archive"
+            nm -u "$archive" > "/tmp/sanad72b-audit/$lib.undefined.txt"
+            echo "=== $lib undefined symbol count ==="
+            wc -l "/tmp/sanad72b-audit/$lib.undefined.txt"
+            sed -n '1,100p' "/tmp/sanad72b-audit/$lib.undefined.txt"
+          done
+          echo "EXPERIMENT 72B ARCHIVE DEPENDENCY INVENTORY: PASS"
+      - name: Publish audit artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanad-72B-freestanding-audit
+          path: |
+            /tmp/sanad72b-audit/
+            /tmp/sanad_entropy_contract.o
+            /tmp/sanad-mbedtls-freestanding-reloc.o
+            /tmp/sanad72b-audit.external-symbols.txt
+ /tmp/sanad72b-audit.external-symbols.txt; then
+            echo "FORBIDDEN HOST OS OR LIBC DEPENDENCY DETECTED"
+            exit 1
+          fi
+          echo "EXPERIMENT 72B RELOCATABLE FREESTANDING TLS LINK: PASS"
+          echo "EXTERNAL SYMBOLS ARE KERNEL ABI REQUIREMENTS, NOT YET IMPLEMENTED RUNTIME"
       - name: Compile fail-closed entropy callback contract
         run: |
           cat > /tmp/sanad_entropy_contract.c <<'EOF'
