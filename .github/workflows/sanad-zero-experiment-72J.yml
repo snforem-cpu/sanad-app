@@ -8,6 +8,13 @@ on:
       - "experiments/sanad-zero/experiment_72L/**"
       - "experiments/sanad-zero/experiment_72L/**"
       - "experiments/sanad-zero/experiment_73/**"
+      - "src/lib/feed.ts"
+      - "src/lib/social.ts"
+      - "src/lib/messaging.ts"
+      - "src/lib/community.ts"
+      - "src/lib/sanad-kernel-client.ts"
+      - "tests/kernel-browser.mjs"
+      - "app/kernel-bridge/**"
       - ".github/workflows/sanad-zero-experiment-72J.yml"
   push:
     paths:
