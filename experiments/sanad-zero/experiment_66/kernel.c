@@ -1264,7 +1264,8 @@ static void rtl_dns_client_test(void){
   uint32_t answers=get16(d+6u),pos=12u;
   while(pos<dns_len&&d[pos]){if((d[pos]&0xC0u)==0xC0u){pos+=2u;break;}pos+=(uint32_t)d[pos]+1u;}
   if(pos<dns_len&&d[pos]==0u)pos++;
-  if(pos+4u>dns_len)continue;pos+=4u;
+  if(pos+4u>dns_len)continue;
+  pos+=4u;
   for(uint32_t n=0;n<answers&&pos+12u<=dns_len;n++){
    if((d[pos]&0xC0u)==0xC0u)pos+=2u;
    else{while(pos<dns_len&&d[pos]){if((d[pos]&0xC0u)==0xC0u){pos+=2u;break;}pos+=(uint32_t)d[pos]+1u;}if(pos<dns_len&&d[pos]==0u)pos++;}
