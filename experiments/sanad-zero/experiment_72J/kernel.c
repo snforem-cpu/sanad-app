@@ -188,7 +188,7 @@ static int api_meta_load(void){
  else if(va){api_meta=*ma;api_meta_active=0;}
  else if(vb){api_meta=*mb;api_meta_active=1;}
  else{
-  for(uint32_t z=0;z<sizeof(api_meta);z++)((uint8_t*)&api_meta)[z]=0;api_meta.magic=API_META_MAGIC;api_meta.version=API_STORE_VERSION;api_meta.next_id=1u;api_meta_active=1u;
+  for(uint32_t z=0;z<sizeof(api_meta);z++){((uint8_t*)&api_meta)[z]=0;}\n  api_meta.magic=API_META_MAGIC;api_meta.version=API_STORE_VERSION;api_meta.next_id=1u;api_meta_active=1u;
   if(!api_meta_commit())return 0;
  }
  return 1;
@@ -1257,7 +1257,7 @@ static int api_prefix(const uint8_t*r,uint32_t n,const char*s){uint32_t i=0;whil
 static uint32_t api_append_text(uint8_t*out,uint32_t pos,uint32_t cap,const char*s){while(*s&&pos<cap)out[pos++]=(uint8_t)*s++;return pos;}
 static uint32_t api_append_u32(uint8_t*out,uint32_t pos,uint32_t cap,uint32_t v){
  char digits[10];uint32_t n=0;if(v==0u)digits[n++]='0';else while(v&&n<sizeof(digits)){digits[n++]=(char)('0'+v%10u);v/=10u;}
- while(n&&pos<cap)out[pos++]=(uint8_t)digits[--n];return pos;
+ while(n&&pos<cap){out[pos++]=(uint8_t)digits[--n];}\n return pos;
 }
 static int api_send_http(const TcpPeer*peer,uint32_t server_seq,uint32_t client_next,uint32_t status,const char*reason,const uint8_t*body,uint32_t body_len){
  uint8_t response[1200];uint32_t pos=0;
