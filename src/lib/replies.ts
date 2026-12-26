@@ -1,4 +1,4 @@
-import type { Models } from "appwrite";
+import type { KernelRecord } from "@/lib/sanad-kernel-client";
 import { createMemberNotification } from "@/lib/community";
 import { kernelCreate, kernelCurrentUser, kernelList, kernelRead } from "@/lib/sanad-kernel-client";
 
@@ -12,7 +12,7 @@ export type Reply = {
   ownerName?: string;
 };
 
-type ReplyRow = Models.Row & {
+type ReplyRow = KernelRecord & {
   $id: string;
   listingId: string;
   ownerId: string;
@@ -52,7 +52,7 @@ export async function createReply(listingId: string, body: string): Promise<Repl
   if (cleanBody.length < 2 || cleanBody.length > 2000) {
     throw new Error("Reply must be between 2 and 2000 characters.");
   }
-  const parent = await kernelRead<Models.Row & {postType:string;ownerId:string}>("listings",listingId);
+  const parent = await kernelRead<KernelRecord & {postType:string;ownerId:string}>("listings",listingId);
   if (parent.postType !== "question") {
     throw new Error("Replies can only be added to community questions.");
   }
