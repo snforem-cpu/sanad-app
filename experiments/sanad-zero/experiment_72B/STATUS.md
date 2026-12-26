@@ -37,3 +37,5 @@ Rerun after removing the last misplaced guest log path from the shell step.
 Guest link and ELF validation passed; QEMU did not reach the host TCP test endpoint. Added serial-log capture immediately after the TLS init window to isolate whether the guest hangs or fails during initialization.
 
 Boot diagnostic fix: launch the already validated Multiboot2 ELF directly with QEMU -kernel (rather than relying on the GRUB ISO boot path), and capture QEMU guest errors alongside serial output.
+
+QEMU diagnosis: its direct -kernel loader does not accept this Multiboot2 ELF (requires a PVH note). Restored the GRUB Multiboot2 boot path and enabled GRUB serial console output so bootloader/kernel failures are visible.
