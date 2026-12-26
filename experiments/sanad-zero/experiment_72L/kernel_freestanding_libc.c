@@ -47,3 +47,20 @@ void free(void *pointer){
         heap_used=0;heap_allocations=0;heap_frees=0;
     }
 }
+
+int strncmp(const char *a,const char *b,size_t n){
+    for(size_t i=0;i<n;i++){
+        unsigned char x=(unsigned char)a[i],y=(unsigned char)b[i];
+        if(x!=y)return x<y?-1:1;
+        if(!x)return 0;
+    }
+    return 0;
+}
+void *__memset_chk(void *destination,int value,size_t length,size_t destination_size){
+    if(length>destination_size)__builtin_trap();
+    return memset(destination,value,length);
+}
+void *__memcpy_chk(void *destination,const void *source,size_t length,size_t destination_size){
+    if(length>destination_size)__builtin_trap();
+    return memcpy(destination,source,length);
+}
