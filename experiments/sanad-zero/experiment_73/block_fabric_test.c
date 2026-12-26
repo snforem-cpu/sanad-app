@@ -15,5 +15,5 @@ int main(void){Disk a={0},b={0},c={0};sanad_block_device da,db,dc;sanad_block_fa
  CHECK(f.device_count==3&&sanad_block_fabric_capacity(&f)==12);
  CHECK(!sanad_block_fabric_write(&f,2,6,in));CHECK(a.writes==1&&b.writes==1&&c.writes==0);
  CHECK(!sanad_block_fabric_read(&f,2,6,out));CHECK(!memcmp(in,out,sizeof(in)));CHECK(a.reads==1&&b.reads==1);
- CHECK(sanad_block_fabric_read(&f,11,2,out)==-1);CHECK(sanad_block_fabric_add(&f,&na,&da)==-3);
+ CHECK(sanad_block_fabric_read(&f,11,2,out)==-1);CHECK(sanad_block_fabric_add(&f,&na,&da)==-3);\n sanad_block_device mismatch;\n CHECK(!sanad_block_device_init(&mismatch,&a,2,1024,4,SANAD_BLOCK_F_READ,rd,NULL,NULL));\n sanad_block_fabric_node nm; CHECK(sanad_block_fabric_add(&f,&nm,&mismatch)==-4);
  puts("SANAD expandable block fabric tests: PASS");return 0;}
