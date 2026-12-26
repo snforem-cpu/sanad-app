@@ -1,4 +1,4 @@
-name: SANAD Block Device v2
+name: SANAD Block Device v2 # includes domain-store payload replay regression test
 on:
   workflow_dispatch:
   push:
