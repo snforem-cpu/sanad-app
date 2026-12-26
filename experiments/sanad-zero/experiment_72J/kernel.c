@@ -236,6 +236,14 @@ static int api_post_read(uint32_t id,uint8_t*out,uint32_t capacity,uint32_t*leng
  for(uint32_t i=0;i<r->length;i++)out[i]=r->payload[i];
  *length_out=r->length;return 1;
 }
+static int api_post_read_owner(uint32_t id,uint8_t*out,uint32_t capacity,uint32_t*length_out,uint32_t*owner_out){
+ if(!id||id>API_MAX_RECORDS||!out||!length_out)return 0;
+ if(!ata_sector(API_RECORD_BASE+id-1u,api_record_verify,0))return 0;
+ ApiRecord*r=(ApiRecord*)api_record_verify;
+ if(!api_record_valid(r)||r->id!=id||r->length>capacity)return 0;
+ for(uint32_t i=0;i<r->length;i++)out[i]=r->payload[i];
+ *length_out=r->length;if(owner_out)*owner_out=r->owner;return 1;
+}
 
 static uint32_t page_checksum(const uint8_t*p);
 static uint32_t metadata_checksum(const SwapMeta*m){const uint8_t*p=(const uint8_t*)m;uint32_t h=2166136261u;for(uint32_t i=0;i<32u;i++){h^=p[i];h*=16777619u;}return h;}
@@ -1363,6 +1371,23 @@ static int api_json_string(const uint8_t *body,uint32_t length,const char *key,c
  }
  return 0;
 }
+static int api_json_u32(const uint8_t*body,uint32_t length,const char*key,uint32_t*out){
+ uint32_t k=api_string_length(key);
+ for(uint32_t i=0;i+k+4u<length;i++){
+  if(body[i]!='"')continue;
+  uint32_t j=0;while(j<k&&body[i+1u+j]==(uint8_t)key[j])j++;
+  if(j!=k||body[i+1u+k]!='"')continue;
+  uint32_t p=i+k+2u;while(p<length&&(body[p]==' '||body[p]=='\t'))p++;
+  if(p>=length||body[p++]!='!'){}
+  if(p>=length||body[p++]!=':')return 0;
+  while(p<length&&(body[p]==' '||body[p]=='\t'))p++;
+  if(p>=length||body[p]<'0'||body[p]>'9')return 0;
+  uint32_t value=0;
+  while(p<length&&body[p]>='0'&&body[p]<='9'){uint32_t d=(uint32_t)(body[p++]-'0');if(value>(0xFFFFFFFFu-d)/10u)return 0;value=value*10u+d;}
+  *out=value;return value>0u;
+ }
+ return 0;
+}
 static int api_hex_value(uint8_t c){
  if(c>='0'&&c<='9')return c-'0';
  if(c>='a'&&c<='f')return c-'a'+10;
@@ -1424,7 +1449,7 @@ static int api_revoke_session(const uint8_t *request,uint32_t header_end){
 
 static void rtl_sanad_api_server(void){
  uint32_t initial_count=api_meta.count;
- uint32_t expected=initial_count?3u:14u;
+ uint32_t expected=initial_count?4u:17u;
  ok("SANAD API LISTENER INITIALIZED ON PORT 8080");say("SANAD API SERVER READY\r\n");
  for(uint32_t connection=0;connection<expected;connection++){
   TcpPeer peer;uint32_t server_seq=0,client_next=0,request_len=0;
@@ -1527,6 +1552,18 @@ static void rtl_sanad_api_server(void){
     p=api_append_text(body,p,sizeof(body),"\"}");
     body_len=p;status=200u;ok("SANAD API PUBLIC PROFILE READ FROM ATA");
    }
+  }else if(api_prefix(request,request_len,"POST /v1/messages ")){
+   uint32_t content_len=api_content_length(request,header_end),actual=header_end?request_len-header_end:0u;
+   uint32_t owner=api_authenticated_user(request,header_end),recipient=0u;
+   char message_text[400],recipient_name[SANAD_USERNAME_MAX+1u];
+   if(!owner){status=401u;static const uint8_t unauthorized[]="{\"error\":\"unauthorized\"}";body_len=sizeof(unauthorized)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=unauthorized[j];}
+   else if(!header_end||!api_has_json_content_type(request,header_end)||content_len!=actual||actual>484u||
+           !api_json_u32(request+header_end,actual,"recipient_id",&recipient)||
+           !sanad_identity_store_get_username(&api_identity_store,recipient,recipient_name,sizeof(recipient_name))||
+           !api_json_string(request+header_end,actual,"body",message_text,sizeof(message_text))){
+    status=400u;body_len=sizeof(bad_request)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=bad_request[j];
+   }else if(!api_post_create(request+header_end,actual,owner,&id)){status=507u;body_len=sizeof(bad_request)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=bad_request[j];}
+   else{status=201u;uint32_t p=0;for(uint32_t j=0;j<sizeof(created)-1u;j++)body[p++]=created[j];p=api_append_u32(body,p,sizeof(body),id);body[p++]='}';body_len=p;ok("SANAD DIRECT MESSAGE STORED WITH SENDER OWNERSHIP");}
   }else if(api_prefix(request,request_len,"POST /v1/posts ")){
    uint32_t content_len=api_content_length(request,header_end),actual=header_end?request_len-header_end:0u;
    uint32_t owner=api_authenticated_user(request,header_end);
@@ -1541,6 +1578,13 @@ static void rtl_sanad_api_server(void){
     uint32_t p=0;for(uint32_t i=0;i<sizeof(created)-1u;i++)body[p++]=created[i];p=api_append_u32(body,p,sizeof(body),id);body[p++]='}';body_len=p;
     ok("SANAD API AUTHENTICATED POST COMMITTED TO ATA WITH USER OWNER");
    }
+  }else if(api_prefix(request,request_len,"GET /v1/messages/")){
+   uint32_t user=api_authenticated_user(request,header_end),i=17u;id=0u;
+   while(i<request_len&&request[i]>='0'&&request[i]<='9'){uint32_t d=(uint32_t)(request[i++]-'0');if(id>(0xFFFFFFFFu-d)/10u){id=0u;break;}id=id*10u+d;}
+   uint32_t length=0u,sender=0u;
+   if(!user){status=401u;static const uint8_t unauthorized[]="{\"error\":\"unauthorized\"}";body_len=sizeof(unauthorized)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=unauthorized[j];}
+   else if(!id||!api_post_read_owner(id,body,sizeof(body),&length,&sender)){status=404u;body_len=sizeof(not_found)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=not_found[j];}
+   else{uint32_t recipient=0u;if(sender!=user&&(!api_json_u32(body,length,"recipient_id",&recipient)||recipient!=user)){status=403u;static const uint8_t forbidden[]="{\"error\":\"forbidden\"}";body_len=sizeof(forbidden)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=forbidden[j];}else{body_len=length;status=200u;ok("SANAD MESSAGE READ AUTHORIZED FOR PARTICIPANT");}}
   }else if(api_prefix(request,request_len,"GET /v1/posts/")){
    uint32_t i=14u;id=0;while(i<request_len&&request[i]>='0'&&request[i]<='9'){id=id*10u+(uint32_t)(request[i]-'0');i++;}
    if(!id||!api_post_read(id,body,sizeof(body),&body_len)){
