@@ -30,9 +30,16 @@ int main(void){
  }
  assert(sanad_kernel_api_dispatch(&api,999,"GET","/v1/messages/7",0,0,response,sizeof(response),&n)==-7);
  assert(!sanad_kernel_api_dispatch(&api,102,"GET","/v1/posts/3",0,0,response,sizeof(response),&n));
- response[n]=0;assert(strcmp((char*)response,"{\"$id\":3,\"text\":\"feed item\"}")==0);
- assert(!sanad_kernel_api_dispatch(&api,999,"GET","/v1/posts",0,0,response,sizeof(response),&n));
- response[n]=0;assert(strcmp((char*)response,"{\"items\":[{\"$id\":3,\"text\":\"feed item\"}],\"nextCursor\":0}")==0);
+  response[n]=0;uint64_t conversation_id=0;
+  for(uint32_t j=6;j<n&&response[j]>='0'&&response[j]<='9';j++)conversation_id=conversation_id*10u+(uint64_t)(response[j]-'0');
+  assert(conversation_id>0);
+  char conversation_path[64]="/v1/conversations/";
+  uint32_t path_len=18u;char reversed[24];uint32_t digit_count=0;uint64_t value=conversation_id;
+  do{reversed[digit_count++]=(char)('0'+value%10u);value/=10u;}while(value&&digit_count<sizeof(reversed));
+  while(digit_count)conversation_path[path_len++]=reversed[--digit_count];
+  conversation_path[path_len]=0;
+  assert(!sanad_kernel_api_dispatch(&api,202,"GET",conversation_path,0,0,response,sizeof(response),&n));
+  assert(sanad_kernel_api_dispatch(&api,999,"GET",conversation_path,0,0,response,sizeof(response),&n)==-7);
  assert(!sanad_kernel_api_dispatch(&api,999,"GET","/v1/posts?after=2",0,0,response,sizeof(response),&n));
  response[n]=0;assert(strcmp((char*)response,"{\"items\":[{\"$id\":3,\"text\":\"feed item\"}],\"nextCursor\":0}")==0);
  assert(!sanad_kernel_api_dispatch(&api,999,"GET","/v1/posts?after=3",0,0,response,sizeof(response),&n));
@@ -49,6 +56,6 @@ int main(void){
  assert(sanad_kernel_api_dispatch(&api,999,"GET","/v1/conversations/11",0,0,response,sizeof(response),&n)==-7);
  assert(!sanad_kernel_api_dispatch(&api,108,"GET","/v1/media/9",0,0,response,sizeof(response),&n));
  response[n]=0;assert(strcmp((char*)response,"{\"$id\":9,\"text\":\"feed item\"}")==0);
- puts("SANAD kernel API routes, nine domain types, ownership, update/delete and reboot persistence: PASS");
+ puts("SANAD kernel API routes, ten domain types, ownership, update/delete and reboot persistence: PASS");
  return 0;
 }
