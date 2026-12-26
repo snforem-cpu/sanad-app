@@ -221,10 +221,14 @@ export async function listMemberPosts(userId:string){
  const rows=await kernelList<SocialPost>("posts");
  return hydrateSharedPosts(rows.filter(post=>post.ownerId===userId).sort((a,b)=>Date.parse(b.createdAt||"")-Date.parse(a.createdAt||"")));
 }
-export async function listMemberListings(userId:string){const r=await db.listRows<Models.Row & {ownerId:string;title:string;description:string;postType:string;city:string;createdAt:string}>({databaseId:DATABASE_ID,tableId:"listings",queries:[Query.equal("ownerId",[userId]),Query.orderDesc("$createdAt"),Query.limit(100)]});return r.rows;}
-export async function listMemberReplies(userId:string){const r=await db.listRows<Models.Row & {ownerId:string;listingId:string;body:string;createdAt:string}>({databaseId:DATABASE_ID,tableId:"replies",queries:[Query.equal("ownerId",[userId]),Query.orderDesc("$createdAt"),Query.limit(100)]});return r.rows;}
-
-export type SearchMember = Pick<MemberProfile, "$id" | "userId" | "username" | "displayName" | "bio" | "city" | "avatarId">;
+export async function listMemberListings(userId:string){
+ return (await kernelList<Models.Row & {ownerId:string;title:string;description:string;postType:string;city:string;createdAt:string}>("listings"))
+  .filter(row=>row.ownerId===userId).sort((a,b)=>Date.parse(b.createdAt||"")-Date.parse(a.createdAt||"")).slice(0,100);
+}
+export async function listMemberReplies(userId:string){
+ return (await kernelList<Models.Row & {ownerId:string;listingId:string;body:string;createdAt:string}>("answers"))
+  .filter(row=>row.ownerId===userId).sort((a,b)=>Date.parse(b.createdAt||"")-Date.parse(a.createdAt||"")).slice(0,100);
+}
 export async function searchMemberProfiles(term: string): Promise<SearchMember[]> {
  const query=normalizeUsername(term.replace(/^.*[?&]username=/i,"").replace(/.*\/profile\//i,"").replace(/[?#].*$/,""));
  const needle=term.trim().toLocaleLowerCase("ar");
