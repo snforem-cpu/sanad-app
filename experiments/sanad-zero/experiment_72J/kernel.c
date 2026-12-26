@@ -1776,6 +1776,7 @@ static void rtl_sanad_api_server(void){
  }
   const char*reason=status==200u?"OK":(status==201u?"Created":(status==400u?"Bad Request":(status==401u?"Unauthorized":(status==422u?"Unprocessable Content":(status==403u?"Forbidden":(status==409u?"Conflict":(status==507u?"Insufficient Storage":"Not Found")))))));
   expect(api_send_http(&peer,server_seq,client_next,status,reason,body,body_len),"SANAD API HTTP RESPONSE FAILED\r\n");
+ }
  if(initial_count)ok("SANAD API RECORD RECOVERED AFTER COLD BOOT");
  else ok("SANAD API POST READBACK VERIFIED IN FIRST BOOT");
  ok("SANAD API REQUEST BATCH COMPLETED");
