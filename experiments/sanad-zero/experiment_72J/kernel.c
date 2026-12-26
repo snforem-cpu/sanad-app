@@ -231,11 +231,12 @@ static int api_domain_candidate(const char *method,const char *path){
  static const char *collections[]={"accounts","profiles","posts","comments","answers","reactions","messages","notifications","media","conversations"};
  if(!(api_text_eq(method,"GET")||api_text_eq(method,"POST")||api_text_eq(method,"PUT")||api_text_eq(method,"DELETE")))return 0;
  if(strncmp(path,"/v1/",4u)!=0)return 0;
- const char *p=path+4u;uint32_t k=0;while(p[k]&&p[k]!='/')k++;
+ const char *p=path+4u;uint32_t k=0;while(p[k]&&p[k]!='/'&&p[k]!='?')k++;
  for(uint32_t j=0;j<10u;j++){
   uint32_t n=0;while(collections[j][n])n++;
   if(n!=k||strncmp(p,collections[j],n)!=0)continue;
   if(!p[k])return 1;
+  if(p[k]=='?'&&strncmp(p+k,"?after=",7u)==0){const char *q=p+k+7u;if(!*q)return 0;while(*q>='0'&&*q<='9')q++;return *q==0;}
   if(p[k]!='/')return 0;
   p+=k+1u;if(!*p)return 0;
   while(*p){if(*p<'0'||*p>'9')return 0;p++;}
