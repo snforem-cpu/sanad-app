@@ -61,4 +61,4 @@ The existing B2 bucket is private. A real Worker-to-B2 upload, signed-read and d
 
 Copy `wrangler.example.toml` to a local `wrangler.toml`, set only non-secret configuration there, and provide secrets through the Worker secret mechanism. Never commit `wrangler.toml` or secret values.
 
-The GitHub Actions test suite covers the Worker API and B2 simulator. Passing CI is source-level evidence only; it does not prove that the Worker is deployed, that D1/B2 work live, or that the full SANAD frontend is connected.
+The GitHub Actions test suite covers the Worker API, B2 simulator and the shared domain-rule modules used by the existing SANAD product. Passing CI is source-level evidence only; it does not prove that the Worker is deployed, that D1/B2 work live, or that the full SANAD frontend is connected.
