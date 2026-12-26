@@ -1203,7 +1203,7 @@ static int rtl_same_peer(const TcpPeer*a,const TcpPeer*b){
  for(uint32_t i=0;i<4u;i++)if(a->ip[i]!=b->ip[i])return 0;
  return 1;
 }
-static void rtl_tcp_server_test(void){
+static void __attribute__((unused)) rtl_tcp_server_test(void){
  TcpPeer peer,incoming;ok("TCP SERVER LISTENER INITIALIZED ON PORT 8080");say("TCP SERVER READY\\r\\n");
  for(uint32_t connection=0;connection<2u;connection++){
   for(;;){
@@ -1397,7 +1397,7 @@ static int rtl_udp_server_send(const UdpPeer*peer,const uint8_t*payload,uint32_t
  for(uint32_t i=0;i<payload_len;i++)udp[8u+i]=payload[i];
  return rtl_send(frame,frame_len);
 }
-static void rtl_udp_server_test(void){
+static void __attribute__((unused)) rtl_udp_server_test(void){
  UdpPeer peer;ok("UDP SERVER LISTENER INITIALIZED ON PORT 8081");say("UDP SERVER READY\\r\\n");
  for(uint32_t n=0;n<3u;n++){
   expect(rtl_udp_server_receive(&peer),"UDP SERVER RECEIVE FAILED\\r\\n");
