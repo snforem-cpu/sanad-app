@@ -1583,7 +1583,7 @@ static void rtl_sanad_api_server(void){
    }
   }else if(api_prefix(request,request_len,"PUT /v1/users/")||api_prefix(request,request_len,"DELETE /v1/users/")){
    int is_follow=api_prefix(request,request_len,"PUT /v1/users/");
-   uint32_t user=api_authenticated_user(request,header_end),i=is_follow?15u:18u;id=0u;
+   uint32_t user=api_authenticated_user(request,header_end),i=is_follow?14u:17u;id=0u;
    while(i<request_len&&request[i]>='0'&&request[i]<='9'){
     uint32_t d=(uint32_t)(request[i++]-'0');
     if(id>(0xFFFFFFFFu-d)/10u){id=0u;break;}
