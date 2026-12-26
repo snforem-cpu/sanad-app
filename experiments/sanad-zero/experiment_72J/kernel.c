@@ -1379,7 +1379,7 @@ static int api_send_http(const TcpPeer*peer,uint32_t server_seq,uint32_t client_
  response[pos++]=' ';pos=api_append_text(response,pos,sizeof(response),reason);
  pos=api_append_text(response,pos,sizeof(response),"\r\nContent-Type: application/json\r\nContent-Length: ");
  pos=api_append_u32(response,pos,sizeof(response),body_len);
- pos=api_append_text(response,pos,sizeof(response),"\r\nAccess-Control-Allow-Origin: *\\r\\nAccess-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\\r\\nAccess-Control-Allow-Headers: Authorization, Content-Type\\r\\nAccess-Control-Max-Age: 600\\r\\nConnection: close\r\n\r\n");
+ pos=api_append_text(response,pos,sizeof(response),"\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r\nAccess-Control-Allow-Headers: Authorization, Content-Type\r\nAccess-Control-Max-Age: 600\r\nConnection: close\r\n\r\n");
  if(pos+body_len>sizeof(response))return 0;
  for(uint32_t i=0;i<body_len;i++)response[pos+i]=body[i];
  uint32_t total=pos+body_len;
