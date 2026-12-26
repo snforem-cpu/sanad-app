@@ -234,14 +234,14 @@ jobs:
           assert status==200 and json.loads(body)["username"]=="sudan_user",(status,body)
           print("PUBLIC PROFILE SURVIVES COLD REBOOT: PASS")
           status,body=request("GET","/v1/messages/2",headers={"Authorization":"Bearer "+login["token"]})
+          assert status==200 and json.loads(body)["body"]=="رسالة اختبار محفوظة",(status,body)
+          print("DIRECT MESSAGE SURVIVES COLD REBOOT: PASS")
           status,body=request("POST","/v1/auth/login",{"username":"sudan_user_three","password":"third-secure-passphrase"})
           assert status==200,(status,body)
           third_token=json.loads(body)["token"]
           status,body=request("DELETE","/v1/users/1/follow",headers={"Authorization":"Bearer "+third_token})
           assert status==200 and json.loads(body).get("following") is True,(status,body)
           print("FOLLOW STATE RECOVERED AFTER COLD REBOOT: PASS")
-          assert status==200 and json.loads(body)["body"]=="رسالة اختبار محفوظة",(status,body)
-          print("DIRECT MESSAGE SURVIVES COLD REBOOT: PASS")
           PY
           for i in $(seq 1 150); do
             grep -Fq "SANAD API COLD-BOOT RECOVERY COMPLETE" /tmp/sanad72j-second.log && break
