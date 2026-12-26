@@ -1,5 +1,5 @@
 #include <stdint.h>
-#include "../experiment_72C/tcp_stream.h"
+#include "tcp_stream.h"
 static sanad_tcp_stream tcp_stream;
 static int tcp_stream_active;
 #define COM 0x3F8
