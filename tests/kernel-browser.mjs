@@ -11,6 +11,7 @@ try {
   const page = await context.newPage();
   const browserErrors = [];
   page.on("pageerror", error => browserErrors.push(error.message));
+  page.on("console", message => { if (message.type() === "error") browserErrors.push("console: " + message.text()); });
   await page.goto("http://127.0.0.1:3000/kernel-bridge", { waitUntil: "domcontentloaded", timeout: 30000 });
   await page.waitForTimeout(2500);
   await page.fill("#kernel-username", "browser-test-appwrite-user");
@@ -35,6 +36,14 @@ try {
     await page.getByText("هذا المنشور أُرسل من المتصفح إلى خادم HTTP في نواة سند.", { exact: false }).waitFor({ timeout: 30000 });
     console.log("SANAD_HOME_FEED_READS_KERNEL_POSTS: PASS");
     await page.goto("http://127.0.0.1:3000/services/", { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(2500);
+    const listingDiagnostic = await page.evaluate(async () => {
+      const token = localStorage.getItem("sanad.kernel.session") || "";
+      const response = await fetch("http://127.0.0.1:18080/v1/listings", { headers: token ? { Authorization: "Bearer " + token } : {} });
+      return { status: response.status, body: (await response.text()).slice(0, 3000) };
+    });
+    console.log("SANAD_LISTINGS_API_DIAGNOSTIC:", JSON.stringify(listingDiagnostic));
+    console.log("SANAD_SERVICES_PAGE_TEXT:", (await page.locator("body").innerText()).slice(0, 3000));
     await page.getByText("عرض خدمة محفوظ في نواة سند", { exact: false }).waitFor({ timeout: 30000 });
     console.log("SANAD_SERVICES_PAGE_READS_KERNEL_LISTINGS: PASS");
   } else if (mode === "verify") {
