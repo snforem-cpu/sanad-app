@@ -7,7 +7,7 @@ import { uploadPostImage, uploadProfileImageToB2, deletePostImage } from "@/lib/
 import { kernelCreate, kernelCurrentUser, kernelDelete, kernelList, kernelRead, kernelUpdate } from "@/lib/sanad-kernel-client";
 const storage=new Storage(appwriteClient);
 const DATABASE_ID="sanad"; const POSTS="social_posts"; const REACTIONS="social_reactions"; const COMMENTS="social_comments"; const BUCKET="sanad-social-media";
-type BlockEdge={blockerId:string;blockedId:string};
+type BlockEdge={$id:string;blockerId:string;blockedId:string};
 async function blockedBetween(firstId:string,secondId:string){
  const [a,b]=[Number(firstId),Number(secondId)];
  if(!Number.isSafeInteger(a)||!Number.isSafeInteger(b)||!a||!b)return false;
