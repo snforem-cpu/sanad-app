@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { kernelCreate, kernelCurrentUser, kernelDelete, kernelList, kernelRead, kernelUpdate } from "@/lib/sanad-kernel-client";
-import { supportAction } from "@/lib/support";
+
 
 export type ReportTarget="listing"|"reply"|"post"|"comment"|"user"|"message";
 export type CollaborationStatus="proposed"|"in_progress"|"completed"|"cancelled";
@@ -20,8 +20,8 @@ export async function reportContent(input:{targetType:ReportTarget;targetId:stri
  if(input.targetOwnerId===reporterId)throw new Error("لا يمكنك الإبلاغ عن محتوى حسابك.");
  const labels:Record<ReportTarget,string>={listing:"طلب أو عرض",reply:"رد",post:"منشور",comment:"تعليق",user:"حساب",message:"رسالة"};
  const details=[input.reason.trim(),(input.details||"").trim()].filter(Boolean).join("\n\n");
- const result=await supportAction<{ticket:unknown}>({action:"support-create",category:"report",subject:"بلاغ عن "+labels[input.targetType],details:"سبب البلاغ: "+details,targetReference:input.targetType+":"+input.targetId});
- return result.ticket;
+ const id=await kernelCreate("reports",{reporterId,recipientId:numericId(input.targetOwnerId||"0"),targetType:input.targetType,targetId:input.targetId,targetOwnerId:input.targetOwnerId||"",reason:input.reason.trim().slice(0,300),details:(input.details||"").trim().slice(0,2000),status:"new",createdAt:new Date().toISOString()});
+ return kernelRead("reports",id);
 }
 
 export async function blockMember(blockedId:string){
