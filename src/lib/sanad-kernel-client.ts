@@ -99,30 +99,6 @@ export async function kernelRegister(username: string, password: string): Promis
   });
 }
 
-async function stableKernelCredentials(appwriteUserId: string, password: string): Promise<{ username: string; password: string }> {
-  const bytes = new TextEncoder().encode(appwriteUserId);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  const hex = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
-  const secretBytes = new TextEncoder().encode(appwriteUserId + ":" + password);
-  const secretDigest = await crypto.subtle.digest("SHA-256", secretBytes);
-  const secret = Array.from(new Uint8Array(secretDigest), byte => byte.toString(16).padStart(2, "0")).join("");
-  return { username: "m" + hex.slice(0, 22), password: secret };
-}
-
-/** Create or authenticate the matching kernel identity for an existing SANAD account. */
-export async function ensureKernelSession(appwriteUserId: string, password: string): Promise<KernelUser> {
-  const credentials = await stableKernelCredentials(appwriteUserId, password);
-  try {
-    return await kernelLogin(credentials.username, credentials.password);
-  } catch {
-    try { await kernelRegister(credentials.username, credentials.password); }
-    catch (error) {
-      if (!(error instanceof Error) || !/registration_rejected|409|conflict/i.test(error.message)) throw error;
-    }
-    return kernelLogin(credentials.username, credentials.password);
-  }
-}
-
 export type KernelIdentity = { $id: string; user_id: number; username: string; email: string; name: string };
 
 async function emailUsername(email: string): Promise<string> {
