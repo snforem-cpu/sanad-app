@@ -298,6 +298,19 @@ task_a_fault_resume:
  mov $task_a_counter,%ecx
  mov $4,%edx
  int $0x80
+ cmp $0,%eax
+ jne 3f
+ mov $0x22,%eax
+ mov $1,%ebx
+ mov $0,%ecx
+ int $0x80
+ cmp $0,%eax
+ jne 3f
+ mov $0x21,%eax
+ mov $1,%ebx
+ mov $task_a_counter,%ecx
+ mov $4,%edx
+ int $0x80
  cmp $4,%eax
  jne 3f
  cmp $0xCAFE,task_a_counter
@@ -436,6 +449,19 @@ task_b_fault_resume:
  mov $4,%edx
  int $0x80
  cmp $-1,%eax
+ jne 7f
+ mov $0x21,%eax
+ mov $1,%ebx
+ mov $task_b_counter,%ecx
+ mov $4,%edx
+ int $0x80
+ cmp $0,%eax
+ jne 7f
+ mov $0x22,%eax
+ mov $1,%ebx
+ mov $0,%ecx
+ int $0x80
+ cmp $0,%eax
  jne 7f
  mov $0x21,%eax
  mov $1,%ebx
