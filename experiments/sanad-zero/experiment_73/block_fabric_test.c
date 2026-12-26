@@ -41,7 +41,7 @@ int main(void) {
     CHECK(!sanad_block_device_init(&db, &b, 4, 512, 2,
         SANAD_BLOCK_F_READ | SANAD_BLOCK_F_WRITE | SANAD_BLOCK_F_FLUSH, rd, wr, fl));
     CHECK(!sanad_block_device_init(&dc, &c, 4, 512, 3,
-        SANAD_BLOCK_F_READ | SANAD_BLOCK_F_WRITE, rd, wr, NULL));
+        SANAD_BLOCK_F_READ | SANAD_BLOCK_F_WRITE | SANAD_BLOCK_F_FLUSH, rd, wr, fl));
     CHECK(!sanad_block_fabric_init(&fabric));
     CHECK(!sanad_block_fabric_add(&fabric, &na, &da));
     CHECK(!sanad_block_fabric_add(&fabric, &nb, &db));
