@@ -695,7 +695,8 @@ void syscall_handler(TaskFrame*frame){
    if(dir_add_ok[0]!=2u||dir_add_ok[1]!=2u||dir_duplicate_reject[0]!=1u||dir_duplicate_reject[1]!=1u)die("DIRECTORY ADD OR DUPLICATE REJECTION FAILED\r\n");
    if(dir_lookup_ok[0]!=4u||dir_lookup_ok[1]!=4u||dir_remove_ok[0]!=1u||dir_remove_ok[1]!=1u||dir_missing_reject[0]!=2u||dir_missing_reject[1]!=2u)die("DIRECTORY LOOKUP OR REMOVE FAILED\r\n");
    if(dir_list_ok[0]!=2u||dir_list_ok[1]!=2u||dir_acl_reject[0]!=1u||dir_acl_reject[1]!=1u);
-   if(file_open_path_ok[0]!=2u||file_open_path_ok[1]!=2u||file_open_path_reject[0]!=1u||file_open_path_reject[1]!=1u)die("PATH-BASED FILE OPEN COUNTS INVALID\\r\\n")die("DIRECTORY LIST OR ACL VALIDATION FAILED\r\n");
+    if(dir_list_ok[0]!=2u||dir_list_ok[1]!=2u||dir_acl_reject[0]!=1u||dir_acl_reject[1]!=1u)die("DIRECTORY LIST OR ACL VALIDATION FAILED\\r\\n");
+    if(file_open_path_ok[0]!=2u||file_open_path_ok[1]!=2u||file_open_path_reject[0]!=1u||file_open_path_reject[1]!=1u)die("PATH-BASED FILE OPEN COUNTS INVALID\\r\\n");
    if(!file_verify_disk(0u,0u,0xA11CEu)||!file_verify_disk(0u,1u,0xCAFEu)||!file_verify_disk(1u,0u,0xB0Bu)||!file_verify_disk(1u,1u,0xFACEu))die("FOUR PRIVATE FILES NOT VERIFIED ON ATA\r\n");
    ok("SYSTEM CALL GETPID RETURNED CORRECT TASK IDS");
    ok("TWO INDEPENDENT FILES CREATED FOR EACH TASK");
