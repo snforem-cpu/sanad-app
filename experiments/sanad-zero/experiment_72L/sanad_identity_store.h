@@ -29,4 +29,7 @@ int sanad_identity_store_register(sanad_identity_store *store, const char *usern
 int sanad_identity_store_login(sanad_identity_store *store, const char *username,
                                const uint8_t *password, size_t password_length,
                                uint32_t *user_id_out);
+int sanad_identity_store_get_username(sanad_identity_store *store,
+                                      uint32_t user_id, char *username_out,
+                                      size_t username_capacity);
 #endif
