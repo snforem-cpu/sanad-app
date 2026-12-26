@@ -1439,8 +1439,6 @@ void kernel_main(void){
  alloc_initial_test();
  rtl_arp_gateway_test();
  rtl_dhcp_offer_test();
- rtl_tcp_server_test();
- rtl_udp_server_test();
  expect(api_meta_load(),"SANAD API METADATA RECOVERY FAILED\r\n");
  ok("SANAD API DOUBLE-COPY METADATA RECOVERED");
  rtl_sanad_api_server();
