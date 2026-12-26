@@ -1,0 +1,58 @@
+name: SANAD Zero Experiment 59
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/experiment_59/**"
+      - ".github/workflows/sanad-zero-experiment-59.yml"
+jobs:
+  allocator-intent-recovery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y gcc-multilib binutils grub-pc-bin grub-common xorriso mtools qemu-system-x86
+      - name: Build freestanding kernel
+        run: |
+          cd experiments/sanad-zero/experiment_59
+          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -c kernel.c -o kernel.o
+          gcc -m32 -ffreestanding -fno-pie -fno-pic -c boot.S -o boot.o
+          ld -m elf_i386 -T linker.ld -nostdlib -o kernel.elf boot.o kernel.o
+          grub-file --is-x86-multiboot2 kernel.elf
+      - name: Build boot media and persistent disk
+        run: |
+          mkdir -p /tmp/sanad59/boot/grub
+          cp experiments/sanad-zero/experiment_59/kernel.elf /tmp/sanad59/boot/kernel.elf
+          printf '%s\n' 'set timeout=0' 'set default=0' 'menuentry "SANAD Experiment 59" { multiboot2 /boot/kernel.elf; boot }' > /tmp/sanad59/boot/grub/grub.cfg
+          truncate -s 8M /tmp/sanad59-disk.img
+          grub-mkrescue -o /tmp/sanad59.iso /tmp/sanad59
+      - name: Boot 1 - interrupt allocation after bitmap commit
+        shell: bash
+        run: |
+          set +e
+          timeout -k 1s 20s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad59.iso -boot d -drive if=none,id=disk,format=raw,file=/tmp/sanad59-disk.img -device ide-hd,drive=disk,bus=ide.0,unit=0 -display none -serial stdio -monitor none -no-reboot > /tmp/sanad59-1.log 2>&1
+          rc=$?
+          set -e
+          cat /tmp/sanad59-1.log
+          test "$rc" -eq 124
+          grep -Fq "ALLOCATION INTENT DURABLE BEFORE BITMAP COMMIT: PASS" /tmp/sanad59-1.log
+          grep -Fq "SIMULATED POWER LOSS AFTER BITMAP COMMIT BEFORE ALLOCATION ACK" /tmp/sanad59-1.log
+      - name: Boot 2 - recover intent and reuse block
+        shell: bash
+        run: |
+          set +e
+          timeout -k 1s 20s qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad59.iso -boot d -drive if=none,id=disk,format=raw,file=/tmp/sanad59-disk.img -device ide-hd,drive=disk,bus=ide.0,unit=0 -display none -serial stdio -monitor none -no-reboot > /tmp/sanad59-2.log 2>&1
+          rc=$?
+          set -e
+          cat /tmp/sanad59-2.log
+          test "$rc" -eq 124
+          for marker in \
+            "UNACKNOWLEDGED ALLOCATION ROLLED BACK AFTER COLD REBOOT: PASS" \
+            "RECOVERED BLOCK ID REUSED WITHOUT DOUBLE ALLOCATION: PASS" \
+            "INTENT JOURNAL, BITMAP ROLLBACK AND DATA INTEGRITY VERIFIED: PASS" \
+            "EXPERIMENT 59 RESULT: PASS" \
+            "EXPERIMENT 59 COMPLETE"; do
+            grep -Fq "$marker" /tmp/sanad59-2.log || { echo "MISSING ALLOCATION RECOVERY MARKER: $marker"; exit 1; }
+          done
+          if grep -Eq "FAILED|UNEXPECTED|MISMATCH|VIOLATED|INVALID" /tmp/sanad59-2.log; then exit 1; fi
+          echo "EXPERIMENT 59 VERIFIED: write-ahead allocation intent, rollback of unacknowledged allocation and safe block reuse."
