@@ -39,9 +39,9 @@ static int json_u64_field(const uint8_t *json,uint32_t length,const char *key,ui
  char needle[40];uint32_t k=0;needle[k++]='"';for(uint32_t j=0;key[j]&&j<30u;j++)needle[k++]=key[j];needle[k++]='"';needle[k]=0;
  for(uint32_t i=0;i+k<=length;i++){
   if(memcmp(json+i,needle,k)!=0)continue;
-  uint32_t p=i+k;while(p<length&&(json[p]==' '||json[p]=='\\t'))p++;
+  uint32_t p=i+k;while(p<length&&(json[p]==' '||json[p]=='\t'))p++;
   if(p>=length||json[p++]!=':')return 0;
-  while(p<length&&(json[p]==' '||json[p]=='\\t'))p++;
+  while(p<length&&(json[p]==' '||json[p]=='\t'))p++;
   if(p>=length||json[p]<'0'||json[p]>'9')return 0;
   uint64_t n=0;
   while(p<length&&json[p]>='0'&&json[p]<='9'){
