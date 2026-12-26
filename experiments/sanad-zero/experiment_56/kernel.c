@@ -133,7 +133,7 @@ static int ata_sector(uint32_t lba,uint16_t*buffer,int wr){
  return 1;
 }
 static uint32_t page_checksum(const uint8_t*p);
-static uint32_t metadata_checksum(const SwapMeta*m){const uint8_t*p=(const uint8_t*)m;uint32_t h=2166136261u;for(uint32_t i=0;i<36u;i++){h^=p[i];h*=16777619u;}return h;}
+static uint32_t metadata_checksum(const SwapMeta*m){const uint8_t*p=(const uint8_t*)m;uint32_t h=2166136261u;for(uint32_t i=0;i<32u;i++){h^=p[i];h*=16777619u;}return h;}
 static int metadata_valid(const SwapMeta*m){return m->magic==SWAP_META_MAGIC&&m->version==SWAP_META_VERSION&&m->checksum==metadata_checksum(m);}
 static int metadata_commit(void){
  meta_work=swap_meta;meta_work.generation++;meta_work.checksum=metadata_checksum(&meta_work);
