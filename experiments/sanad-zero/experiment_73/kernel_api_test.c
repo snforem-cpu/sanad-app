@@ -45,8 +45,8 @@ int main(void){
 
  const char post[]="{\"text\":\"feed item\"}";
  const char comment[]="{\"text\":\"comment\"}";
- const char *collections[]={"accounts","profiles","posts","comments","answers","reactions","messages","notifications","media","conversations","listings","feed_events","blocks","collaborations","reviews","presence"};
- for(uint32_t i=0;i<16u;i++){
+ const char *collections[]={"accounts","profiles","posts","comments","answers","reactions","messages","notifications","media","conversations","listings","feed_events","blocks","collaborations","reviews","presence","support_tickets","support_messages","reports"};
+ for(uint32_t i=0;i<19u;i++){
   char path[40];uint32_t z=0;const char pre[]="/v1/";
   for(uint32_t j=0;j<4u;j++)path[z++]=pre[j];
   for(const char *q=collections[i];*q;q++)path[z++]=*q;
@@ -76,6 +76,17 @@ int main(void){
  assert(!sanad_kernel_api_dispatch(&api,102,"DELETE","/v1/posts/3",0,0,response,sizeof(response),&n));
  assert(sanad_kernel_api_dispatch(&api,102,"GET","/v1/posts/3",0,0,response,sizeof(response),&n)==-4);
 
+ const char ticket[]="{\"requesterId\":\"111\",\"recipientId\":111,\"subject\":\"help\",\"status\":\"new\"}";
+ assert(!sanad_kernel_api_dispatch(&api,111,"POST","/v1/support_tickets",ticket,sizeof(ticket)-1u,response,sizeof(response),&n));
+ uint64_t ticket_id=response_id(response,n);assert(ticket_id>0);
+ const char support_message[]="{\"ticketId\":\"1\",\"senderType\":\"user\",\"recipientId\":111,\"body\":\"help details\"}";
+ assert(!sanad_kernel_api_dispatch(&api,111,"POST","/v1/support_messages",support_message,sizeof(support_message)-1u,response,sizeof(response),&n));
+ uint64_t support_message_id=response_id(response,n);assert(support_message_id>0);
+ char support_path[64];const char support_prefix[]="/v1/support_messages/";memcpy(support_path,support_prefix,sizeof(support_prefix)-1u);uint32_t sp=(uint32_t)(sizeof(support_prefix)-1u);rn=0;for(uint64_t v=support_message_id;v;v/=10u)rev[rn++]=(char)('0'+v%10u);while(rn)support_path[sp++]=rev[--rn];support_path[sp]=0;
+ assert(!sanad_kernel_api_dispatch(&api,111,"GET",support_path,0,0,response,sizeof(response),&n));
+ assert(sanad_kernel_api_dispatch(&api,999,"GET",support_path,0,0,response,sizeof(response),&n)==-7);
+ const char report[]="{\"reporterId\":\"111\",\"targetType\":\"post\",\"targetId\":\"3\",\"reason\":\"spam\"}";
+ assert(!sanad_kernel_api_dispatch(&api,111,"POST","/v1/reports",report,sizeof(report)-1u,response,sizeof(response),&n));
  assert(!sanad_object_store_mount(&objects,&fabric));
  assert(!sanad_domain_store_open(&domain,&objects));
  assert(!sanad_kernel_api_open(&api,&domain,scratch,sizeof(scratch)));
