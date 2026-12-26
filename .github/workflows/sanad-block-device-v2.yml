@@ -1,0 +1,21 @@
+name: SANAD Block Device v2
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/experiment_73/**"
+      - ".github/workflows/sanad-block-device-v2.yml"
+jobs:
+  native-block-device:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile with strict warnings
+        run: |
+          set -euxo pipefail
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            experiments/sanad-zero/experiment_73/sanad_block_device.c \
+            experiments/sanad-zero/experiment_73/block_device_test.c \
+            -o /tmp/sanad-block-device-test
+      - name: Run 64-bit LBA and multi-sector tests
+        run: /tmp/sanad-block-device-test
