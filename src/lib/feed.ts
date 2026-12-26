@@ -3,6 +3,7 @@ import { ID, Permission, Query, Role, TablesDB } from "appwrite";
 import type { Models } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 import { getMemberProfile, type SocialPost } from "@/lib/social";
+import { kernelList } from "@/lib/sanad-kernel-client";
 import type { Listing } from "@/lib/matching";
 
 const db = new TablesDB(appwriteClient);
@@ -46,10 +47,7 @@ export async function loadFeedContext(): Promise<FeedContext | null> {
         databaseId: DATABASE_ID, tableId: EVENTS,
         queries: [Query.equal("userId", [user.$id]), Query.orderDesc("createdAt"), Query.limit(200)],
       }).catch(() => ({ rows: [] as FeedEvent[] })),
-      db.listRows<Models.Row & { listingId: string; userId: string }>({
-        databaseId: DATABASE_ID, tableId: "question_followers",
-        queries: [Query.equal("userId", [user.$id]), Query.limit(500)],
-      }),
+      kernelList<Models.Row & { targetId:string; userId:string; reactionType:string; targetType:string }>("reactions"),
     ]);
     const topicWeights = new Map<string, number>();
     for (const topic of splitTopics(profile?.interests || "")) topicWeights.set(topic, 4);
@@ -69,7 +67,7 @@ export async function loadFeedContext(): Promise<FeedContext | null> {
       userId: user.$id, city: normalize(profile?.city || ""),
       interests: splitTopics(profile?.interests || ""),
       following: new Set(follows.rows.map(row => row.ownerId)),
-      followedListings: new Set(questionFollows.rows.map(row => row.listingId)),
+      followedListings: new Set(questionFollows.filter(row=>row.userId===user.$id&&row.targetType==="listing"&&row.reactionType==="question_follow").map(row=>row.targetId)),
       engagedListings: new Set(events.rows.filter(event => event.targetType === "listing" && ["open", "impression", "like", "follow"].includes(event.eventType)).map(event => event.targetId)),
       topicWeights,
       behaviorTopicWeights,
