@@ -81,7 +81,7 @@ int sanad_kernel_api_dispatch(sanad_kernel_api *a,uint64_t principal,const char 
  const char *path,const void *body,uint32_t bodylen,void *response,uint32_t cap,uint32_t *outlen){
  if(!a||!a->domain||!principal||!method||!path||!response||!outlen)return -1;
  const char *p=path;if(strncmp(p,"/v1/",4)!=0)return -2;p+=4;
- char collection[24];uint32_t i=0;while(*p&&*p!='/'&&*p!='?'&&i<sizeof(collection)-1ucollection[i++]=*p++;
+ char collection[24];uint32_t i=0;while(*p&&*p!='/'&&*p!='?'&&i<sizeof(collection)-1u)collection[i++]=*p++;
  collection[i]=0;int pub=0;uint32_t type=route_type(collection,&pub);if(!type)return -2;
  uint32_t id=0;uint64_t after=0;
   if(*p=='/'){p++;id=parse_id(p);if(!id)return -2;}
