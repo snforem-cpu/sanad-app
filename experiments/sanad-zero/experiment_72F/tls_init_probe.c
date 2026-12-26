@@ -30,7 +30,7 @@ int sanad_tls_init_probe(void){
     mbedtls_ssl_conf_rng(&config,mbedtls_ctr_drbg_random,&drbg);
     mbedtls_ssl_conf_authmode(&config,MBEDTLS_SSL_VERIFY_REQUIRED);
     mbedtls_ssl_conf_min_tls_version(&config,MBEDTLS_SSL_VERSION_TLS1_2);
-    rc=mbedtls_x509_crt_parse(&ca,SANAD_TEST_CA_PEM,sizeof(SANAD_TEST_CA_PEM)-1);
+    rc=mbedtls_x509_crt_parse(&ca,SANAD_TEST_CA_PEM,sizeof(SANAD_TEST_CA_PEM));
     if(rc<0)return rc;
     mbedtls_ssl_conf_ca_chain(&config,&ca,0);
     rc=mbedtls_ssl_setup(&ssl,&config);
