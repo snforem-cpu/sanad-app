@@ -76,6 +76,18 @@ jobs:
           r=c.getresponse();body=r.read()
           assert r.status==200 and json.loads(body)["title"]=="SANAD persistence test",(r.status,body)
           c.close();print("READ BEFORE REBOOT:",body.decode())
+          # A JSON body without an explicit JSON content type must be rejected.
+          c=connect()
+          c.request("POST","/v1/posts",body=payload,headers={"Content-Type":"text/plain","Content-Length":str(len(payload))})
+          r=c.getresponse();body=r.read()
+          assert r.status==400,(r.status,body)
+          c.close();print("REJECT WRONG CONTENT TYPE: PASS")
+          # Unknown routes must not be reported as successful operations.
+          c=connect()
+          c.request("GET","/v1/unknown")
+          r=c.getresponse();body=r.read()
+          assert r.status==404,(r.status,body)
+          c.close();print("UNKNOWN ROUTE: 404 PASS")
           PY
           for i in $(seq 1 100); do
             grep -Fq "SANAD API REQUEST BATCH COMPLETED: PASS" /tmp/sanad72j-first.log && break
