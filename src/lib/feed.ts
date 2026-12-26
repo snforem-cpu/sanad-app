@@ -1,7 +1,7 @@
 "use client";
 
 import type { Models } from "appwrite";
-import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
+import { appwriteAccount } from "@/lib/appwrite";
 import { getMemberProfile, type SocialPost } from "@/lib/social";
 import { kernelCreate, kernelList } from "@/lib/sanad-kernel-client";
 import type { Listing } from "@/lib/matching";
@@ -23,12 +23,6 @@ const normalize = (value: string) => value.trim().toLocaleLowerCase("ar").replac
 const splitTopics = (value: string) => value.split(/[،,;|\n\s]+/).map(x => normalize(x)).filter(x => x.length > 1);
 function textTopics(value: string) {
   return splitTopics(value).filter(topic => topic.length >= 2);
-}
-
-async function deterministicEventId(value: string): Promise<string> {
-  const bytes = new TextEncoder().encode(value);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("").slice(0, 32);
 }
 
 export async function loadFeedContext(): Promise<FeedContext | null> {
