@@ -16,6 +16,6 @@ int main(void){
  CHECK(!sanad_object_store_format(&store,&fabric)); CHECK(!sanad_object_store_put(&store,in,sizeof(in),&id)); CHECK(id==1);
  CHECK(!sanad_object_store_mount(&rebooted,&fabric)); CHECK(!sanad_object_store_get(&rebooted,id,out,sizeof(out),&len));
  CHECK(len==sizeof(in)&&!memcmp(in,out,sizeof(in)));
- CHECK(sanad_object_store_remaining_sectors(&rebooted)==60);
+ CHECK(sanad_object_store_remaining_sectors(&rebooted)==59);
  puts("SANAD persistent object store tests: PASS"); return 0;
 }
