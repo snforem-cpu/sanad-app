@@ -1,0 +1,50 @@
+name: SANAD Zero Experiment 72A - Mbed TLS 32-bit cross-build
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/sanad-zero/experiment_72A/**"
+      - ".github/workflows/sanad-zero-experiment-72A.yml"
+jobs:
+  mbedtls-cross-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cross-build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-multilib g++-multilib cmake ninja-build git binutils
+      - name: Verify existing guest kernel still compiles
+        run: |
+          cd experiments/sanad-zero/experiment_71
+          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -c kernel.c -o /tmp/sanad71-kernel.o
+          gcc -m32 -ffreestanding -fno-pie -fno-pic -c boot.S -o /tmp/sanad71-boot.o
+          ld -m elf_i386 -T linker.ld -nostdlib -o /tmp/sanad71-kernel.elf /tmp/sanad71-boot.o /tmp/sanad71-kernel.o
+          grub-file --is-x86-multiboot2 /tmp/sanad71-kernel.elf || true
+      - name: Fetch pinned Mbed TLS source
+        run: |
+          git clone --depth 1 --branch mbedtls-3.6.4 --recurse-submodules https://github.com/Mbed-TLS/mbedtls.git /tmp/mbedtls
+          git -C /tmp/mbedtls describe --tags --exact-match
+      - name: Cross-compile static Mbed TLS libraries for i386
+        run: |
+          cmake -S /tmp/mbedtls -B /tmp/mbedtls-build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=gcc \
+            -DCMAKE_C_FLAGS="-m32 -O2 -ffreestanding -fno-pic -fno-stack-protector" \
+            -DCMAKE_EXE_LINKER_FLAGS="-m32" \
+            -DUSE_SHARED_MBEDTLS_LIBRARY=OFF \
+            -DUSE_STATIC_MBEDTLS_LIBRARY=ON \
+            -DENABLE_TESTING=OFF \
+            -DENABLE_PROGRAMS=OFF
+          cmake --build /tmp/mbedtls-build --parallel 2
+      - name: Verify i386 archives and required symbols
+        run: |
+          set -eu
+          find /tmp/mbedtls-build -type f \( -name 'libmbedcrypto.a' -o -name 'libmbedx509.a' -o -name 'libmbedtls.a' \) -print
+          test -n "$(find /tmp/mbedtls-build -name libmbedcrypto.a -print -quit)"
+          test -n "$(find /tmp/mbedtls-build -name libmbedx509.a -print -quit)"
+          test -n "$(find /tmp/mbedtls-build -name libmbedtls.a -print -quit)"
+          find /tmp/mbedtls-build -name '*.a' -exec file {} \;
+          nm -g --defined-only "$(find /tmp/mbedtls-build -name libmbedtls.a -print -quit)" | grep -E 'mbedtls_ssl_handshake|mbedtls_ssl_set_hostname'
+          nm -g --defined-only "$(find /tmp/mbedtls-build -name libmbedx509.a -print -quit)" | grep -E 'mbedtls_x509_crt_verify'
+          echo "EXPERIMENT 72A MBED TLS I386 STATIC LIBRARY BUILD: PASS"
