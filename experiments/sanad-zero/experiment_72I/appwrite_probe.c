@@ -14,6 +14,7 @@ static mbedtls_ssl_config config;
 static mbedtls_x509_crt roots;
 static mbedtls_ssl_context ssl;
 volatile int sanad_appwrite_http_status;
+char sanad_appwrite_status_line[96];
 static int net_send(void *ctx,const unsigned char *buf,size_t len){
     (void)ctx;
     return sanad_net_tcp_send(buf,(uint32_t)len)==0?(int)len:MBEDTLS_ERR_SSL_INTERNAL_ERROR;
@@ -39,6 +40,7 @@ int sanad_appwrite_https_probe(void){
     static const unsigned char personalization[]="SANAD-APPWRITE-PUBLIC-HTTPS-72I";
     int rc;
     sanad_appwrite_http_status=0;
+    sanad_appwrite_status_line[0]=0;
     if(sanad_rtc_validate()!=0)return -0x7411;
     mbedtls_entropy_init(&entropy);
     mbedtls_ctr_drbg_init(&drbg);
@@ -86,9 +88,16 @@ int sanad_appwrite_https_probe(void){
         rc=mbedtls_ssl_read(&ssl,response+used,sizeof(response)-used);
         if(rc>0){
             used+=(size_t)rc;
+            if(!sanad_appwrite_status_line[0]){
+                size_t line_len=0;
+                while(line_len<sizeof(sanad_appwrite_status_line)-1&&line_len<used&&response[line_len]!='\\r'&&response[line_len]!='\\n'){
+                    sanad_appwrite_status_line[line_len]=(char)response[line_len];line_len++;
+                }
+                sanad_appwrite_status_line[line_len]=0;
+            }
             if(used>=12&&response[0]=='H'&&response[1]=='T'&&response[2]=='T'&&response[3]=='P'&&response[4]=='/'&&response[8]==' '){
                 sanad_appwrite_http_status=(response[9]-'0')*100+(response[10]-'0')*10+(response[11]-'0');
-                if(sanad_appwrite_http_status==401||sanad_appwrite_http_status==403)return 0;
+                if(sanad_appwrite_http_status>=100&&sanad_appwrite_http_status<=599)return 0;
             }
             continue;
         }
