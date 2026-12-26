@@ -122,3 +122,42 @@ export async function ensureKernelSession(appwriteUserId: string, password: stri
     return kernelLogin(credentials.username, credentials.password);
   }
 }
+
+export type KernelIdentity = { $id: string; user_id: number; username: string; email: string; name: string };
+
+async function emailUsername(email: string): Promise<string> {
+  const normalized = email.trim().toLowerCase();
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(normalized));
+  const hex = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+  return "m" + hex.slice(0, 22);
+}
+
+export async function kernelRegisterWithEmail(email: string, password: string, displayName: string): Promise<KernelIdentity> {
+  const normalized = email.trim().toLowerCase();
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalized)) throw new Error("يرجى إدخال بريد إلكتروني صحيح.");
+  if (password.length < 12 || password.length > 128) throw new Error("يجب أن تتكون كلمة المرور من 12 حرفاً على الأقل.");
+  const username = await emailUsername(normalized);
+  await kernelRegister(username, password);
+  await kernelLogin(username, password);
+  const user = await kernelRequest<KernelUser>("/v1/auth/me");
+  const identity: KernelIdentity = { $id: String(user.user_id), user_id: user.user_id, username, email: normalized, name: displayName.trim().slice(0, 70) || "عضو سند" };
+  await kernelCreate("accounts", { userId: identity.$id, email: normalized, displayName: identity.name, username, createdAt: new Date().toISOString() });
+  return identity;
+}
+
+export async function kernelLoginWithEmail(email: string, password: string): Promise<KernelIdentity> {
+  const normalized = email.trim().toLowerCase();
+  const username = await emailUsername(normalized);
+  await kernelLogin(username, password);
+  const user = await kernelRequest<KernelUser>("/v1/auth/me");
+  const accounts = await kernelList<KernelRecord & { email?: string; displayName?: string }>("accounts");
+  const account = accounts.find(row => row.email === normalized);
+  return { $id: String(user.user_id), user_id: user.user_id, username, email: normalized, name: account?.displayName || username };
+}
+
+export async function kernelCurrentUser(): Promise<KernelIdentity> {
+  const user = await kernelRequest<KernelUser>("/v1/auth/me");
+  const accounts = await kernelList<KernelRecord & { email?: string; displayName?: string; username?: string }>("accounts");
+  const account = accounts.find(row => row.userId === String(user.user_id));
+  return { $id: String(user.user_id), user_id: user.user_id, username: user.username, email: account?.email || "", name: account?.displayName || user.username };
+}
