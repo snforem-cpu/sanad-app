@@ -1254,6 +1254,14 @@ static uint32_t api_content_length(const uint8_t*r,uint32_t header_end){
  }
  return 0u;
 }
+static int api_has_json_content_type(const uint8_t*r,uint32_t header_end){
+ static const char value[]="Content-Type: application/json";
+ for(uint32_t i=0;i+sizeof(value)-1u<=header_end;i++){
+  uint32_t j=0;while(j<sizeof(value)-1u&&r[i+j]==(uint8_t)value[j])j++;
+  if(j==sizeof(value)-1u)return 1;
+ }
+ return 0;
+}
 static int api_prefix(const uint8_t*r,uint32_t n,const char*s){uint32_t i=0;while(s[i]){if(i>=n||r[i]!=(uint8_t)s[i])return 0;i++;}return 1;}
 static uint32_t api_append_text(uint8_t*out,uint32_t pos,uint32_t cap,const char*s){while(*s&&pos<cap)out[pos++]=(uint8_t)*s++;return pos;}
 static uint32_t api_append_u32(uint8_t*out,uint32_t pos,uint32_t cap,uint32_t v){
@@ -1317,7 +1325,7 @@ static int api_http_receive(TcpPeer*peer,uint32_t*server_seq,uint32_t*client_nex
 }
 static void rtl_sanad_api_server(void){
  uint32_t initial_count=api_meta.count;
- uint32_t expected=initial_count?1u:3u;
+ uint32_t expected=initial_count?1u:5u;
  ok("SANAD API LISTENER INITIALIZED ON PORT 8080");say("SANAD API SERVER READY\r\n");
  for(uint32_t connection=0;connection<expected;connection++){
   TcpPeer peer;uint32_t server_seq=0,client_next=0,request_len=0;
@@ -1333,7 +1341,7 @@ static void rtl_sanad_api_server(void){
    body_len=sizeof(health)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=health[i];
   }else if(api_prefix(request,request_len,"POST /v1/posts ")){
    uint32_t content_len=api_content_length(request,header_end),actual=request_len-header_end;
-   if(!header_end||content_len!=actual||!api_post_create(request+header_end,actual,&id)){
+   if(!header_end||!api_has_json_content_type(request,header_end)||content_len!=actual||!api_post_create(request+header_end,actual,&id)){
     status=400u;body_len=sizeof(bad_request)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=bad_request[i];
    }else{
     status=201u;
