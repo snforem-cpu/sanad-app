@@ -40,7 +40,7 @@ jobs:
         run: |
           set -euxo pipefail
           cd experiments/sanad-zero/experiment_72J
-          CFLAGS="-m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse"
+          CFLAGS="-DSANAD_TEST_MODE=1 -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse"
           gcc $CFLAGS -I../experiment_72K -I../experiment_72L -I../experiment_73 -I/tmp/mbedtls/include -c kernel.c -o kernel.o
           gcc $CFLAGS -I../experiment_73 -c ../experiment_73/sanad_block_device.c -o domain_block_device.o
           gcc $CFLAGS -I../experiment_73 -c ../experiment_73/sanad_block_fabric.c -o domain_block_fabric.o
@@ -200,6 +200,9 @@ jobs:
           status,body=request("POST","/v1/posts",post,auth)
           assert status==401,(status,body)
           print("REVOKED SESSION CANNOT CREATE POSTS: PASS")
+          status,body=request("GET","/__test/shutdown")
+          assert status==200 and json.loads(body).get("ok") is True,(status,body)
+          print("TEST SERVER GRACEFUL SHUTDOWN: PASS")
           PY
           for i in $(seq 1 150); do
             grep -Fq "SANAD API REQUEST BATCH COMPLETED: PASS" /tmp/sanad72j-first.log && break
@@ -264,6 +267,9 @@ jobs:
           status,body=request("DELETE","/v1/users/1/follow",headers={"Authorization":"Bearer "+third_token})
           assert status==200 and json.loads(body).get("following") is True,(status,body)
           print("FOLLOW STATE RECOVERED AFTER COLD REBOOT: PASS")
+          status,body=request("GET","/__test/shutdown")
+          assert status==200 and json.loads(body).get("ok") is True,(status,body)
+          print("COLD-BOOT TEST SERVER GRACEFUL SHUTDOWN: PASS")
           PY
           for i in $(seq 1 150); do
             grep -Fq "SANAD API COLD-BOOT RECOVERY COMPLETE" /tmp/sanad72j-second.log && break
