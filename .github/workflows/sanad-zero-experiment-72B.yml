@@ -42,6 +42,10 @@ jobs:
           #define MBEDTLS_PLATFORM_MEMORY
           #define MBEDTLS_PLATFORM_CALLOC_MACRO sanad_tls_calloc
           #define MBEDTLS_PLATFORM_FREE_MACRO sanad_tls_free
+          #define MBEDTLS_PLATFORM_PRINTF_MACRO sanad_tls_printf
+          #define MBEDTLS_PLATFORM_SNPRINTF_MACRO sanad_tls_snprintf
+          int sanad_tls_printf(const char *format, ...);
+          int sanad_tls_snprintf(char *buffer, size_t size, const char *format, ...);
           EOF
           cmake -S /tmp/mbedtls -B /tmp/mbedtls-build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
