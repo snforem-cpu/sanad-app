@@ -38,7 +38,13 @@ try {
     console.log("BROWSER_TO_KERNEL_CREATE_READ: PASS");
     console.log(items.join("\n"));
     await page.goto("http://127.0.0.1:3000/", { waitUntil: "domcontentloaded" });
-    await page.getByText("هذا المنشور أُرسل من المتصفح إلى خادم HTTP في نواة سند.", { exact: false }).waitFor({ timeout: 30000 });
+    const createdPostText = "هذا المنشور أُرسل من المتصفح إلى خادم HTTP في نواة سند.";
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      if (await page.getByText(createdPostText, { exact: false }).count()) break;
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await page.waitForTimeout(700);
+    }
+    await page.getByText(createdPostText, { exact: false }).waitFor({ timeout: 30000 });
     console.log("SANAD_HOME_FEED_READS_KERNEL_POSTS: PASS");
     await page.goto("http://127.0.0.1:3000/services/", { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(2500);
