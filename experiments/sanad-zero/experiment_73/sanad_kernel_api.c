@@ -60,7 +60,7 @@ int sanad_kernel_api_dispatch(sanad_kernel_api *a,uint64_t principal,const char 
    if(used>=cap)return -5;
    sanad_domain_record current;
    rc=sanad_domain_read(a->domain,records[j].id,principal,pub,dst+used,cap-used,&n,a->scratch,a->scratch_capacity,&current);
-   if(rc)return -4;used+=n;
+   if(rc)return -4;if(n&&dst[used+n-1u]==0)n--;used+=n;
   }
   if(used>=cap)return -5;dst[used++]=']';*outlen=used;return 0;
  }
