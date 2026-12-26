@@ -5,9 +5,9 @@ static void say(const char *s){while(*s){while(!(inb(COM+5)&32)){}outb(COM,*s++)
 int sanad_tls_handshake_probe(void);
 void kernel_main(void){
     outb(COM+1,0);outb(COM+3,0x80);outb(COM,3);outb(COM+1,0);outb(COM+3,3);outb(COM+2,0xC7);outb(COM+4,0x0B);
-    say("SANAD TLS GUEST START\\r\\n");
+    say("SANAD TLS GUEST START\r\n");
     int rc=sanad_tls_handshake_probe();
-    if(rc!=0){say("SANAD TLS HANDSHAKE OR HTTPS RESPONSE: FAIL\\r\\n");for(;;)__asm__ volatile("cli;hlt");}
-    say("SANAD TLS HANDSHAKE AND HTTPS RESPONSE VERIFIED: PASS\\r\\n");
+    if(rc!=0){say("SANAD TLS HANDSHAKE OR HTTPS RESPONSE: FAIL\r\n");for(;;)__asm__ volatile("cli;hlt");}
+    say("SANAD TLS HANDSHAKE AND HTTPS RESPONSE VERIFIED: PASS\r\n");
     for(;;)__asm__ volatile("cli;hlt");
 }
