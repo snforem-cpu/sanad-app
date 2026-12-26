@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { kernelCreate, kernelList, ensureKernelSession, kernelRead, kernelRequest } from "@/lib/sanad-kernel-client";
 
-type SavedIds = { profile: string; conversation: string; post: string; comment: string; message: string };
+type SavedIds = { profile: string; conversation: string; listing: string; post: string; comment: string; message: string };
 const IDS_KEY = "sanad.kernel.browser-test.ids";
 const USERNAME = "browser-test-appwrite-user";
 const PASSWORD = "a-long-secure-passphrase";
@@ -49,6 +49,15 @@ export default function KernelBridgePage() {
       const conversation = await kernelRead<{ $id: string; conversationId: string }>("conversations", conversationRecordId);
       if (conversation.conversationId !== conversationId) throw new Error("لم تُحفظ المحادثة في النواة.");
       pass("إنشاء سجل المحادثة مع صلاحية الطرفين", conversation.$id);
+      const listingId = await kernelCreate("listings", {
+        ownerId: username.trim(), ownerName: "عضو اختبار المتصفح", kind: "offer", postType: "offer",
+        title: "عرض خدمة محفوظ في نواة سند", description: "عرض تجريبي لاختبار واجهة المجتمع.",
+        category: "خدمات", skills: ["تعاون"], city: "الخرطوم", remote: true,
+        availability: "متاح", terms: "", createdAt: now, status: "open",
+      });
+      const listing = await kernelRead<{ $id: string; title: string }>("listings", listingId);
+      if (listing.title !== "عرض خدمة محفوظ في نواة سند") throw new Error("لم يُحفظ عرض الخدمة في النواة.");
+      pass("إنشاء عرض خدمة وقراءته", listing.$id);
       const postId = await kernelCreate("posts", {
         title: "منشور اختبار من واجهة SANAD",
         body: "هذا المنشور أُرسل من المتصفح إلى خادم HTTP في نواة سند.",
@@ -89,7 +98,7 @@ export default function KernelBridgePage() {
         throw new Error("السجلات الجديدة غير ظاهرة في قوائم النواة.");
       }
       pass("موجز المنشورات والتعليقات والرسائل", "تم التحقق من القوائم الثلاث");
-      window.localStorage.setItem(IDS_KEY, JSON.stringify({ profile: profileId, conversation: conversationRecordId, post: postId, comment: commentId, message: messageId } satisfies SavedIds));
+      window.localStorage.setItem(IDS_KEY, JSON.stringify({ profile: profileId, conversation: conversationRecordId, listing: listingId, post: postId, comment: commentId, message: messageId } satisfies SavedIds));
       setStatus("نجح اختبار الكتابة والقراءة عبر المتصفح حتى مخزن النواة.");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "فشل اختبار الاتصال.");
@@ -106,6 +115,7 @@ export default function KernelBridgePage() {
       const ids = JSON.parse(raw) as SavedIds;
       const profile = await kernelRead<{ $id: string; displayName: string }>("profiles", ids.profile);
       const conversation = await kernelRead<{ $id: string; conversationId: string }>("conversations", ids.conversation);
+      const listing = await kernelRead<{ $id: string; title: string }>("listings", ids.listing);
       const post = await kernelRead<{ $id: string; title: string }>("posts", ids.post);
       const comment = await kernelRead<{ $id: string; body: string }>("comments", ids.comment);
       const message = await kernelRead<{ $id: string; body: string }>("messages", ids.message);
@@ -114,6 +124,7 @@ export default function KernelBridgePage() {
       }
       pass("استعادة ملف العضو بعد إعادة التشغيل", profile.$id);
       pass("استعادة سجل المحادثة بعد إعادة التشغيل", conversation.$id);
+      pass("استعادة عرض الخدمة بعد إعادة التشغيل", listing.$id);
       pass("استعادة المنشور بعد إعادة التشغيل", post.$id);
       pass("استعادة التعليق بعد إعادة التشغيل", comment.$id);
       pass("استعادة الرسالة الخاصة بعد إعادة التشغيل", message.$id);
