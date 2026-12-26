@@ -229,6 +229,8 @@ export async function listMemberReplies(userId:string){
  return (await kernelList<Models.Row & {ownerId:string;listingId:string;body:string;createdAt:string}>("answers"))
   .filter(row=>row.ownerId===userId).sort((a,b)=>Date.parse(b.createdAt||"")-Date.parse(a.createdAt||"")).slice(0,100);
 }
+export type SearchMember = Pick<MemberProfile,"$id"|"userId"|"username"|"displayName"|"bio"|"city"|"avatarId">;
+
 export async function searchMemberProfiles(term: string): Promise<SearchMember[]> {
  const query=normalizeUsername(term.replace(/^.*[?&]username=/i,"").replace(/.*\/profile\//i,"").replace(/[?#].*$/,""));
  const needle=term.trim().toLocaleLowerCase("ar");
