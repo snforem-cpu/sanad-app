@@ -9,14 +9,18 @@ void sanad_tls_free(void *ptr);
 int sanad_tls_printf(const char *format, ...);
 int sanad_tls_snprintf(char *buffer, size_t size, const char *format, ...);
 #define MBEDTLS_PLATFORM_TIME_MACRO sanad_rtc_time
+#ifndef MBEDTLS_PLATFORM_MS_TIME_ALT
 #define MBEDTLS_PLATFORM_MS_TIME_ALT
+#endif
 #include "mbedtls_config.h"
 #define MBEDTLS_HAVE_TIME
 #define MBEDTLS_HAVE_TIME_DATE
 #define MBEDTLS_PLATFORM_GMTIME_R_ALT
 #define MBEDTLS_ENTROPY_HARDWARE_ALT
 #define MBEDTLS_NO_PLATFORM_ENTROPY
+#ifndef MBEDTLS_TEST_SW_INET_PTON
 #define MBEDTLS_TEST_SW_INET_PTON
+#endif
 #define MBEDTLS_PLATFORM_MEMORY
 #define MBEDTLS_PLATFORM_ZEROIZE_ALT
 #define MBEDTLS_PLATFORM_CALLOC_MACRO sanad_tls_calloc
