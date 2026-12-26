@@ -40,6 +40,12 @@ int main(void) {
     CHECK(sanad_tcp_retransmit_due(&s,2801,&retry,&retry_len)==1);
     CHECK(sanad_tcp_retransmit_due(&s,6001,&retry,&retry_len)==1);
     CHECK(sanad_tcp_retransmit_due(&s,9201,&retry,&retry_len)==-1 && s.state==SANAD_TCP_RESET);
+    uint8_t max_payload[SANAD_TCP_MAX_SEGMENT+1u];
+    memset(max_payload,0x5A,sizeof(max_payload));
+    sanad_tcp_init(&s,100,200,4096);
+    CHECK(sanad_tcp_receive(&s,100,max_payload,SANAD_TCP_MAX_SEGMENT,0,0)==0);
+    CHECK(s.app_len==SANAD_TCP_MAX_SEGMENT);
+    CHECK(sanad_tcp_receive(&s,100u+SANAD_TCP_MAX_SEGMENT,max_payload,SANAD_TCP_MAX_SEGMENT+1u,0,0)==-1);
     sanad_tcp_init(&s,1,1,10);
     CHECK(sanad_tcp_receive(&s,1,0,0,0,1)==0 && s.state==SANAD_TCP_RESET);
     puts("EXPERIMENT 72C TCP STREAM CORE TESTS: PASS");
