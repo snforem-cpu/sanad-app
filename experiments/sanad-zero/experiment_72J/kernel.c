@@ -1668,7 +1668,7 @@ static void rtl_sanad_api_server(void){
   }else{
    status=404u;body_len=sizeof(not_found)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=not_found[i];
   }
-  const char*reason=status==200u?"OK":(status==201u?"Created":(status==400u?"Bad Request":(status==401u?"Unauthorized":(status==422u?"Unprocessable Content":(status==403u?"Forbidden":(status==507u?"Insufficient Storage":"Not Found"))))));
+  const char*reason=status==200u?"OK":(status==201u?"Created":(status==400u?"Bad Request":(status==401u?"Unauthorized":(status==422u?"Unprocessable Content":(status==403u?"Forbidden":(status==409u?"Conflict":(status==507u?"Insufficient Storage":"Not Found")))))));
   expect(api_send_http(&peer,server_seq,client_next,status,reason,body,body_len),"SANAD API HTTP RESPONSE FAILED\r\n");
  }
  if(initial_count)ok("SANAD API RECORD RECOVERED AFTER COLD BOOT");
