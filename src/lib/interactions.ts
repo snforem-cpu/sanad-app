@@ -4,7 +4,7 @@ import { kernelCreate, kernelCurrentUser, kernelDelete, kernelList, kernelRead }
 
 async function blockedBetween(firstId:string,secondId:string){
   const a=Number(firstId),b=Number(secondId);if(!a||!b)return false;
-  const rows=await kernelList<{blockerId:string;blockedId:string}>("blocks");
+  const rows=await kernelList<{ $id:string; blockerId:string; blockedId:string }>("blocks");
   return rows.some(row=>(Number(row.blockerId)===a&&Number(row.blockedId)===b)||(Number(row.blockerId)===b&&Number(row.blockedId)===a));
 }
 
