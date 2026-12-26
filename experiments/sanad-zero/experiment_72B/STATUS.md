@@ -41,3 +41,5 @@ Boot diagnostic fix: launch the already validated Multiboot2 ELF directly with Q
 QEMU diagnosis: its direct -kernel loader does not accept this Multiboot2 ELF (requires a PVH note). Restored the GRUB Multiboot2 boot path and enabled GRUB serial console output so bootloader/kernel failures are visible.
 
 Next diagnostic run preserves artifacts even on failure and records CPU reset/interrupt traces to identify why the GRUB/Multiboot2 guest does not reach its serial entry marker.
+
+Boot isolation: restored the known-good minimal GRUB menu and instrumented the Multiboot2 entry assembly with serial markers before GDT setup and immediately before kernel_main. This will distinguish bootloader hang from kernel entry/init failure.
