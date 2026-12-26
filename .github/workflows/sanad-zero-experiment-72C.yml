@@ -4,7 +4,7 @@ on:
   push:
     paths:
       - "experiments/sanad-zero/experiment_72C/**"
-      - "experiments/sanad-zero/experiment_71/kernel.c"
+      - "experiments/sanad-zero/experiment_72C/kernel.c"
       - ".github/workflows/sanad-zero-experiment-72C.yml"
 jobs:
   tcp-stream:
@@ -26,11 +26,11 @@ jobs:
         run: |
           set -eu
           mkdir -p /tmp/sanad72c/boot/grub
-          cd experiments/sanad-zero/experiment_71
+          cd experiments/sanad-zero/experiment_72C
           gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -c kernel.c -o /tmp/sanad72c/kernel.o
-          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -c ../experiment_72C/tcp_stream.c -o /tmp/sanad72c/tcp_stream.o
-          gcc -m32 -ffreestanding -fno-pie -fno-pic -c boot.S -o /tmp/sanad72c/boot.o
-          ld -m elf_i386 -T linker.ld -nostdlib -o /tmp/sanad72c/kernel.elf /tmp/sanad72c/boot.o /tmp/sanad72c/kernel.o /tmp/sanad72c/tcp_stream.o
+          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -c tcp_stream.c -o /tmp/sanad72c/tcp_stream.o
+          gcc -m32 -ffreestanding -fno-pie -fno-pic -c ../experiment_71/boot.S -o /tmp/sanad72c/boot.o
+          ld -m elf_i386 -T ../experiment_71/linker.ld -nostdlib -o /tmp/sanad72c/kernel.elf /tmp/sanad72c/boot.o /tmp/sanad72c/kernel.o /tmp/sanad72c/tcp_stream.o
           nm -u /tmp/sanad72c/kernel.elf > /tmp/sanad72c/undefined.txt
           test ! -s /tmp/sanad72c/undefined.txt
           grub-file --is-x86-multiboot2 /tmp/sanad72c/kernel.elf
