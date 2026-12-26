@@ -6,7 +6,6 @@ import { kernelCreate, kernelList, kernelRead } from "@/lib/sanad-kernel-client"
 
 const tablesDB = new TablesDB(appwriteClient);
 const DATABASE_ID = "sanad";
-const LISTINGS_TABLE_ID = "listings";
 
 export type Reply = {
   id: string;
@@ -57,7 +56,7 @@ export async function createReply(listingId: string, body: string): Promise<Repl
   if (cleanBody.length < 2 || cleanBody.length > 2000) {
     throw new Error("Reply must be between 2 and 2000 characters.");
   }
-  const parent = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: LISTINGS_TABLE_ID, rowId: listingId });
+  const parent = await kernelRead<Models.Row & {postType:string;ownerId:string}>("listings",listingId);
   if (parent.postType !== "question") {
     throw new Error("Replies can only be added to community questions.");
   }
