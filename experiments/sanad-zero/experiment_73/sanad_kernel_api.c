@@ -71,10 +71,11 @@ static uint32_t append_u64_json(uint8_t *dst,uint32_t cap,uint32_t used,uint64_t
 static int append_domain_record(uint8_t *dst,uint32_t cap,uint32_t *used,uint64_t id,const uint8_t *payload,uint32_t length){
  if(length<2u||payload[0]!='{'||payload[length-1u]!='}')return -1;
  char digits[24];uint32_t n=0;do{digits[n++]=(char)('0'+id%10u);id/=10u;}while(id&&n<sizeof(digits));
- const char pre[]="{\"$id\":";
- if(*used+sizeof(pre)-1u+n+1u+length-1u>cap)return -1;
+ const char pre[]="{\"$id\":\"";
+ if(*used+sizeof(pre)-1u+n+2u+length-1u>cap)return -1;
  for(uint32_t i=0;i<sizeof(pre)-1u;i++)dst[(*used)++]=(uint8_t)pre[i];
  while(n)dst[(*used)++]=(uint8_t)digits[--n];
+ dst[(*used)++]='"';
  dst[(*used)++]=',';
  for(uint32_t i=1;i<length;i++)dst[(*used)++]=payload[i];
  return 0;
