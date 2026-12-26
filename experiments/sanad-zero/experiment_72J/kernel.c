@@ -222,7 +222,7 @@ static int api_post_create(const uint8_t*body,uint32_t length,uint32_t owner,uin
  if(!ata_sector(lba,(uint16_t*)&record,1))return 0;
  if(!ata_sector(lba,api_record_verify,0))return 0;
  ApiRecord*check=(ApiRecord*)api_record_verify;
- if(!api_record_valid(check)||check->id!=id)return 0;
+ if(!api_record_valid(check)||check->id!=id||check->owner!=owner)return 0;
  api_meta.count++;api_meta.next_id=id+1u;
  if(!api_meta_commit())return 0;
  if(id_out)*id_out=id;
@@ -1267,7 +1267,7 @@ static uint32_t api_content_length(const uint8_t*r,uint32_t header_end){
  static const char key[]="Content-Length:";
  for(uint32_t i=0;i+sizeof(key)-1u<=header_end;i++){
   uint32_t j=0;while(j<sizeof(key)-1u&&r[i+j]==(uint8_t)key[j])j++;
-  if(j==sizeof(key)-1u){i+=j;while(i<header_end&&(r[i]==' '||r[i]=='\t'))i++;uint32_t v=0;while(i<header_end&&r[i]>='0'&&r[i]<='9'){v=v*10u+(uint32_t)(r[i]-'0');i++;}return v;}
+  if(j==sizeof(key)-1u){i+=j;while(i<header_end&&(r[i]==' '||r[i]=='\t'))i++;uint32_t v=0;while(i<header_end&&r[i]>='0'&&r[i]<='9'){uint32_t digit=(uint32_t)(r[i]-'0');if(v>102u||(v==102u&&digit>4u))return 1025u;v=v*10u+digit;i++;}return v;}
  }
  return 0u;
 }
