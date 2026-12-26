@@ -12,6 +12,7 @@ type TicketRow = SupportTicket & { recipientId: number };
 type MessageRow = SupportMessage & { recipientId: number };
 export async function supportAction<T = unknown>(payload: Record<string, unknown>): Promise<T> {
  const action=String(payload.action||"");
+ if(action.startsWith("admin-"))throw new Error("بوابة الإدارة تنتظر نقل صلاحيات الإدارة إلى النواة؛ لم تعد تستخدم Appwrite.");
  const user=await kernelCurrentUser();
  const uid=user.$id, now=()=>new Date().toISOString();
  if(action==="support-create"){
@@ -51,6 +52,5 @@ export async function supportAction<T = unknown>(payload: Record<string, unknown
   await kernelUpdate("support_tickets",id,{...old,updatedAt:created});
   return {ok:true,message:await kernelRead<MessageRow>("support_messages",messageId),ticket:await kernelRead<TicketRow>("support_tickets",id)} as T;
  }
- if(action.startsWith("admin-"))throw new Error("عمليات الإدارة لم تُنقل بعد إلى صلاحيات النواة؛ لم نعد نستخدم خدمة Appwrite لها.");
  throw new Error("عملية دعم غير معروفة.");
 }
