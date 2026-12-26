@@ -46,7 +46,7 @@ jobs:
         run: |
           set -euxo pipefail
           cd experiments/sanad-zero/experiment_72J
-          CFLAGS="-DSANAD_TEST_MODE=1 -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse"
+          CFLAGS="-m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse"
           gcc $CFLAGS -I../experiment_72K -I../experiment_72L -I../experiment_73 -I/tmp/mbedtls/include -c kernel.c -o kernel.o
           gcc $CFLAGS -I../experiment_73 -c ../experiment_73/sanad_block_device.c -o domain_block_device.o
           gcc $CFLAGS -I../experiment_73 -c ../experiment_73/sanad_block_fabric.c -o domain_block_fabric.o
@@ -62,6 +62,21 @@ jobs:
           gcc -m32 -nostdlib -no-pie -Wl,-T,linker.ld -Wl,--build-id=none -o kernel.elf boot.o kernel.o identity.o identity_entropy.o entropy.o identity_store.o domain_block_device.o domain_block_fabric.o domain_object_store.o domain_store.o domain_api.o freestanding_libc.o /tmp/mbedtls-i386/library/libmbedcrypto.a -lgcc
           grub-file --is-x86-multiboot2 kernel.elf
           test -z "$(nm -u kernel.elf)"
+          readelf -hW kernel.elf | grep -F 'Class:                             ELF32'
+          readelf -hW kernel.elf | grep -F 'Type:                              EXEC'
+          readelf -lW kernel.elf | grep -F 'LOAD'
+          if readelf -lW kernel.elf | grep -Eq 'INTERP|DYNAMIC'; then
+            echo "Unexpected dynamic loader or dynamic segment in freestanding kernel"
+            exit 1
+          fi
+          if readelf -dW kernel.elf 2>/dev/null | grep -Eq 'NEEDED|RPATH|RUNPATH'; then
+            echo "Unexpected hosted shared-library dependency"
+            exit 1
+          fi
+          if nm -u kernel.elf | grep -q .; then
+            echo "Unresolved external symbols remain in kernel"
+            exit 1
+          fi
           mkdir -p "$GITHUB_WORKSPACE/dist"
 
       - name: Assemble bootable legacy-BIOS ISO and verify boot records
@@ -78,6 +93,15 @@ jobs:
           sha256sum dist/sanad-zero-bios.iso dist/sanad-kernel.elf > dist/SHA256SUMS.txt
           file dist/sanad-zero-bios.iso dist/sanad-kernel.elf
           test -s dist/sanad-zero-bios.iso
+
+      - name: Verify this build did not invoke a hardware emulator
+        run: |
+          set -euxo pipefail
+          if command -v qemu-system-i386 >/dev/null 2>&1 || command -v qemu-system-x86_64 >/dev/null 2>&1; then
+            echo "QEMU unexpectedly present in the no-emulator image build"
+            exit 1
+          fi
+          echo "NO_QEMU_BUILD_PATH: PASS"
 
       - name: Publish the BIOS image as a downloadable build artifact
         uses: actions/upload-artifact@v4
