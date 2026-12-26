@@ -1594,6 +1594,12 @@ static void rtl_sanad_api_server(void){
      p=api_append_u32(body,p,sizeof(body),user_id);body[p++]='}';body_len=p;status=201u;
      ok("SANAD API ACCOUNT REGISTERED AND STORED ON ATA");
     }else{
+     if(rc==-1)say("IDENTITY REGISTER RC -1 VALIDATION OR CAPACITY\\r\\n");
+     else if(rc==-2)say("IDENTITY REGISTER RC -2 USER SCAN FAILED\\r\\n");
+     else if(rc==-4)say("IDENTITY REGISTER RC -4 USER HASH OR RNG FAILED\\r\\n");
+     else if(rc==-5)say("IDENTITY REGISTER RC -5 ATA USER WRITE FAILED\\r\\n");
+     else if(rc==-6)say("IDENTITY REGISTER RC -6 USER READBACK FAILED\\r\\n");
+     else if(rc==-7)say("IDENTITY REGISTER RC -7 METADATA COMMIT FAILED\\r\\n");
      status=rc==-3?409u:400u;static const uint8_t rejected[]="{\"error\":\"registration_rejected\"}";
      body_len=sizeof(rejected)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=rejected[i];
     }
