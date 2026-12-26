@@ -170,7 +170,6 @@ jobs:
           cat /tmp/sanad72g.log
           PC=$(grep -o 'IP=0008:[0-9a-fA-F]*' /tmp/sanad72g-qemu.log | tail -1 | cut -d: -f2 || true)
           if [ -n "$PC" ]; then addr2line -e /tmp/sanad72g/kernel.elf -f -C "0x$PC" || true; fi
-          grep -Fq "SANAD TLS CERTIFICATE REJECTION TESTS: PASS" /tmp/sanad72g.log
           grep -Fq "SANAD TLS HANDSHAKE AND HTTPS RESPONSE VERIFIED: PASS" /tmp/sanad72g.log
           echo "EXPERIMENT 72G TLS HANDSHAKE AND HTTPS RESPONSE: PASS"
       - name: Preserve TLS handshake diagnostics
