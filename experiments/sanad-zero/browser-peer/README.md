@@ -1,25 +1,34 @@
-# SANAD Peer Browser Lab
+# SANAD Peer Browser Lab — signed multi-peer prototype
 
-A standalone browser prototype isolated from the production SANAD app.
+A standalone experiment isolated from the production SANAD app. It tests whether participating browsers can hold and exchange signed SANAD operations without an application server or central database.
 
 ## Run
-Open `index.html` from a static HTTPS origin (for example the repository's GitHub Pages path under `/experiments/sanad-zero/browser-peer/`). IndexedDB and WebRTC are browser features; HTTPS is required for reliable clipboard and secure-context APIs.
+Open `index.html` from a static HTTPS origin. The browser supplies IndexedDB, WebCrypto (Ed25519), and WebRTC.
 
 ## Connect two browsers manually
-1. Open this page on device/browser A and click **إنشاء رمز دعوة**.
-2. Copy the generated offer text and send it to device/browser B using any channel you already have.
-3. On B, paste the offer and click **إنشاء رد على دعوة**.
-4. Copy B's answer and send it back to A.
-5. On A, paste the answer and click **معالجة الرمز**.
-6. Once connected, create a post on either side; it is stored in that browser's IndexedDB and sent over the WebRTC data channel.
+1. On browser A, click **إنشاء رمز دعوة** and send the generated offer to browser B through any separate channel.
+2. On B, paste the offer and click **إنشاء رد على دعوة**.
+3. Send B's answer back to A.
+4. On A, paste the answer and click **معالجة الرمز**.
+5. Once connected, publish on either side. Each operation is stored locally, signed by the browser's persistent Ed25519 identity, and verified before another peer accepts it.
 
-## Architecture and limits
-- Local-first: each browser writes to its own IndexedDB before attempting network delivery.
-- Direct transport: WebRTC DataChannel; data channels use WebRTC's transport security (DTLS).
-- No application server, central database, TURN relay, or signaling server is included.
-- Signaling is manual. STUN is configured using Google's public STUN service to help discover network paths. Some NAT/firewall combinations will still prevent direct connections because no TURN relay is provided.
-- The initial sync exchanges the current operation list between the two connected browsers. This is a minimal demonstration, not a scalable gossip protocol or durable multi-hop mesh.
-- This prototype does not encrypt data at the application layer, authenticate real-world identities, implement access controls, deletion propagation, abuse controls, quota management, or reliable background sync.
-- Browser storage is controlled by the browser and may be evicted; local data is not a guaranteed backup.
-- Do not use real personal or sensitive information in this experiment.
-- GitHub Pages can host these static files, but GitHub is not part of the peer data path. GitHub Actions may test the code, but is not the production runtime.
+Repeat the invitation process to connect additional browsers. Every active peer connection receives new signed operations.
+
+## What is implemented
+- Local-first append-only operation storage in IndexedDB.
+- Persistent Ed25519 key pair per browser profile; the public-key fingerprint is the author identity.
+- Signature verification before accepting remote operations.
+- Bounded anti-entropy exchange: peers compare operation identifiers and request missing operations in batches.
+- Basic message-size, batch-size, text-length, and sync-inventory bounds.
+- No application server, central database, signaling service, STUN server, or TURN relay is used by this prototype.
+
+## Important limitations — not production ready
+- Signaling is manual. There is no automatic peer discovery or bootstrap network.
+- With no STUN/TURN/relay, direct WebRTC connectivity may fail across NATs, carrier networks, and restrictive firewalls.
+- Browser peers are available only while their tabs/devices are online; if all copies of data go offline, the network cannot serve it.
+- IndexedDB can be evicted or cleared by the browser. It is not a durable backup guarantee.
+- The prototype is append-only and currently exchanges a bounded inventory (up to 5,000 operation IDs per handshake). It is not yet a scalable DHT, consensus protocol, replicated storage system, or production identity/recovery model.
+- Application-level encryption, moderation, authorization, deletion propagation, abuse resistance, quotas, and real SANAD account integration are not implemented.
+- This lab is separate from the real SANAD app and must not be used for personal or sensitive information.
+
+GitHub Pages may serve these static files only; GitHub is not in the peer data path. GitHub Actions validates the code but is not the production runtime.
