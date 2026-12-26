@@ -141,5 +141,3 @@ export async function revokeCloudflareSession(request, store) {
   await store.run("DELETE FROM auth_sessions WHERE token_hash=?", [tokenHash]);
   return true;
 }
-
-// Production lifecycle smoke tests are run by the Worker deployment workflow.
