@@ -1157,7 +1157,7 @@ static void rtl_tcp_server_test(void){
    expect(rtl_server_receive(&incoming),"TCP SERVER HTTP REQUEST RECEIVE FAILED\\r\\n");
    if(!rtl_same_peer(&peer,&incoming))continue;
    if(incoming.payload_len){peer=incoming;client_next=peer.seq+peer.payload_len;request_seen=1;break;}
-   if(peer.flags&0x01u)die("TCP CLIENT CLOSED BEFORE HTTP REQUEST\\r\\n");
+   if(incoming.flags&0x01u)die("TCP CLIENT CLOSED BEFORE HTTP REQUEST\\r\\n");
   }
   expect(request_seen&&peer.payload_len>=4u&&rtl_tcp_payload[0]=='G'&&rtl_tcp_payload[1]=='E'&&rtl_tcp_payload[2]=='T',"TCP SERVER DID NOT RECEIVE HTTP GET\\r\\n");
   static const uint8_t response[]="HTTP/1.0 200 OK\\r\\nContent-Length: 13\\r\\nConnection: close\\r\\nContent-Type: text/plain\\r\\n\\r\\nSANAD SERVER\\n";
