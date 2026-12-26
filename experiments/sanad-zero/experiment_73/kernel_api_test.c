@@ -32,7 +32,7 @@ int main(void){
  assert(!sanad_kernel_api_dispatch(&api,102,"GET","/v1/posts/3",0,0,response,sizeof(response),&n));
  response[n]=0;assert(strcmp((char*)response,"{\"$id\":3,\"text\":\"feed item\"}")==0);
  assert(!sanad_kernel_api_dispatch(&api,999,"GET","/v1/posts",0,0,response,sizeof(response),&n));
- response[n]=0;assert(strcmp((char*)response,"[{\"$id\":3,\"text\":\"feed item\"}]")==0);
+ response[n]=0;assert(strcmp((char*)response,"{\"items\":[{\"$id\":3,\"text\":\"feed item\"}],\"nextCursor\":0}")==0);
  assert(sanad_kernel_api_dispatch(&api,999,"PUT","/v1/posts/3",comment,sizeof(comment)-1u,response,sizeof(response),&n)==-4);
  assert(!sanad_kernel_api_dispatch(&api,102,"PUT","/v1/posts/3",comment,sizeof(comment),response,sizeof(response),&n));
  assert(!sanad_kernel_api_dispatch(&api,102,"DELETE","/v1/posts/3",0,0,response,sizeof(response),&n));
