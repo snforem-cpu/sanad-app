@@ -57,7 +57,7 @@ int sanad_object_store_mount(sanad_object_store *s,sanad_block_fabric *f) {
     while(pos<sanad_block_fabric_capacity(f)) {
         if(sanad_block_fabric_read(f,pos,1,b)||get32(b)!=RECORD_MAGIC) break;
         uint64_t id=get64(b+8); uint32_t len=get32(b+16), data_sectors=get32(b+20);
-        if(!id||!len||data_sectors!=sectors_for(len,s->sector_size)||pos+1u+data_sectors>sanad_block_fabric_capacity(f)||get32(b+24)!=hash(b,24)) break;
+        if(!id||!len||data_sectors!=sectors_for(len,s->sector_size)||pos+1u+data_sectors>sanad_block_fabric_capacity(f)||get32(b+28)!=hash(b,28)) break;
         if(id>maxid) maxid=id;
         pos+=1u+data_sectors;
     }
