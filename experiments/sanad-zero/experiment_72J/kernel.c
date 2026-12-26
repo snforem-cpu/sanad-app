@@ -1559,7 +1559,7 @@ static void rtl_sanad_api_server(void){
    if(!owner){status=401u;static const uint8_t unauthorized[]="{\"error\":\"unauthorized\"}";body_len=sizeof(unauthorized)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=unauthorized[j];}
    else if(!header_end||!api_has_json_content_type(request,header_end)||content_len!=actual||actual>484u||
            !api_json_u32(request+header_end,actual,"recipient_id",&recipient)||
-           !sanad_identity_store_get_username(&api_identity_store,recipient,recipient_name,sizeof(recipient_name))||
+           sanad_identity_store_get_username(&api_identity_store,recipient,recipient_name,sizeof(recipient_name))!=0||
            !api_json_string(request+header_end,actual,"body",message_text,sizeof(message_text))){
     status=400u;body_len=sizeof(bad_request)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=bad_request[j];
    }else if(!api_post_create(request+header_end,actual,owner,&id)){status=507u;body_len=sizeof(bad_request)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=bad_request[j];}
@@ -1593,7 +1593,7 @@ static void rtl_sanad_api_server(void){
   }else{
    status=404u;body_len=sizeof(not_found)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=not_found[i];
   }
-  const char*reason=status==200u?"OK":(status==201u?"Created":(status==400u?"Bad Request":(status==401u?"Unauthorized":(status==409u?"Conflict":"Not Found"))));
+  const char*reason=status==200u?"OK":(status==201u?"Created":(status==400u?"Bad Request":(status==401u?"Unauthorized":(status==403u?"Forbidden":(status==507u?"Insufficient Storage":"Not Found")))));
   expect(api_send_http(&peer,server_seq,client_next,status,reason,body,body_len),"SANAD API HTTP RESPONSE FAILED\r\n");
  }
  if(initial_count)ok("SANAD API RECORD RECOVERED AFTER COLD BOOT");
