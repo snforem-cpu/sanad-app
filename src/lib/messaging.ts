@@ -7,19 +7,7 @@ import { getMemberProfile } from "@/lib/social";
 const db = new TablesDB(appwriteClient);
 
 const DATABASE_ID = "sanad";
-const CONVERSATIONS = "conversations";
-const MESSAGES = "messages";
 
-type ConversationRow = Models.Row & {
-  $id: string;
-  listingId: string;
-  listingTitle: string;
-  participantIds: string[];
-  participantOneId?: string;
-  participantTwoId?: string;
-  createdAt: string;
-  updatedAt: string;
-};
 
 type MessageRow = Models.Row & {
   $id: string;
@@ -40,7 +28,7 @@ export type Conversation = {
   listingTitle: string;
   participantIds: string[];
   updatedAt: string;
-  recipientKernelId?: string;
+  recipientKernelId?: number;
 };
 
 export type DirectMessage = {
@@ -60,16 +48,6 @@ export async function getConversationProfiles(userIds: string[]): Promise<Record
   if (!ids.length) return {};
   const result = await db.listRows<Models.Row & ConversationProfile>({ databaseId: DATABASE_ID, tableId: "user_profiles", queries: [Query.equal("userId", ids), Query.limit(100)] });
   return Object.fromEntries(result.rows.map((row) => [row.userId, { userId: row.userId, displayName: row.displayName || "عضو سند", avatarId: row.avatarId || "" }]));
-}
-
-function toConversation(row: ConversationRow): Conversation {
-  return {
-    id: row.$id,
-    listingId: row.listingId,
-    listingTitle: row.listingTitle,
-    participantIds: row.participantIds,
-    updatedAt: row.updatedAt,
-  };
 }
 
 function toMessage(row: MessageRow): DirectMessage {
