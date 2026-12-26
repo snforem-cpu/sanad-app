@@ -73,7 +73,7 @@ int sanad_appwrite_https_probe(void){
     static const unsigned char request[]=
         "GET /v1/account HTTP/1.1\r\n"
         "Host: fra.cloud.appwrite.io\r\n"
-        "X-Appwrite-Project: 6b263b09001dc986c50a\r\n"
+        "X-Appwrite-Project: 6b2d2fbc00318dc7526e\r\n"
         "Accept: application/json\r\n"
         "Connection: close\r\n\r\n";
     size_t sent=0;
