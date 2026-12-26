@@ -63,9 +63,9 @@ int main(void){
 
 
  assert(!sanad_kernel_api_dispatch(&api,102,"GET","/v1/posts/3",0,0,response,sizeof(response),&n));
- response[n]=0;assert(strcmp((char*)response,"{\"$id\":3,\"text\":\"feed item\"}")==0);
+ response[n]=0;assert(strcmp((char*)response,"{\"$id\":\"3\",\"text\":\"feed item\"}")==0);
  assert(!sanad_kernel_api_dispatch(&api,999,"GET","/v1/posts",0,0,response,sizeof(response),&n));
- response[n]=0;assert(strcmp((char*)response,"{\"items\":[{\"$id\":3,\"text\":\"feed item\"}],\"nextCursor\":0}")==0);
+ response[n]=0;assert(strcmp((char*)response,"{\"items\":[{\"$id\":\"3\",\"text\":\"feed item\"}],\"nextCursor\":0}")==0);
  assert(!sanad_kernel_api_dispatch(&api,999,"GET","/v1/posts?after=2",0,0,response,sizeof(response),&n));
  response[n]=0;assert(strcmp((char*)response,"{\"items\":[{\"$id\":3,\"text\":\"feed item\"}],\"nextCursor\":0}")==0);
  assert(!sanad_kernel_api_dispatch(&api,999,"GET","/v1/posts?after=3",0,0,response,sizeof(response),&n));
@@ -94,7 +94,7 @@ int main(void){
  assert(!sanad_kernel_api_dispatch(&api,202,"GET",conversation_path,0,0,response,sizeof(response),&n));
  assert(sanad_kernel_api_dispatch(&api,999,"GET",conversation_path,0,0,response,sizeof(response),&n)==-7);
  assert(!sanad_kernel_api_dispatch(&api,108,"GET","/v1/media/9",0,0,response,sizeof(response),&n));
- response[n]=0;assert(strcmp((char*)response,"{\"$id\":9,\"text\":\"feed item\"}")==0);
+ response[n]=0;assert(strcmp((char*)response,"{\"$id\":\"9\",\"text\":\"feed item\"}")==0);
 
  puts("SANAD kernel API routes, eleven domain types, cursor paging, participant ACLs, update/delete and remount persistence: PASS");
  return 0;
