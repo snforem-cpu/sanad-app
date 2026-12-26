@@ -4,7 +4,12 @@ export type KernelUser = { user_id: number; username: string; ok?: boolean };
 export type KernelRecord = { $id: string; [key: string]: unknown };
 
 const TOKEN_KEY = "sanad.kernel.session";
-const API_BASE = (process.env.NEXT_PUBLIC_SANAD_API_BASE || "http://127.0.0.1:18080").replace(/\/$/, "");
+function apiBase(): string {
+  const configured = process.env.NEXT_PUBLIC_SANAD_API_BASE;
+  if (configured) return configured.replace(/\/$/, "");
+  if (process.env.NODE_ENV === "development") return "http://127.0.0.1:18080";
+  throw new Error("لم يتم ضبط عنوان خادم نواة سند لهذا النشر.");
+}
 
 export function getKernelToken(): string {
   return typeof window === "undefined" ? "" : window.localStorage.getItem(TOKEN_KEY) || "";
@@ -22,7 +27,7 @@ export async function kernelRequest<T>(
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   const token = options.auth === false ? "" : getKernelToken();
   if (token) headers.Authorization = "Bearer " + token;
-  const response = await fetch(API_BASE + path, {
+  const response = await fetch(apiBase() + path, {
     method: options.method || "GET",
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
