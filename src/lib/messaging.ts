@@ -1,24 +1,11 @@
 import type { Models } from "appwrite";
-import { Functions, Permission, Query, Role, TablesDB } from "appwrite";
+import { Permission, Query, Role, TablesDB } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
+import { kernelCreate, kernelList } from "@/lib/sanad-kernel-client";
+import { getMemberProfile } from "@/lib/social";
 
 const db = new TablesDB(appwriteClient);
-const functions = new Functions(appwriteClient);
-const MESSAGING_FUNCTION_ID = "6b26a094002b222b2ef7";
 
-type MessagingActionResponse = { ok: boolean; error?: string; conversation?: ConversationRow; message?: MessageRow };
-
-async function runMessagingAction(payload: Record<string, string>): Promise<MessagingActionResponse> {
-  const execution = await functions.createExecution({ functionId: MESSAGING_FUNCTION_ID, body: JSON.stringify(payload), async: false });
-  let result: MessagingActionResponse;
-  try { result = JSON.parse(execution.responseBody || "{}"); } catch { throw new Error("تعذر قراءة استجابة خدمة المراسلة."); }
-  if (execution.responseStatusCode < 200 || execution.responseStatusCode >= 300 || !result.ok) {
-    const errors: Record<string, string> = { "authentication-required": "يرجى تسجيل الدخول أولاً.", "cannot-contact-self": "لا يمكنك بدء محادثة مع نفسك.", "private-messaging-not-available-for-questions": "المراسلة الخاصة مخصصة لطلبات الخدمات وعروضها.", "blocked-between-members": "لا يمكن بدء التواصل بسبب وجود حظر بين الحسابين.", "not-a-participant": "ليس لديك صلاحية الوصول إلى هذه المحادثة.", "invalid-message": "يجب أن تكون الرسالة بين حرف واحد و3000 حرف." };
-    const errorCode = result.error || "";
-    throw new Error(errors[errorCode] || errorCode || "تعذر تنفيذ عملية المراسلة.");
-  }
-  return result;
-}
 const DATABASE_ID = "sanad";
 const CONVERSATIONS = "conversations";
 const MESSAGES = "messages";
@@ -42,6 +29,9 @@ type MessageRow = Models.Row & {
   createdAt: string;
   deliveredAt?: string;
   readAt?: string;
+  recipientId?: number;
+  recipientUserId?: string;
+  senderKernelId?: number;
 };
 
 export type Conversation = {
@@ -50,6 +40,7 @@ export type Conversation = {
   listingTitle: string;
   participantIds: string[];
   updatedAt: string;
+  recipientKernelId?: string;
 };
 
 export type DirectMessage = {
@@ -93,66 +84,121 @@ function toMessage(row: MessageRow): DirectMessage {
   };
 }
 
+type KernelMessageRow = Models.Row & MessageRow & {
+  recipientId: number;
+  recipientUserId: string;
+  senderKernelId: number;
+  listingId?: string;
+  listingTitle?: string;
+};
+
+function conversationIdFor(first: string, second: string, listingId = "") {
+  const participants = [first, second].sort();
+  return (listingId ? "listing:" + listingId + ":" : "direct:") + participants.join(":");
+}
+
+async function profileKernelId(userId: string): Promise<number> {
+  const profile = await getMemberProfile(userId);
+  const id = Number(profile?.kernelUserId || 0);
+  if (!Number.isSafeInteger(id) || id <= 0) throw new Error("لم يربط هذا العضو حسابه بنواة سند بعد. اطلب منه تسجيل الدخول مجدداً.");
+  return id;
+}
+
 export async function startDirectConversation(targetUserId: string): Promise<Conversation> {
-  const cleanTargetId = targetUserId.trim();
-  if (!cleanTargetId) throw new Error("تعذر تحديد الحساب المطلوب مراسلته.");
-  await appwriteAccount.get();
-  const result = await runMessagingAction({ action: "start-direct-conversation", targetUserId: cleanTargetId });
-  return toConversation(result.conversation as ConversationRow);
+  const user = await appwriteAccount.get();
+  const target = targetUserId.trim();
+  if (!target || target === user.$id) throw new Error("لا يمكنك بدء محادثة مع نفسك.");
+  const recipientKernelId = await profileKernelId(target);
+  const id = conversationIdFor(user.$id, target);
+  return { id, listingId: "", listingTitle: "محادثة مباشرة", participantIds: [user.$id, target], updatedAt: new Date().toISOString(), recipientKernelId };
 }
 
 export async function startConversation(listingId: string): Promise<Conversation> {
-  await appwriteAccount.get();
-  const result = await runMessagingAction({ action: "start-conversation", listingId });
-  return toConversation(result.conversation as ConversationRow);
+  const user = await appwriteAccount.get();
+  const listing = await db.getRow<Models.Row & { ownerId: string; title: string; postType?: string }>({ databaseId: DATABASE_ID, tableId: "listings", rowId: listingId });
+  if (!listing.ownerId || listing.ownerId === user.$id) throw new Error("لا يمكنك بدء محادثة مع نفسك.");
+  if (listing.postType === "question") throw new Error("المراسلة الخاصة مخصصة لطلبات الخدمات وعروضها.");
+  const recipientKernelId = await profileKernelId(listing.ownerId);
+  const id = conversationIdFor(user.$id, listing.ownerId, listingId);
+  return { id, listingId, listingTitle: listing.title || "طلب أو عرض", participantIds: [user.$id, listing.ownerId], updatedAt: new Date().toISOString(), recipientKernelId };
 }
 
 export async function listMyConversations(): Promise<Conversation[]> {
   const user = await appwriteAccount.get();
-  const [asFirst, asSecond] = await Promise.all([
-    db.listRows<ConversationRow>({ databaseId: DATABASE_ID, tableId: CONVERSATIONS, queries: [Query.equal("participantOneId", [user.$id]), Query.limit(100)] }),
-    db.listRows<ConversationRow>({ databaseId: DATABASE_ID, tableId: CONVERSATIONS, queries: [Query.equal("participantTwoId", [user.$id]), Query.limit(100)] }),
-  ]);
-  const unique = new Map<string, ConversationRow>();
-  for (const row of [...asFirst.rows, ...asSecond.rows]) unique.set(row.$id, row);
-  return [...unique.values()].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).map(toConversation);
+  const messages = await kernelList<KernelMessageRow>("messages");
+  const groups = new Map<string, KernelMessageRow[]>();
+  for (const message of messages) {
+    if (!message.conversationId || (message.senderId !== user.$id && message.recipientUserId !== user.$id)) continue;
+    const list = groups.get(message.conversationId) || [];
+    list.push(message); groups.set(message.conversationId, list);
+  }
+  return [...groups.entries()].map(([id, rows]) => {
+    rows.sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt));
+    const last = rows[rows.length-1];
+    const otherId = last.senderId === user.$id ? last.recipientUserId : last.senderId;
+    const recipientKernelId = last.senderId === user.$id ? last.recipientId : last.senderKernelId;
+    return {
+      id, listingId: last.listingId || "", listingTitle: last.listingTitle || "محادثة مباشرة",
+      participantIds: [...new Set(rows.flatMap(x=>[x.senderId,x.recipientUserId]).filter(Boolean))],
+      updatedAt: last.createdAt, recipientKernelId: Number(recipientKernelId || 0) || undefined,
+    } satisfies Conversation;
+  }).sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt));
 }
 
 export async function listMessages(conversationId: string): Promise<DirectMessage[]> {
-  await appwriteAccount.get();
-  await runMessagingAction({ action: "mark-read", conversationId });
-  const refreshed = await db.listRows<MessageRow>({ databaseId: DATABASE_ID, tableId: MESSAGES, queries: [Query.equal("conversationId", [conversationId]), Query.orderDesc("createdAt"), Query.limit(100)] });
-  return refreshed.rows.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)).map(toMessage);
+  const rows = await kernelList<KernelMessageRow>("messages");
+  return rows.filter(row=>row.conversationId===conversationId)
+    .sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt)).map(toMessage);
 }
 
-export async function markMessageDelivered(messageId: string): Promise<void> {
-  await appwriteAccount.get();
-  await runMessagingAction({ action: "mark-delivered", messageId });
+export async function markMessageDelivered(_messageId: string): Promise<void> {
+  // Delivery is inferred from recipient-visible reads; read receipts will be added as a separate domain event.
 }
 
 export async function sendMessage(conversationId: string, body: string): Promise<DirectMessage> {
   const cleanBody = body.trim();
   if (cleanBody.length < 1 || cleanBody.length > 3000) throw new Error("يجب أن تكون الرسالة بين حرف واحد و3000 حرف.");
-  await appwriteAccount.get();
-  const result = await runMessagingAction({ action: "send-message", conversationId, body: cleanBody });
-  return toMessage(result.message as MessageRow);
+  const user = await appwriteAccount.get();
+  const conversation = (await listMyConversations()).find(item=>item.id===conversationId);
+  if (!conversation) throw new Error("المحادثة غير متاحة لهذا الحساب.");
+  const recipientUserId = conversation.participantIds.find(id=>id!==user.$id) || "";
+  if (!recipientUserId) throw new Error("تعذر تحديد مستلم الرسالة.");
+  const recipientKernelId = await profileKernelId(recipientUserId);
+  const senderKernelId = await profileKernelId(user.$id);
+  const id = await kernelCreate("messages", {
+    conversationId, senderId: user.$id, senderKernelId,
+    recipientUserId, recipientId: recipientKernelId,
+    listingId: conversation.listingId, listingTitle: conversation.listingTitle,
+    body: cleanBody, createdAt: new Date().toISOString(),
+  });
+  return { id, conversationId, senderId: user.$id, body: cleanBody, createdAt: new Date().toISOString() };
 }
-
 
 export function subscribeToIncomingMessages(
   userId: string,
   onMessage: (message: DirectMessage) => void,
 ): () => void {
-  return appwriteClient.subscribe(
-    `databases.${DATABASE_ID}.tables.${MESSAGES}.rows`,
-    (event) => {
-      const row = event.payload as MessageRow;
-      if (!row?.$id || !row.senderId || row.senderId === userId) return;
-      onMessage(toMessage(row));
-    },
-  );
+  let known = new Set<string>();
+  let initialized = false;
+  let busy = false;
+  const poll = async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      const rows = await kernelList<KernelMessageRow>("messages");
+      if (!initialized) { known = new Set(rows.map(row=>row.$id)); initialized = true; return; }
+      for (const row of rows) {
+        if (known.has(row.$id)) continue;
+        known.add(row.$id);
+        if (row.senderId !== userId && row.recipientUserId === userId) onMessage(toMessage(row));
+      }
+    } catch { /* transient offline state; next poll retries */ }
+    finally { busy = false; }
+  };
+  void poll();
+  const timer = window.setInterval(()=>void poll(),5000);
+  return ()=>window.clearInterval(timer);
 }
-
 
 export type PresenceRecord = { userId: string; lastSeenAt: string };
 const PRESENCE_TABLE = "user_presence";
@@ -165,6 +211,15 @@ export async function getConversationPresence(userIds:string[]):Promise<Record<s
  const ids=[...new Set(userIds.filter(Boolean))];if(!ids.length)return {};
  try {const r=await db.listRows<Models.Row & PresenceRecord>({databaseId:DATABASE_ID,tableId:PRESENCE_TABLE,queries:[Query.equal("userId",ids),Query.limit(100)]});return Object.fromEntries(r.rows.map(x=>[x.userId,{userId:x.userId,lastSeenAt:x.lastSeenAt}]));}catch{return {};}
 }
-export async function listLatestMessages(conversationIds:string[]):Promise<Record<string,DirectMessage>> {
- const ids=[...new Set(conversationIds.filter(Boolean))];const rows=await Promise.all(ids.map(async id=>{try{const r=await db.listRows<MessageRow>({databaseId:DATABASE_ID,tableId:MESSAGES,queries:[Query.equal("conversationId",[id]),Query.orderDesc("createdAt"),Query.limit(1)]});const latest=r.rows[0];return latest?[id,toMessage(latest)] as const:null;}catch{return null;}}));return Object.fromEntries(rows.filter((x):x is readonly [string,DirectMessage]=>Boolean(x)));
+export async function listLatestMessages(conversationIds:string[]):Promise<Record<string,DirectMessage>>{
+ const ids=new Set(conversationIds.filter(Boolean));
+ if(!ids.size)return {};
+ const rows=await kernelList<KernelMessageRow>("messages");
+ const latest:Record<string,DirectMessage>={};
+ for(const row of rows){
+  if(!ids.has(row.conversationId))continue;
+  const current=latest[row.conversationId];
+  if(!current||Date.parse(row.createdAt)>Date.parse(current.createdAt))latest[row.conversationId]=toMessage(row);
+ }
+ return latest;
 }
