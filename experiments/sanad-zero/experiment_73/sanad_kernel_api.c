@@ -25,6 +25,9 @@ static uint32_t route_type(const char *p,int *public_read){
  if(eq(p,"collaborations")){*public_read=1;return SANAD_DOMAIN_COLLABORATION;}
  if(eq(p,"reviews")){*public_read=1;return SANAD_DOMAIN_REVIEW;}
  if(eq(p,"presence")){*public_read=1;return SANAD_DOMAIN_PRESENCE;}
+ if(eq(p,"support_tickets"))return SANAD_DOMAIN_SUPPORT_TICKET;
+ if(eq(p,"support_messages")){*public_read=1;return SANAD_DOMAIN_SUPPORT_MESSAGE;}
+ if(eq(p,"reports"))return SANAD_DOMAIN_REPORT;
  return 0;
 }
 int sanad_kernel_api_open(sanad_kernel_api *a,sanad_domain_store *d,void *scratch,uint32_t cap){
@@ -108,7 +111,7 @@ int sanad_kernel_api_dispatch(sanad_kernel_api *a,uint64_t principal,const char 
   sanad_domain_record r;uint32_t n=0;
   int rc=sanad_domain_read(a->domain,id,principal,1,response,cap,&n,a->scratch,a->scratch_capacity,&r);
   if(rc)return -4;
-  if((type==SANAD_DOMAIN_MESSAGE||type==SANAD_DOMAIN_CONVERSATION||type==SANAD_DOMAIN_BLOCK||type==SANAD_DOMAIN_COLLABORATION||type==SANAD_DOMAIN_NOTIFICATION||type==SANAD_DOMAIN_FEED_EVENT)&&!participant_visible(&r,(const uint8_t *)response,n,principal))return -7;
+  if((type==SANAD_DOMAIN_MESSAGE||type==SANAD_DOMAIN_CONVERSATION||type==SANAD_DOMAIN_BLOCK||type==SANAD_DOMAIN_COLLABORATION||type==SANAD_DOMAIN_NOTIFICATION||type==SANAD_DOMAIN_FEED_EVENT||type==SANAD_DOMAIN_SUPPORT_MESSAGE)&&!participant_visible(&r,(const uint8_t *)response,n,principal))return -7;
   uint8_t payload[1000];if(n>sizeof(payload))return -5;memcpy(payload,response,n);
   uint32_t used=0;if(append_domain_record((uint8_t *)response,cap,&used,id,payload,n))return -5;
   *outlen=used;return 0;
