@@ -14,3 +14,5 @@ Retry: freestanding Mbed TLS configuration now explicitly includes standard fixe
 Retry: mapped Mbed TLS printf/snprintf to SANAD platform callbacks instead of implicit libc declarations.
 
 Retry: declared SANAD allocator callback ABI before Mbed TLS translation units consume allocator macros.
+
+Retry: disabled PSA persistent key storage because SANAD has not yet implemented the PSA Internal Trusted Storage API; persistent key storage will require a real disk-backed implementation, not a fake shim.
