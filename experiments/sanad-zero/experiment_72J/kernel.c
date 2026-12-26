@@ -1656,6 +1656,7 @@ static void rtl_sanad_api_server(void){
    char domain_method[8],domain_path[64];
    int parsed=api_domain_path(request,request_len,domain_method,domain_path);
    if(parsed&&api_domain_candidate(domain_method,domain_path)){
+    ok("SANAD DOMAIN HTTP ROUTE RECEIVED");
     uint32_t principal=api_authenticated_user(request,header_end);
     int public_get=api_domain_public_get(domain_method,domain_path);
     if(!principal&&!public_get){
