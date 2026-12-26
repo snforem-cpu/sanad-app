@@ -21,7 +21,7 @@ int main(void) {
     sanad_block_fabric_node node; sanad_object_store objects; sanad_domain_store domain;
     uint8_t scratch[8192],out[1024]; uint32_t n=0,count=0; uint64_t post=0,comment=0;
     sanad_domain_record record,items[8];
-    assert(sanad_block_device_init(&dev,1,512,256,SANAD_BLOCK_F_READ|SANAD_BLOCK_F_WRITE|SANAD_BLOCK_F_FLUSH,&raw,rd,wr,fl)==0);
+    assert(sanad_block_device_init(&dev,&raw,256,512,1,SANAD_BLOCK_F_READ|SANAD_BLOCK_F_WRITE|SANAD_BLOCK_F_FLUSH,rd,wr,fl)==0);
     assert(sanad_block_fabric_init(&fabric)==0);
     assert(sanad_block_fabric_add(&fabric,&node,&dev)==0);
     assert(sanad_object_store_format(&objects,&fabric)==0);
