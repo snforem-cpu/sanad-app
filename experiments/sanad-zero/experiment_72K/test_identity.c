@@ -10,9 +10,10 @@ static int deterministic_random(void *ctx, unsigned char *out, size_t length) {
 static int failing_random(void *ctx, unsigned char *out, size_t length) {
     (void)ctx; (void)out; (void)length; return -1;
 }
+static int failures;
 static void require(int condition, const char *message) {
-    if (!condition) { fprintf(stderr, "FAIL: %s\n", message); return; }
-    printf("PASS: %s\n", message);
+    if (!condition) { fprintf(stderr, "FAIL: %s\\n", message); ++failures; return; }
+    printf("PASS: %s\\n", message);
 }
 int main(void) {
     static const uint8_t expected[32] = {
@@ -53,6 +54,7 @@ int main(void) {
             "invalid session token rejected");
     require(!sanad_session_authorize(&session,session.token,42,5000),
             "expired session rejected");
+    if (failures) { fprintf(stderr, "SANAD IDENTITY FOUNDATION TESTS: FAIL (%d)\\n", failures); return 1; }
     if (failures) { fprintf(stderr, "SANAD IDENTITY FOUNDATION TESTS: FAIL (%d)\\n", failures); return 1; }
     puts("SANAD IDENTITY FOUNDATION TESTS: PASS");
     return 0;
