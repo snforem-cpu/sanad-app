@@ -25,3 +25,5 @@ Rerun after removing duplicated YAML tail from the validation workflow.
 Retry: disabled Mbed TLS host timing and built-in host entropy providers; added per-archive provenance tracing for any remaining OS-only symbols.
 
 Workflow rewritten cleanly to remove malformed duplicate YAML sections; rerunning full build and relocatable link.
+
+Retry: Mbed TLS secure zeroization is now delegated to the kernel ABI; the RSA self-test-only fallback RNG is changed to fail closed rather than call libc rand().
