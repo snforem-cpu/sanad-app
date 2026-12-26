@@ -35,4 +35,7 @@ int sanad_tls_snprintf(char *buffer, size_t size, const char *format, ...);
 #undef MBEDTLS_PSA_ITS_FILE_C
 #undef MBEDTLS_PSA_CRYPTO_STORAGE_C
 #undef MBEDTLS_SSL_PROTO_TLS1_3
+/* Keep the freestanding guest on portable software AES; do not emit AES-NI/SSE instructions. */
+#undef MBEDTLS_AESNI_C
+#undef MBEDTLS_AESNI_HAVE_CODE
 #endif
