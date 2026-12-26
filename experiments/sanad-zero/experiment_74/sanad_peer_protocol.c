@@ -106,7 +106,7 @@ uint32_t sanad_peer_membership_quorum(const sanad_peer_membership *m) {
 }
 int sanad_peer_replication_begin(sanad_peer_replication *r,uint64_t id,uint64_t ver,
                                  uint32_t sum,uint32_t required) {
-    if(!r || !id || !ver || required< SANAD_PEER_REPLICATION_MIN ||
+    if(!r || !id || !ver || required< 2u ||
        required>SANAD_PEER_MAX_MEMBERS) return -1;
     memset(r,0,sizeof(*r)); r->object_id=id; r->version=ver;
     r->checksum=sum; r->required_acks=required; return 0;
