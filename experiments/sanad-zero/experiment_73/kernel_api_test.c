@@ -55,6 +55,12 @@ int main(void){
   uint64_t created_id=response_id(response,n);assert(created_id>0);
  }
  assert(sanad_kernel_api_dispatch(&api,999,"GET","/v1/messages/7",0,0,response,sizeof(response),&n)==-7);
+ const char profile[]="{\"userId\":\"sudan_user\",\"ownerId\":\"sudan_user\",\"username\":\"sudan_user\",\"displayName\":\"عضو سند\",\"bio\":\"ملف محفوظ في النواة\",\"city\":\"الخرطوم\",\"interests\":\"تعاون\",\"website\":\"\",\"avatarId\":\"\",\"coverId\":\"\",\"kernelUserId\":\"1\",\"createdAt\":\"2026-12-26T00:00:00Z\"}";
+ assert(!sanad_kernel_api_dispatch(&api,101,"POST","/v1/profiles",profile,sizeof(profile)-1u,response,sizeof(response),&n));
+ assert(response_id(response,n)>0);
+ assert(!sanad_kernel_api_dispatch(&api,999,"GET","/v1/profiles",0,0,response,sizeof(response),&n));
+ response[n]=0;assert(strstr((char*)response,"sudan_user")!=0);
+
 
  assert(!sanad_kernel_api_dispatch(&api,102,"GET","/v1/posts/3",0,0,response,sizeof(response),&n));
  response[n]=0;assert(strcmp((char*)response,"{\"$id\":3,\"text\":\"feed item\"}")==0);
