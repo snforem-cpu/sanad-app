@@ -17,6 +17,7 @@ jobs:
           gcc -std=c11 -O2 -Wall -Wextra -Werror -pedantic experiments/sanad-zero/experiment_73/sanad_block_device.c experiments/sanad-zero/experiment_73/sanad_block_fabric.c experiments/sanad-zero/experiment_73/block_fabric_test.c -o /tmp/sanad-block-fabric-test
           gcc -std=c11 -O2 -Wall -Wextra -Werror -pedantic experiments/sanad-zero/experiment_73/sanad_block_device.c experiments/sanad-zero/experiment_73/sanad_block_fabric.c experiments/sanad-zero/experiment_73/sanad_object_store.c experiments/sanad-zero/experiment_73/object_store_test.c -o /tmp/sanad-object-store-test
           gcc -std=c11 -O2 -Wall -Wextra -Werror -pedantic experiments/sanad-zero/experiment_73/sanad_block_device.c experiments/sanad-zero/experiment_73/sanad_block_fabric.c experiments/sanad-zero/experiment_73/sanad_object_store.c experiments/sanad-zero/experiment_73/sanad_domain_store.c experiments/sanad-zero/experiment_73/domain_store_test.c -o /tmp/sanad-domain-store-test
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -pedantic experiments/sanad-zero/experiment_73/sanad_block_device.c experiments/sanad-zero/experiment_73/sanad_block_fabric.c experiments/sanad-zero/experiment_73/sanad_object_store.c experiments/sanad-zero/experiment_73/sanad_domain_store.c experiments/sanad-zero/experiment_73/sanad_kernel_api.c experiments/sanad-zero/experiment_73/kernel_api_test.c -o /tmp/sanad-kernel-api-test
       - name: Run block device tests
         run: /tmp/sanad-block-device-test
       - name: Run expandable fabric tests
@@ -25,3 +26,5 @@ jobs:
         run: /tmp/sanad-object-store-test
       - name: Run SANAD domain store tests
         run: /tmp/sanad-domain-store-test
+      - name: Run SANAD kernel API integration tests
+        run: /tmp/sanad-kernel-api-test
