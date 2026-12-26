@@ -1,11 +1,11 @@
 import type { Models } from "appwrite";
-import { ID, Permission, Query, Role, TablesDB } from "appwrite";
+import { Query, TablesDB } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 import { createMemberNotification } from "@/lib/community";
+import { kernelCreate, kernelList, kernelRead } from "@/lib/sanad-kernel-client";
 
 const tablesDB = new TablesDB(appwriteClient);
 const DATABASE_ID = "sanad";
-const TABLE_ID = "replies";
 const LISTINGS_TABLE_ID = "listings";
 
 export type Reply = {
@@ -38,31 +38,18 @@ function toReply(row: ReplyRow): Reply {
 }
 
 export async function listReplies(listingId: string): Promise<Reply[]> {
-  const result = await tablesDB.listRows<ReplyRow>({
-    databaseId: DATABASE_ID,
-    tableId: TABLE_ID,
-    queries: [
-      Query.equal("listingId", [listingId]),
-      Query.limit(100),
-    ],
-  });
-  return result.rows
-    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
-    .map(toReply);
+  const rows=await kernelList<ReplyRow>("answers");
+  return rows.filter(row=>row.listingId===listingId)
+    .sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt)).map(toReply);
 }
 
 export async function listRepliesForListings(listingIds: string[]): Promise<Record<string, Reply[]>> {
   const grouped: Record<string, Reply[]> = {};
   for (const id of listingIds) grouped[id] = [];
   if (!listingIds.length) return grouped;
-  const result = await tablesDB.listRows<ReplyRow>({
-    databaseId: DATABASE_ID,
-    tableId: TABLE_ID,
-    queries: [Query.equal("listingId", listingIds), Query.orderAsc("$createdAt"), Query.limit(500)],
-  });
-  for (const row of result.rows) {
-    if (grouped[row.listingId]) grouped[row.listingId].push(toReply(row));
-  }
+  const rows=await kernelList<ReplyRow>("answers");
+  for (const row of rows) if(grouped[row.listingId]) grouped[row.listingId].push(toReply(row));
+  for(const id of listingIds)grouped[id].sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt));
   return grouped;
 }
 
@@ -83,23 +70,11 @@ export async function createReply(listingId: string, body: string): Promise<Repl
     ]);
     if(outgoing.rows.length||incoming.rows.length)throw new Error("لا يمكنك الإجابة بسبب الحظر بين الحسابين.");
   }
-  const row = await tablesDB.createRow<ReplyRow>({
-    databaseId: DATABASE_ID,
-    tableId: TABLE_ID,
-    rowId: ID.unique(),
-    data: {
-      listingId,
-      ownerId: user.$id,
-      ownerName: user.name || "عضو سند",
-      body: cleanBody,
-      createdAt: new Date().toISOString(),
-    },
-    permissions: [
-      Permission.read(Role.any()),
-      Permission.update(Role.user(user.$id)),
-      Permission.delete(Role.user(user.$id)),
-    ],
+  const id=await kernelCreate("answers",{
+    listingId,ownerId:user.$id,ownerName:user.name||"عضو سند",
+    body:cleanBody,createdAt:new Date().toISOString(),
   });
+  const row=await kernelRead<ReplyRow>("answers",id);
   if(parent.ownerId)await createMemberNotification({recipientId:String(parent.ownerId),type:"question_answer",title:"إجابة جديدة على سؤالك",body:(user.name||"أحد أعضاء سند")+" أضاف إجابة: "+cleanBody.slice(0,100),targetType:"listing",targetId:listingId});
   return toReply(row);
 }
