@@ -58,7 +58,7 @@ export async function createReply(listingId: string, body: string): Promise<Repl
   }
   const user = await kernelCurrentUser();
   if(parent.ownerId&&parent.ownerId!==user.$id){
-    const edges=await kernelList<{blockerId:string;blockedId:string}>("blocks");
+    const edges=await kernelList<{ $id:string; blockerId:string; blockedId:string }>("blocks");
     if(edges.some(edge=>(edge.blockerId===user.$id&&edge.blockedId===parent.ownerId)||(edge.blockerId===parent.ownerId&&edge.blockedId===user.$id)))throw new Error("لا يمكنك الإجابة بسبب الحظر بين الحسابين.");
   }
   const id=await kernelCreate("answers",{
