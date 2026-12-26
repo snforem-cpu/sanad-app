@@ -6,6 +6,7 @@ on:
       - "experiments/sanad-zero/experiment_72J/**"
       - "experiments/sanad-zero/experiment_72K/**"
       - "experiments/sanad-zero/experiment_72L/**"
+      - "experiments/sanad-zero/experiment_72L/**"
       - "experiments/sanad-zero/experiment_73/**"
       - ".github/workflows/sanad-zero-experiment-72J.yml"
   push:
