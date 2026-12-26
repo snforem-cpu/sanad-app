@@ -12,11 +12,18 @@ try {
   const browserErrors = [];
   page.on("pageerror", error => browserErrors.push(error.message));
   await page.goto("http://127.0.0.1:3000/kernel-bridge", { waitUntil: "domcontentloaded" });
-  await page.fill("#kernel-username", "sudan_user");
+  await page.fill("#kernel-username", "browser-test-appwrite-user");
   await page.fill("#kernel-password", "a-long-secure-passphrase");
   if (mode === "create") {
     await page.click("#run-create");
-    await page.waitForFunction(() => document.querySelector("#kernel-status")?.textContent?.includes("نجح اختبار الكتابة"), null, { timeout: 45000 });
+    try {
+      await page.waitForFunction(() => document.querySelector("#kernel-status")?.textContent?.includes("نجح اختبار الكتابة"), null, { timeout: 45000 });
+    } catch (error) {
+      console.error("BROWSER_CREATE_STATUS:", await page.locator("#kernel-status").textContent().catch(() => "missing status"));
+      console.error("BROWSER_CREATE_RESULTS:", await page.locator("#kernel-results").textContent().catch(() => "missing results"));
+      console.error("BROWSER_PAGE_ERRORS:", browserErrors.join(" | "));
+      throw error;
+    }
     const items = await page.locator("#kernel-results li").allTextContents();
     assert(items.length >= 5, "browser UI did not report all create/read stages: " + items.join(" | "));
     assert.equal(browserErrors.length, 0, browserErrors.join("\n"));
@@ -27,7 +34,14 @@ try {
     console.log("SANAD_HOME_FEED_READS_KERNEL_POSTS: PASS");
   } else if (mode === "verify") {
     await page.click("#run-verify");
-    await page.waitForFunction(() => document.querySelector("#kernel-status")?.textContent?.includes("نجح اختبار استعادة"), null, { timeout: 45000 });
+    try {
+      await page.waitForFunction(() => document.querySelector("#kernel-status")?.textContent?.includes("نجح اختبار استعادة"), null, { timeout: 45000 });
+    } catch (error) {
+      console.error("BROWSER_VERIFY_STATUS:", await page.locator("#kernel-status").textContent().catch(() => "missing status"));
+      console.error("BROWSER_VERIFY_RESULTS:", await page.locator("#kernel-results").textContent().catch(() => "missing results"));
+      console.error("BROWSER_PAGE_ERRORS:", browserErrors.join(" | "));
+      throw error;
+    }
     const items = await page.locator("#kernel-results li").allTextContents();
     assert(items.length >= 5, "browser UI did not report all recovery stages: " + items.join(" | "));
     assert.equal(browserErrors.length, 0, browserErrors.join("\n"));
