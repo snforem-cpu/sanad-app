@@ -129,3 +129,20 @@ int sanad_identity_store_login(sanad_identity_store *s,const char *name,
     if(id_out)*id_out=u.user.user_id;
     return 0;
 }
+
+int sanad_identity_store_get_username(sanad_identity_store *s,uint32_t user_id,
+                                      char *username_out,size_t username_capacity) {
+    if(!s||!s->initialized||!user_id||!username_out||
+       username_capacity<SANAD_USERNAME_MAX+1u)return -1;
+    for(uint32_t i=0;i<s->count;i++) {
+        StoredUser u;
+        if(!load_user(s,i,&u))return -2;
+        if(u.user.user_id==user_id) {
+            size_t n=strlen(u.user.username);
+            if(n+1u>username_capacity)return -3;
+            memcpy(username_out,u.user.username,n+1u);
+            return 0;
+        }
+    }
+    return -4;
+}
