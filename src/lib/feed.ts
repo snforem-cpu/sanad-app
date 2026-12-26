@@ -1,14 +1,11 @@
 "use client";
-import { ID, Permission, Query, Role, TablesDB } from "appwrite";
+
 import type { Models } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 import { getMemberProfile, type SocialPost } from "@/lib/social";
-import { kernelList } from "@/lib/sanad-kernel-client";
+import { kernelCreate, kernelList } from "@/lib/sanad-kernel-client";
 import type { Listing } from "@/lib/matching";
 
-const db = new TablesDB(appwriteClient);
-const DATABASE_ID = "sanad";
-const EVENTS = "feed_events";
 const recorded = new Set<string>();
 
 type FeedEvent = Models.Row & {
@@ -37,22 +34,20 @@ async function deterministicEventId(value: string): Promise<string> {
 export async function loadFeedContext(): Promise<FeedContext | null> {
   try {
     const user = await appwriteAccount.get();
-    const [profile, follows, events, questionFollows] = await Promise.all([
+    const [profile, reactions] = await Promise.all([
       getMemberProfile(user.$id),
-      db.listRows<Models.Row & { ownerId: string; followerId: string }>({
-        databaseId: DATABASE_ID, tableId: "social_follows",
-        queries: [Query.equal("followerId", [user.$id]), Query.limit(500)],
-      }),
-      db.listRows<FeedEvent>({
-        databaseId: DATABASE_ID, tableId: EVENTS,
-        queries: [Query.equal("userId", [user.$id]), Query.orderDesc("createdAt"), Query.limit(200)],
-      }).catch(() => ({ rows: [] as FeedEvent[] })),
-      kernelList<Models.Row & { targetId:string; userId:string; reactionType:string; targetType:string }>("reactions"),
+      kernelList<FeedEvent & { reactionType?: string; followerId?: string; ownerId?: string }>("reactions"),
     ]);
+    const events = reactions
+      .filter(event => event.reactionType === "feed_event" && event.userId === user.$id)
+      .sort((a, b) => Date.parse(b.createdAt || "") - Date.parse(a.createdAt || ""))
+      .slice(0, 200);
+    const follows = reactions.filter(event => event.reactionType === "social_follow" && event.userId === user.$id);
+    const questionFollows = reactions;
     const topicWeights = new Map<string, number>();
     for (const topic of splitTopics(profile?.interests || "")) topicWeights.set(topic, 4);
     const behaviorTopicWeights = new Map<string, number>();
-    for (const event of events.rows) {
+    for (const event of events) {
       const base = event.eventType === "comment" ? 4 : event.eventType === "like" || event.eventType === "follow" ? 3 : event.eventType === "share" ? 2 : 1;
       for (const topic of splitTopics(event.topics || "")) {
         topicWeights.set(topic, Math.min(12, (topicWeights.get(topic) || 0) + base));
@@ -66,13 +61,13 @@ export async function loadFeedContext(): Promise<FeedContext | null> {
     return {
       userId: user.$id, city: normalize(profile?.city || ""),
       interests: splitTopics(profile?.interests || ""),
-      following: new Set(follows.rows.map(row => row.ownerId)),
+      following: new Set(follows.map(row => row.ownerId).filter((id): id is string => Boolean(id))),
       followedListings: new Set(questionFollows.filter(row=>row.userId===user.$id&&row.targetType==="listing"&&row.reactionType==="question_follow").map(row=>row.targetId)),
-      engagedListings: new Set(events.rows.filter(event => event.targetType === "listing" && ["open", "impression", "like", "follow"].includes(event.eventType)).map(event => event.targetId)),
+      engagedListings: new Set(events.filter(event => event.targetType === "listing" && ["open", "impression", "like", "follow"].includes(event.eventType)).map(event => event.targetId)),
       topicWeights,
       behaviorTopicWeights,
-      seenPostIds: new Set(events.rows.filter(event => event.targetType === "social_post" && event.eventType === "impression").map(event => event.targetId)),
-      ownerImpressions: events.rows.filter(event => event.targetType === "social_post" && event.eventType === "impression").reduce((map, event) => { if (event.ownerId) map.set(event.ownerId, (map.get(event.ownerId) || 0) + 1); return map; }, new Map<string, number>()),
+      seenPostIds: new Set(events.filter(event => event.targetType === "social_post" && event.eventType === "impression").map(event => event.targetId)),
+      ownerImpressions: events.filter(event => event.targetType === "social_post" && event.eventType === "impression").reduce((map, event) => { if (event.ownerId) map.set(event.ownerId, (map.get(event.ownerId) || 0) + 1); return map; }, new Map<string, number>()),
     };
   } catch {
     return null;
@@ -95,22 +90,12 @@ export async function recordFeedEvent(input: {
     // Impressions are deduplicated across tabs, reloads and devices for one member/content/day.
     // Meaningful actions (like, comment, share, follow, open) retain unique event rows.
     const now = Date.now();
-    const rowId = input.eventType === "impression" && typeof crypto !== "undefined" && crypto.subtle
-      ? ID.custom(await deterministicEventId(key + ":" + Math.floor(now / 86_400_000)))
-      : ID.unique();
-
-    await db.createRow<FeedEvent>({
-      databaseId: DATABASE_ID, tableId: EVENTS, rowId,
-      data: {
-        userId: user.$id, eventType: input.eventType, targetType: input.targetType,
-        targetId: input.targetId, ownerId: input.ownerId || "", city: input.city || "",
-        topics: (input.topics || []).slice(0, 12).join("|"),
-        createdAt: new Date(now).toISOString(),
-      },
-      permissions: [
-        Permission.read(Role.user(user.$id)), Permission.update(Role.user(user.$id)),
-        Permission.delete(Role.user(user.$id)),
-      ],
+    await kernelCreate("reactions", {
+      userId: user.$id, eventType: input.eventType, targetType: input.targetType,
+      targetId: input.targetId, ownerId: input.ownerId || "", city: input.city || "",
+      topics: (input.topics || []).slice(0, 12).join("|"),
+      reactionType: "feed_event", createdAt: new Date(now).toISOString(),
+      dedupeKey: input.eventType === "impression" ? key + ":" + Math.floor(now / 86_400_000) : "",
     });
   } catch {
     // Feed personalization is optional; never block reading or interacting with content.
