@@ -28,12 +28,13 @@ function textTopics(value: string) {
 export async function loadFeedContext(): Promise<FeedContext | null> {
   try {
     const user = await appwriteAccount.get();
-    const [profile, reactions] = await Promise.all([
+    const [profile, reactions, storedEvents] = await Promise.all([
       getMemberProfile(user.$id),
-      kernelList<FeedEvent & { reactionType?: string; followerId?: string; ownerId?: string }>("reactions"),
+      kernelList<Models.Row & { reactionType:string; userId:string; ownerId?:string; targetId:string; targetType:string }>("reactions"),
+      kernelList<FeedEvent>("feed_events"),
     ]);
-    const events = reactions
-      .filter(event => event.reactionType === "feed_event" && event.userId === user.$id)
+    const events = storedEvents
+      .filter(event => event.userId === user.$id)
       .sort((a, b) => Date.parse(b.createdAt || "") - Date.parse(a.createdAt || ""))
       .slice(0, 200);
     const follows = reactions.filter(event => event.reactionType === "social_follow" && event.userId === user.$id);
@@ -84,11 +85,11 @@ export async function recordFeedEvent(input: {
     // Impressions are deduplicated across tabs, reloads and devices for one member/content/day.
     // Meaningful actions (like, comment, share, follow, open) retain unique event rows.
     const now = Date.now();
-    await kernelCreate("reactions", {
+    await kernelCreate("feed_events", {
       userId: user.$id, eventType: input.eventType, targetType: input.targetType,
       targetId: input.targetId, ownerId: input.ownerId || "", city: input.city || "",
       topics: (input.topics || []).slice(0, 12).join("|"),
-      reactionType: "feed_event", createdAt: new Date(now).toISOString(),
+      createdAt: new Date(now).toISOString(),
       dedupeKey: input.eventType === "impression" ? key + ":" + Math.floor(now / 86_400_000) : "",
     });
   } catch {
