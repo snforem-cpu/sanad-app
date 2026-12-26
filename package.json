@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "node --experimental-strip-types --test $(find tests -maxdepth 1 -name '*.test.mjs' ! -name 'media-rules.test.mjs' -print)"
+    "test": "node --experimental-strip-types --test tests/matching.test.mjs",
+    "test:serverless": "node --experimental-strip-types --test tests/worker-api.test.mjs tests/worker-http.test.mjs"
   },
   "dependencies": {
     "appwrite": "^30.1.0",
