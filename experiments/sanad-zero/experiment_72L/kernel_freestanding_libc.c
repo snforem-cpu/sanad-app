@@ -42,10 +42,3 @@ void free(void *pointer){
         heap_used=0;heap_allocations=0;heap_frees=0;
     }
 }
-
-/* Mbed TLS' optional diagnostic formatter is not used by SANAD's crypto path. */
-int __printf_chk(int flag,const char *format,...) {
-    (void)flag;
-    (void)format;
-    return 0;
-}
