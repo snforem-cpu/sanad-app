@@ -20,7 +20,7 @@ static uint32_t route_type(const char *p,int *public_read){
  if(eq(p,"media"))return SANAD_DOMAIN_MEDIA;
  if(eq(p,"conversations")){*public_read=1;return SANAD_DOMAIN_CONVERSATION;}
  if(eq(p,"listings")){*public_read=1;return SANAD_DOMAIN_LISTING;}
- if(eq(p,"feed_events"))return SANAD_DOMAIN_FEED_EVENT;
+ if(eq(p,"feed_events")){*public_read=1;return SANAD_DOMAIN_FEED_EVENT;}
  if(eq(p,"blocks")){*public_read=1;return SANAD_DOMAIN_BLOCK;}
  if(eq(p,"collaborations")){*public_read=1;return SANAD_DOMAIN_COLLABORATION;}
  if(eq(p,"reviews")){*public_read=1;return SANAD_DOMAIN_REVIEW;}
