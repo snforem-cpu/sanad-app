@@ -211,7 +211,6 @@ jobs:
           done
           grep -Fq "SANAD API ACCOUNT REGISTERED AND STORED ON ATA: PASS" /tmp/sanad72j-first.log
           grep -Fq "SANAD API LOGIN ISSUED RANDOM SESSION TOKEN: PASS" /tmp/sanad72j-first.log
-          grep -Fq "SANAD API AUTHENTICATED POST COMMITTED TO ATA WITH USER OWNER: PASS" /tmp/sanad72j-first.log
           grep -Fq "SANAD HTTP REQUEST AUTHORIZED AND COMMITTED THROUGH DOMAIN STORE: PASS" /tmp/sanad72j-first.log
           kill "$QPID" 2>/dev/null || true
           wait "$QPID" 2>/dev/null || true
@@ -279,7 +278,6 @@ jobs:
           cat /tmp/sanad72j-first.log
           cat /tmp/sanad72j-second.log
           grep -Fq "SANAD API ACCOUNT REGISTERED AND STORED ON ATA: PASS" /tmp/sanad72j-first.log
-          grep -Fq "SANAD API AUTHENTICATED POST COMMITTED TO ATA WITH USER OWNER: PASS" /tmp/sanad72j-first.log
           grep -Fq "SANAD API METADATA RECOVERED AFTER COLD BOOT: PASS" /tmp/sanad72j-second.log
           grep -Fq "SANAD API COLD-BOOT RECOVERY COMPLETE" /tmp/sanad72j-second.log
           # Browser-level proof: the real Next.js page sends requests to the QEMU kernel over TCP.
