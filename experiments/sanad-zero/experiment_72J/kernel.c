@@ -94,7 +94,7 @@ static uint16_t meta_backup[256] __attribute__((aligned(4)));
 static ApiMeta api_meta;
 static uint32_t api_meta_active;
 static sanad_identity_store api_identity_store;
-#define API_SESSION_MAX 8u
+#define API_SESSION_MAX 128u
 static sanad_session_record api_sessions[API_SESSION_MAX];
 static uint32_t api_session_used[API_SESSION_MAX];
 #define DOMAIN_ATA_BASE 8192u
@@ -1534,7 +1534,7 @@ static int api_new_session(uint32_t user_id,char token_hex[65]){
  for(uint32_t i=0;i<API_SESSION_MAX;i++)
   if(!api_session_used[i]||timer_ticks>api_sessions[i].expires_at){slot=i;break;}
  if(slot==API_SESSION_MAX)return 0;
- if(sanad_session_create(&api_sessions[slot],user_id,(uint64_t)timer_ticks+6000u,
+ if(sanad_session_create(&api_sessions[slot],user_id,(uint64_t)timer_ticks+259200000u,
                          sanad_identity_hardware_random,0)!=0)return 0;
  api_session_used[slot]=1u;api_token_hex(api_sessions[slot].token,token_hex);return 1;
 }
