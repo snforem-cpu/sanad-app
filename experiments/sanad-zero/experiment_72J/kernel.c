@@ -1424,7 +1424,7 @@ static int api_revoke_session(const uint8_t *request,uint32_t header_end){
 
 static void rtl_sanad_api_server(void){
  uint32_t initial_count=api_meta.count;
- uint32_t expected=initial_count?2u:12u;
+ uint32_t expected=initial_count?2u:13u;
  ok("SANAD API LISTENER INITIALIZED ON PORT 8080");say("SANAD API SERVER READY\r\n");
  for(uint32_t connection=0;connection<expected;connection++){
   TcpPeer peer;uint32_t server_seq=0,client_next=0,request_len=0;
@@ -1477,6 +1477,25 @@ static void rtl_sanad_api_server(void){
     for(uint32_t i=0;i<64u;i++)body[p++]=(uint8_t)token[i];
     p=api_append_text(body,p,sizeof(body),"\"}");body_len=p;status=200u;
     ok("SANAD API LOGIN ISSUED RANDOM SESSION TOKEN");
+   }
+  }else if(api_prefix(request,request_len,"GET /v1/auth/me ")){
+   uint32_t user_id=api_authenticated_user(request,header_end);
+   if(!user_id){
+    status=401u;static const uint8_t unauthorized[]="{\"error\":\"unauthorized\"}";
+    body_len=sizeof(unauthorized)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=unauthorized[i];
+   }else{
+    char username[SANAD_USERNAME_MAX+1u];
+    if(sanad_identity_store_get_username(&api_identity_store,user_id,username,sizeof(username))!=0){
+     status=404u;body_len=sizeof(not_found)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=not_found[i];
+    }else{
+     static const char prefix[]="{\"ok\":true,\"user_id\":";
+     uint32_t p=0;for(uint32_t i=0;i<sizeof(prefix)-1u;i++)body[p++]=(uint8_t)prefix[i];
+     p=api_append_u32(body,p,sizeof(body),user_id);
+     p=api_append_text(body,p,sizeof(body),",\"username\":\"");
+     p=api_append_text(body,p,sizeof(body),username);
+     p=api_append_text(body,p,sizeof(body),"\"}");
+     body_len=p;status=200u;ok("SANAD API AUTHENTICATED PROFILE READ FROM ATA");
+    }
    }
   }else if(api_prefix(request,request_len,"POST /v1/auth/logout ")){
    if(api_revoke_session(request,header_end)){
