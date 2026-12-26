@@ -20,14 +20,14 @@ jobs:
           git clone --no-checkout https://github.com/Mbed-TLS/mbedtls.git /tmp/mbedtls
           git -C /tmp/mbedtls checkout --detach c765c831e5c2a0971410692f92f7a81d6ec65ec2
           git -C /tmp/mbedtls submodule update --init --depth 1
-          cmake -S /tmp/mbedtls -B /tmp/mbedtls-i386 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS="-m32 -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse" -DCMAKE_EXE_LINKER_FLAGS="-m32" -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DUSE_STATIC_MBEDTLS_LIBRARY=ON -DENABLE_TESTING=OFF -DENABLE_PROGRAMS=OFF
+          cmake -S /tmp/mbedtls -B /tmp/mbedtls-i386 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS="-m32 -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -DMBEDTLS_CONFIG_FILE=\\\"$GITHUB_WORKSPACE/experiments/sanad-zero/experiment_72K/mbedtls_kernel_config.h\\\"" -DCMAKE_EXE_LINKER_FLAGS="-m32" -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DUSE_STATIC_MBEDTLS_LIBRARY=ON -DENABLE_TESTING=OFF -DENABLE_PROGRAMS=OFF
           cmake --build /tmp/mbedtls-i386 --target mbedcrypto --parallel 2
           file /tmp/mbedtls-i386/library/libmbedcrypto.a
       - name: Compile and link identity-enabled kernel
         run: |
           set -euxo pipefail
           cd experiments/sanad-zero/experiment_72J
-          CFLAGS="-m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse"
+          CFLAGS="-m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -DMBEDTLS_CONFIG_FILE=\\\"$GITHUB_WORKSPACE/experiments/sanad-zero/experiment_72K/mbedtls_kernel_config.h\\\""
           gcc $CFLAGS -I../experiment_72K -I../experiment_72L -I/tmp/mbedtls/include -c kernel.c -o kernel.o
           gcc $CFLAGS -I../experiment_72K -I/tmp/mbedtls/include -c ../experiment_72K/sanad_identity.c -o identity.o
           gcc $CFLAGS -I../experiment_72K -c ../experiment_72K/sanad_identity_entropy.c -o identity_entropy.o
