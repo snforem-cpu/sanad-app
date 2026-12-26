@@ -38,10 +38,12 @@ jobs:
           #undef MBEDTLS_DEBUG_C
           #undef MBEDTLS_HAVE_TIME
           #undef MBEDTLS_HAVE_TIME_DATE
+          #undef MBEDTLS_TIMING_C
           #undef MBEDTLS_ENTROPY_NV_SEED
           #undef MBEDTLS_PSA_ITS_FILE_C
           #undef MBEDTLS_PSA_CRYPTO_STORAGE_C
           #define MBEDTLS_TEST_SW_INET_PTON
+          #define MBEDTLS_NO_PLATFORM_ENTROPY
           #define MBEDTLS_PLATFORM_NO_STD_FUNCTIONS
           #define MBEDTLS_PLATFORM_MEMORY
           #define MBEDTLS_PLATFORM_CALLOC_MACRO sanad_tls_calloc
@@ -116,6 +118,60 @@ jobs:
             /tmp/sanad_tls_api_probe.o -o /tmp/sanad-mbedtls-freestanding-reloc.o
           nm -u /tmp/sanad-mbedtls-freestanding-reloc.o | awk '{print $2}' | sort -u > /tmp/sanad72b-audit.external-symbols.txt
           cat /tmp/sanad72b-audit.external-symbols.txt
+          for archive in "$crypto" "$x509" "$tls" "$everest" "$p256m"; do
+            if test -n "$archive"; then
+              echo "=== HOST SYMBOL ORIGIN: $archive ==="
+              nm -A -u "$archive" | grep -E ' U (explicit_bzero|fclose|fopen|fread|gettimeofday|rand|setbuf|syscall|__errno_location)          if grep -E '^(socket|connect|accept|bind|listen|recv|send|read|write|close|open|time|gmtime|calloc|malloc|free|printf|snprintf|fprintf|fopen|fread|fwrite|inet_pton|__errno_location|__memcpy_chk|__memset_chk)$' /tmp/sanad72b-audit.external-symbols.txt; then
+            echo "FORBIDDEN HOST OS OR LIBC DEPENDENCY DETECTED"
+            exit 1
+          fi
+          echo "EXPERIMENT 72B RELOCATABLE FREESTANDING TLS LINK: PASS"
+          echo "External symbols listed above are kernel ABI requirements; this is not yet a guest link."
+      - name: Compile fail-closed entropy callback contract
+        run: |
+          cat > /tmp/sanad_entropy_contract.c <<'EOF'
+          #include <stddef.h>
+          #include <mbedtls/entropy.h>
+          int sanad_entropy_poll(void *ctx, unsigned char *out, size_t len, size_t *olen) {
+              (void)ctx; (void)out; (void)len;
+              if (olen) *olen = 0;
+              return MBEDTLS_ERR_ENTROPY_SOURCE_FAILED;
+          }
+          int sanad_entropy_contract_probe(void) {
+              unsigned char out[32]; size_t olen = 99;
+              int rc = sanad_entropy_poll(0, out, sizeof(out), &olen);
+              return (rc == MBEDTLS_ERR_ENTROPY_SOURCE_FAILED && olen == 0) ? 0 : 1;
+          }
+          EOF
+          gcc -m32 -std=c11 -Wall -Wextra -Werror -ffreestanding -fno-pic -fno-stack-protector -I/tmp/mbedtls/include -c /tmp/sanad_entropy_contract.c -o /tmp/sanad_entropy_contract.o
+          file /tmp/sanad_entropy_contract.o
+          nm -u /tmp/sanad_entropy_contract.o
+          echo "EXPERIMENT 72B FAIL-CLOSED ENTROPY CALLBACK CONTRACT COMPILE: PASS"
+      - name: Inventory unresolved archive symbols
+        run: |
+          set -eu
+          mkdir -p /tmp/sanad72b-audit
+          for lib in libmbedcrypto.a libmbedx509.a libmbedtls.a; do
+            archive="$(find /tmp/mbedtls-build -name "$lib" -print -quit)"
+            test -n "$archive"
+            nm -u "$archive" > "/tmp/sanad72b-audit/$lib.undefined.txt"
+            echo "=== $lib undefined symbol count ==="
+            wc -l "/tmp/sanad72b-audit/$lib.undefined.txt"
+            sed -n '1,100p' "/tmp/sanad72b-audit/$lib.undefined.txt"
+          done
+          echo "EXPERIMENT 72B ARCHIVE DEPENDENCY INVENTORY: PASS"
+      - name: Publish audit artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanad-72B-freestanding-audit
+          path: |
+            /tmp/sanad72b-audit/
+            /tmp/sanad_entropy_contract.o
+            /tmp/sanad-mbedtls-freestanding-reloc.o
+            /tmp/sanad72b-audit.external-symbols.txt
+ || true
+            fi
+          done
           if grep -E '^(socket|connect|accept|bind|listen|recv|send|read|write|close|open|time|gmtime|calloc|malloc|free|printf|snprintf|fprintf|fopen|fread|fwrite|inet_pton|__errno_location|__memcpy_chk|__memset_chk)$' /tmp/sanad72b-audit.external-symbols.txt; then
             echo "FORBIDDEN HOST OS OR LIBC DEPENDENCY DETECTED"
             exit 1
