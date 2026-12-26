@@ -90,7 +90,7 @@ int sanad_appwrite_https_probe(void){
             used+=(size_t)rc;
             if(!sanad_appwrite_status_line[0]){
                 size_t line_len=0;
-                while(line_len<sizeof(sanad_appwrite_status_line)-1&&line_len<used&&response[line_len]!='\\r'&&response[line_len]!='\\n'){
+                while(line_len<sizeof(sanad_appwrite_status_line)-1&&line_len<used&&response[line_len]!='\r'&&response[line_len]!='\n'){
                     sanad_appwrite_status_line[line_len]=(char)response[line_len];line_len++;
                 }
                 sanad_appwrite_status_line[line_len]=0;
