@@ -30,7 +30,7 @@ int main(void){
  }
  assert(sanad_kernel_api_dispatch(&api,999,"GET","/v1/messages/7",0,0,response,sizeof(response),&n)==-7);
  assert(!sanad_kernel_api_dispatch(&api,102,"GET","/v1/posts/3",0,0,response,sizeof(response),&n));
-  response[n]=0;uint64_t conversation_id=0;
+  response[n]=0;fprintf(stderr,"conversation create response: %s (n=%u)\\n",response,n);uint64_t conversation_id=0;
   for(uint32_t j=6;j<n&&response[j]>='0'&&response[j]<='9';j++)conversation_id=conversation_id*10u+(uint64_t)(response[j]-'0');
   assert(conversation_id>0);
   char conversation_path[64]="/v1/conversations/";
