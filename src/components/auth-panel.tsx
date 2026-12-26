@@ -87,7 +87,8 @@ export default function AuthPanel() {
       });
       setUser(currentUser);
       window.dispatchEvent(new Event("sanad-auth-changed"));
-      setMessage((mode === "signup" ? "تم إنشاء حسابك وتسجيل الدخول بنجاح." : "تم تسجيل الدخول بنجاح.") + mediaWarning);
+      setMessage(mode === "signup" ? "تم إنشاء حسابك وتسجيل الدخول بنجاح." : "تم تسجيل الدخول بنجاح.");
+      if (mediaWarning) window.dispatchEvent(new CustomEvent("sanad:toast", { detail: { kind: "info", message: mediaWarning.trim() } }));
       setPassword("");
       setAcceptedPolicies(false);
       setOpen(false);
