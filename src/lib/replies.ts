@@ -49,7 +49,6 @@ export async function listRepliesForListings(listingIds: string[]): Promise<Reco
   if (!listingIds.length) return grouped;
   const rows=await kernelList<ReplyRow>("answers");
   for (const row of rows) if(grouped[row.listingId]) grouped[row.listingId].push(toReply(row));
-  for(const id of listingIds)grouped[id].sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt));
   return grouped;
 }
 
