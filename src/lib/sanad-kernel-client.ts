@@ -110,7 +110,7 @@ async function emailUsername(email: string): Promise<string> {
 
 export async function kernelRegisterWithEmail(email: string, password: string, displayName: string): Promise<KernelIdentity> {
   const normalized = email.trim().toLowerCase();
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalized)) throw new Error("يرجى إدخال بريد إلكتروني صحيح.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) throw new Error("يرجى إدخال بريد إلكتروني صحيح.");
   if (password.length < 12 || password.length > 128) throw new Error("يجب أن تتكون كلمة المرور من 12 حرفاً على الأقل.");
   const username = await emailUsername(normalized);
   await kernelRegister(username, password);
