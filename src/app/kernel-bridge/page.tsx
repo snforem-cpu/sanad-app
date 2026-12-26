@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { kernelCreate, kernelList, kernelLogin, kernelRegister, kernelRead, kernelRequest } from "@/lib/sanad-kernel-client";
+import { kernelCreate, kernelList, kernelLogin, kernelRegister, kernelRead, kernelRequest, type KernelUser } from "@/lib/sanad-kernel-client";
 
 type SavedIds = { profile: string; conversation: string; listing: string; post: string; comment: string; message: string };
 const IDS_KEY = "sanad.kernel.browser-test.ids";
@@ -21,7 +21,7 @@ export default function KernelBridgePage() {
   }
 
   async function signIn() {
-    let user;
+    let user: KernelUser;
     try { user = await kernelLogin(username.trim(), password); }
     catch {
       try { await kernelRegister(username.trim(), password); } catch { /* existing account: retry login */ }
