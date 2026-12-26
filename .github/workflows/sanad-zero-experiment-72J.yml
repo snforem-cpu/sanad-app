@@ -316,7 +316,7 @@ jobs:
             if ! kill -0 "$QPID" 2>/dev/null; then cat /tmp/sanad72j-browser-first.log; exit 1; fi
             sleep .1
           done
-          node tests/kernel-browser.mjs create
+          node tests/kernel-browser.mjs create || { cat /tmp/sanad-next.log; cat /tmp/sanad72j-browser-first.log; exit 1; }
           grep -Fq "SANAD API REQUEST BATCH COMPLETED: PASS" /tmp/sanad72j-browser-first.log
           kill "$QPID" 2>/dev/null || true
           wait "$QPID" 2>/dev/null || true
@@ -334,7 +334,7 @@ jobs:
             if ! kill -0 "$QPID" 2>/dev/null; then cat /tmp/sanad72j-browser-second.log; exit 1; fi
             sleep .1
           done
-          node tests/kernel-browser.mjs verify
+          node tests/kernel-browser.mjs verify || { cat /tmp/sanad-next.log; cat /tmp/sanad72j-browser-second.log; exit 1; }
           grep -Fq "SANAD API REQUEST BATCH COMPLETED: PASS" /tmp/sanad72j-browser-second.log
           kill "$QPID" 2>/dev/null || true
           wait "$QPID" 2>/dev/null || true
