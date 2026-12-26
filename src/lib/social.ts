@@ -1,7 +1,7 @@
 "use client";
 import type { KernelRecord } from "@/lib/sanad-kernel-client";
 import { createMemberNotification } from "@/lib/community";
-import { createPostMedia, uploadProfileImageToB2, deleteMediaShadowPost } from "@/lib/media-storage";
+import { createPostMedia, uploadProfileImageToB2, deleteMediaShadowPost, detachProfileImage } from "@/lib/media-storage";
 import { kernelCreate, kernelCurrentUser, kernelDelete, kernelList, kernelRead, kernelUpdate } from "@/lib/sanad-kernel-client";
 type BlockEdge={$id:string;blockerId:string;blockedId:string};
 async function blockedBetween(firstId:string,secondId:string){
@@ -224,8 +224,8 @@ export async function uploadProfileImage(kind:"avatar"|"cover",file:File){
  try{
   if(existing)await kernelUpdate("profiles",existing.$id,data);
   else {const id=await kernelCreate("profiles",data);await kernelRead<MemberProfile>("profiles",id);}
- }catch(error){await deletePostImage(uploadedKey).catch(()=>undefined);throw error;}
- if(oldId&&(oldId.startsWith(user.$id+"/avatar/")||oldId.startsWith(user.$id+"/cover/")))await deletePostImage(oldId).catch(()=>undefined);
+ }catch(error){await detachProfileImage(kind).catch(()=>undefined);throw error;}
+
  return uploadedKey;
 }
 export async function listMemberPosts(userId:string){
