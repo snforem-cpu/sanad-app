@@ -62,6 +62,8 @@ jobs:
           gcc -m32 -nostdlib -no-pie -Wl,-T,linker.ld -Wl,--build-id=none -o kernel.elf boot.o kernel.o identity.o identity_entropy.o entropy.o identity_store.o domain_block_device.o domain_block_fabric.o domain_object_store.o domain_store.o domain_api.o freestanding_libc.o /tmp/mbedtls-i386/library/libmbedcrypto.a -lgcc
           grub-file --is-x86-multiboot2 kernel.elf
           test -z "$(nm -u kernel.elf)"
+          nm kernel.elf | grep -q "sanad_boot_multiboot_magic"
+          nm kernel.elf | grep -q "sanad_boot_multiboot_info"
           readelf -hW kernel.elf | grep -F 'Class:                             ELF32'
           readelf -hW kernel.elf | grep -F 'Type:                              EXEC'
           readelf -lW kernel.elf | grep -F 'LOAD'
