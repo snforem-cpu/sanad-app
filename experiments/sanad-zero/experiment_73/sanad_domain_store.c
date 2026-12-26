@@ -20,7 +20,7 @@ static uint32_t dhash(const uint8_t *p, uint32_t n) {
     for(uint32_t i=0;i<n;i++){h^=p[i];h*=16777619u;}
     return h;
 }
-static int valid_type(uint32_t t) { return t>=SANAD_DOMAIN_ACCOUNT && t<=SANAD_DOMAIN_FEED_EVENT; }
+static int valid_type(uint32_t t) { return t>=SANAD_DOMAIN_ACCOUNT && t<=SANAD_DOMAIN_PRESENCE; }
 
 static int decode(const uint8_t *b, uint32_t n, sanad_domain_record *r,
                   const uint8_t **payload) {
