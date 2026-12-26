@@ -88,4 +88,65 @@ static void outbound_tcp_test(void){
  pass("TCP STREAM GUEST RECEIVE PATH");
  pass("OUTBOUND TCP HTTP RESPONSE VERIFIED");
 }
+static int tcp_nic_ready;
+static int tcp_gateway_ready;
+int sanad_net_tcp_open(uint32_t peer_ip,uint16_t local_port,uint16_t peer_port,uint32_t initial_seq) {
+ uint32_t rs=0,ra=0,n=0;uint8_t flags=0,payload[1200];
+ if(!tcp_nic_ready){if(!nic_init())return -1;tcp_nic_ready=1;}
+ if(!tcp_gateway_ready){arp_gateway();tcp_gateway_ready=1;}
+ tcp_peer_ip=peer_ip;tcp_local_port=local_port;tcp_peer_port=peer_port;tcp_stream_active=0;
+ if(!tcp_send(peer_ip,local_port,peer_port,initial_seq,0,0x02,0,0))return -2;
+ int connected=0;
+ for(int attempt=0;attempt<8;attempt++){
+   if(!tcp_recv(local_port,peer_port,&rs,&ra,&flags,payload,&n))continue;
+   if(flags&0x04)return -3;
+   if((flags&0x12)==0x12&&ra==initial_seq+1u){connected=1;break;}
+ }
+ if(!connected)return -4;
+ sanad_tcp_init(&tcp_stream,rs+1u,initial_seq+1u,4096u);
+ tcp_stream_active=1;
+ if(!tcp_send(peer_ip,local_port,peer_port,initial_seq+1u,rs+1u,0x10,0,0)){tcp_stream_active=0;return -5;}
+ return 0;
+}
+int sanad_net_tcp_send(const uint8_t *data,uint32_t length) {
+ uint32_t offset=0,clock=0;
+ if(!tcp_stream_active||(!data&&length))return -1;
+ while(offset<length){
+   uint16_t chunk=(uint16_t)((length-offset)>512u?512u:(length-offset));
+   if(sanad_tcp_track_tx(&tcp_stream,data+offset,chunk,clock,500u)!=0)return -2;
+   if(!tcp_send(tcp_peer_ip,tcp_local_port,tcp_peer_port,tcp_stream.tx.seq,tcp_stream.rcv_nxt,0x18,tcp_stream.tx.data,chunk))return -3;
+   int acked=0;
+   for(int attempt=0;attempt<8;attempt++){
+     uint32_t rs=0,ra=0,n=0;uint8_t flags=0,payload[1200];
+     if(tcp_recv(tcp_local_port,tcp_peer_port,&rs,&ra,&flags,payload,&n)){
+       if(tcp_stream.reset)return -4;
+       if(!tcp_stream.tx.active){acked=1;break;}
+     }
+     if(tcp_stream.tx.active){
+       const uint8_t *retry_data=0;uint16_t retry_len=0;
+       int retry=sanad_tcp_retransmit_due(&tcp_stream,clock+1000u,&retry_data,&retry_len);
+       clock+=1000u;
+       if(retry<0)return -5;
+       if(retry>0&&!tcp_send(tcp_peer_ip,tcp_local_port,tcp_peer_port,tcp_stream.tx.seq,tcp_stream.rcv_nxt,0x18,retry_data,retry_len))return -6;
+     }
+   }
+   if(!acked)return -7;
+   offset+=chunk;
+ }
+ return 0;
+}
+int sanad_net_tcp_recv(uint8_t *out,uint32_t capacity,uint32_t *received) {
+ if(!tcp_stream_active||!out||!received)return -1;
+ *received=0;
+ if(tcp_stream.app_len)return sanad_tcp_read(&tcp_stream,out,capacity,received);
+ for(int attempt=0;attempt<16;attempt++){
+   uint32_t rs=0,ra=0,n=0;uint8_t flags=0,payload[1200];
+   if(tcp_recv(tcp_local_port,tcp_peer_port,&rs,&ra,&flags,payload,&n)){
+     if(tcp_stream.reset)return -2;
+     if(tcp_stream.app_len)return sanad_tcp_read(&tcp_stream,out,capacity,received);
+     if(tcp_stream.fin_seen)return 0;
+   }
+ }
+ return -3;
+}
 void kernel_main(void){outb(COM+1,0);outb(COM+3,0x80);outb(COM,3);outb(COM+1,0);outb(COM+3,3);outb(COM+2,0xC7);outb(COM+4,0x0B);if(!nic_init())fail("RTL8139 INIT FAILED\r\n");pass("RTL8139 INITIALIZED");arp_gateway();outbound_tcp_test();say("EXPERIMENT 71 OUTBOUND TCP CLIENT: PASS\r\n");for(;;)__asm__ volatile("cli;hlt");}
