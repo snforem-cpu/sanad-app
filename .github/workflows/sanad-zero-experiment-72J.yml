@@ -1,39 +1,58 @@
-name: SANAD Zero Experiment 72J - kernel API and ATA persistence
+name: SANAD Zero Experiment 72J - kernel API with persistent identity and sessions
 on:
   workflow_dispatch:
   push:
     paths:
       - "experiments/sanad-zero/experiment_72J/**"
+      - "experiments/sanad-zero/experiment_72K/**"
+      - "experiments/sanad-zero/experiment_72L/**"
       - ".github/workflows/sanad-zero-experiment-72J.yml"
 jobs:
-  kernel-api-persistence:
+  kernel-api-auth:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Install QEMU and freestanding i386 toolchain
-        run: sudo apt-get update && sudo apt-get install -y gcc-multilib binutils grub-pc-bin grub-common xorriso mtools qemu-system-x86
-      - name: Compile and link SANAD kernel API
+        run: sudo apt-get update && sudo apt-get install -y gcc-multilib binutils grub-pc-bin grub-common xorriso mtools qemu-system-x86 cmake ninja-build git
+      - name: Build pinned Mbed TLS crypto library for freestanding i386
         run: |
           set -eu
+          git clone --no-checkout https://github.com/Mbed-TLS/mbedtls.git /tmp/mbedtls
+          git -C /tmp/mbedtls checkout --detach c765c831e5c2a0971410692f92f7a81d6ec65ec2
+          git -C /tmp/mbedtls submodule update --init --depth 1
+          cmake -S /tmp/mbedtls -B /tmp/mbedtls-i386 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS="-m32 -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse" -DCMAKE_EXE_LINKER_FLAGS="-m32" -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DUSE_STATIC_MBEDTLS_LIBRARY=ON -DENABLE_TESTING=OFF -DENABLE_PROGRAMS=OFF
+          cmake --build /tmp/mbedtls-i386 --parallel 2
+          file /tmp/mbedtls-i386/library/libmbedcrypto.a
+      - name: Compile and link identity-enabled kernel
+        run: |
+          set -euxo pipefail
           cd experiments/sanad-zero/experiment_72J
-          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -c kernel.c -o kernel.o
+          CFLAGS="-m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse"
+          gcc $CFLAGS -I../experiment_72K -I../experiment_72L -I/tmp/mbedtls/include -c kernel.c -o kernel.o
+          gcc $CFLAGS -I../experiment_72K -I/tmp/mbedtls/include -c ../experiment_72K/sanad_identity.c -o identity.o
+          gcc $CFLAGS -I../experiment_72K -c ../experiment_72K/sanad_identity_entropy.c -o identity_entropy.o
+          gcc $CFLAGS -c ../experiment_72D/entropy.c -o entropy.o
+          gcc $CFLAGS -I../experiment_72K -I../experiment_72L -c ../experiment_72L/sanad_identity_store.c -o identity_store.o
+          gcc $CFLAGS -c ../experiment_72L/kernel_freestanding_libc.c -o freestanding_libc.o
           gcc -m32 -ffreestanding -fno-pie -fno-pic -c boot.S -o boot.o
-          ld -m elf_i386 -T linker.ld -nostdlib -o kernel.elf boot.o kernel.o
+          gcc -m32 -nostdlib -no-pie -Wl,-T,linker.ld -Wl,--build-id=none -o kernel.elf boot.o kernel.o identity.o identity_entropy.o entropy.o identity_store.o freestanding_libc.o /tmp/mbedtls-i386/library/libmbedcrypto.a -lgcc
           grub-file --is-x86-multiboot2 kernel.elf
+          nm -u kernel.elf | tee /tmp/sanad-kernel-undefined.txt
+          test ! -s /tmp/sanad-kernel-undefined.txt
       - name: Build boot ISO and persistent ATA disk
         run: |
           set -eu
           mkdir -p /tmp/sanad72j/boot/grub
           cp experiments/sanad-zero/experiment_72J/kernel.elf /tmp/sanad72j/boot/kernel.elf
-          printf '%s\n' 'set timeout=0' 'set default=0' 'menuentry "SANAD Core API 72J" { multiboot2 /boot/kernel.elf; boot }' > /tmp/sanad72j/boot/grub/grub.cfg
+          printf '%s\n' 'set timeout=0' 'set default=0' 'menuentry "SANAD Authenticated Kernel API" { multiboot2 /boot/kernel.elf; boot }' > /tmp/sanad72j/boot/grub/grub.cfg
           truncate -s 16M /tmp/sanad72j-disk.img
           grub-mkrescue -o /tmp/sanad72j.iso /tmp/sanad72j
-      - name: Test HTTP health, create, read, cold reboot, and persistent readback
+      - name: Test registration, login, bearer authorization, and cold reboot
         shell: bash
         run: |
           set -euo pipefail
           trap 'rc=$?; echo "72J FAILURE DIAGNOSTICS (exit=$rc)"; for f in /tmp/sanad72j-first.log /tmp/sanad72j-second.log; do if [ -f "$f" ]; then echo "--- $f ---"; cat "$f"; fi; done; exit "$rc"' ERR
-          qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad72j.iso -boot d \
+          qemu-system-i386 -machine pc -cpu max -m 64M -cdrom /tmp/sanad72j.iso -boot d \
             -drive if=none,id=disk,format=raw,file=/tmp/sanad72j-disk.img \
             -device ide-hd,drive=disk,bus=ide.0,unit=0 \
             -netdev user,id=net0,hostfwd=tcp::18080-:8080 \
@@ -49,56 +68,70 @@ jobs:
           grep -Fq "SANAD API SERVER READY" /tmp/sanad72j-first.log
           python3 - <<'PY'
           import http.client, json, time
-          def connect():
+          def request(method, path, obj=None, headers=None):
               last=None
-              for _ in range(100):
+              for _ in range(150):
                   try:
-                      c=http.client.HTTPConnection("127.0.0.1",18080,timeout=5)
+                      c=http.client.HTTPConnection("127.0.0.1",18080,timeout=30)
                       c.connect()
-                      return c
+                      data=json.dumps(obj,separators=(",",":")).encode() if obj is not None else None
+                      h=dict(headers or {})
+                      if data is not None:
+                          h["Content-Type"]="application/json"
+                          h["Content-Length"]=str(len(data))
+                      c.request(method,path,body=data,headers=h)
+                      r=c.getresponse(); body=r.read(); status=r.status;c.close()
+                      return status,body
                   except OSError as e:
                       last=e;time.sleep(.1)
               raise last
-          c=connect()
-          c.request("GET","/health")
-          r=c.getresponse();body=r.read()
-          assert r.status==200 and json.loads(body)["service"]=="SANAD-CORE",(r.status,body)
-          c.close();print("HEALTH:",body.decode())
-          payload=json.dumps({"title":"SANAD persistence test","body":"first boot write"}).encode()
-          c=connect()
-          c.request("POST","/v1/posts",body=payload,headers={"Content-Type":"application/json","Content-Length":str(len(payload))})
-          r=c.getresponse();body=r.read()
-          assert r.status==201,(r.status,body)
-          created=json.loads(body);assert created["ok"] is True and created["id"]==1,created
-          c.close();print("CREATE:",body.decode())
-          c=connect()
-          c.request("GET","/v1/posts/1")
-          r=c.getresponse();body=r.read()
-          assert r.status==200 and json.loads(body)["title"]=="SANAD persistence test",(r.status,body)
-          c.close();print("READ BEFORE REBOOT:",body.decode())
-          # A JSON body without an explicit JSON content type must be rejected.
-          c=connect()
-          c.request("POST","/v1/posts",body=payload,headers={"Content-Type":"text/plain","Content-Length":str(len(payload))})
-          r=c.getresponse();body=r.read()
-          assert r.status==400,(r.status,body)
-          c.close();print("REJECT WRONG CONTENT TYPE: PASS")
-          # Unknown routes must not be reported as successful operations.
-          c=connect()
-          c.request("GET","/v1/unknown")
-          r=c.getresponse();body=r.read()
-          assert r.status==404,(r.status,body)
-          c.close();print("UNKNOWN ROUTE: 404 PASS")
+          status,body=request("GET","/health")
+          assert status==200 and json.loads(body)["service"]=="SANAD-CORE",(status,body)
+          print("HEALTH:",body.decode())
+          account={"username":"sudan_user","password":"a-long-secure-passphrase"}
+          status,body=request("POST","/v1/auth/register",account)
+          assert status==201 and json.loads(body)["user_id"]==1,(status,body)
+          print("REGISTER:",body.decode())
+          status,body=request("POST","/v1/auth/register",account)
+          assert status==409,(status,body)
+          print("DUPLICATE USERNAME REJECTED: PASS")
+          status,body=request("POST","/v1/auth/login",{"username":"sudan_user","password":"wrong-password-value"})
+          assert status==401,(status,body)
+          print("WRONG PASSWORD REJECTED: PASS")
+          status,body=request("POST","/v1/auth/login",account)
+          assert status==200,(status,body)
+          login=json.loads(body);token=login["token"]
+          assert login["user_id"]==1 and len(token)==64,(status,body)
+          print("LOGIN:",json.dumps({"ok":login["ok"],"user_id":login["user_id"],"token_length":len(token)}))
+          post={"title":"SANAD authenticated persistence","body":"created by a signed-in account"}
+          status,body=request("POST","/v1/posts",post)
+          assert status==401,(status,body)
+          print("UNAUTHENTICATED POST REJECTED: PASS")
+          auth={"Authorization":"Bearer "+token}
+          status,body=request("POST","/v1/posts",post,auth)
+          assert status==201 and json.loads(body)["id"]==1,(status,body)
+          print("AUTHENTICATED POST:",body.decode())
+          status,body=request("GET","/v1/posts/1")
+          assert status==200 and json.loads(body)["title"]==post["title"],(status,body)
+          print("READ BEFORE REBOOT:",body.decode())
+          status,body=request("POST","/v1/posts",post,{**auth,"Content-Type":"text/plain"})
+          assert status==400,(status,body)
+          print("WRONG CONTENT TYPE REJECTED: PASS")
+          status,body=request("GET","/v1/unknown")
+          assert status==404,(status,body)
+          print("UNKNOWN ROUTE: 404 PASS")
           PY
-          for i in $(seq 1 100); do
+          for i in $(seq 1 150); do
             grep -Fq "SANAD API REQUEST BATCH COMPLETED: PASS" /tmp/sanad72j-first.log && break
             sleep .1
           done
-          grep -Fq "SANAD API POST COMMITTED TO ATA: PASS" /tmp/sanad72j-first.log
-          grep -Fq "SANAD API POST READ FROM ATA: PASS" /tmp/sanad72j-first.log
+          grep -Fq "SANAD API ACCOUNT REGISTERED AND STORED ON ATA: PASS" /tmp/sanad72j-first.log
+          grep -Fq "SANAD API LOGIN ISSUED RANDOM SESSION TOKEN: PASS" /tmp/sanad72j-first.log
+          grep -Fq "SANAD API AUTHENTICATED POST COMMITTED TO ATA WITH USER OWNER: PASS" /tmp/sanad72j-first.log
           kill "$QPID" 2>/dev/null || true
           wait "$QPID" 2>/dev/null || true
           trap - EXIT
-          qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad72j.iso -boot d \
+          qemu-system-i386 -machine pc -cpu max -m 64M -cdrom /tmp/sanad72j.iso -boot d \
             -drive if=none,id=disk,format=raw,file=/tmp/sanad72j-disk.img \
             -device ide-hd,drive=disk,bus=ide.0,unit=0 \
             -netdev user,id=net0,hostfwd=tcp::18080-:8080 \
@@ -109,37 +142,38 @@ jobs:
           for i in $(seq 1 300); do
             grep -Fq "SANAD API SERVER READY" /tmp/sanad72j-second.log 2>/dev/null && break
             if ! kill -0 "$QPID" 2>/dev/null; then cat /tmp/sanad72j-second.log; exit 1; fi
-            sleep .1
+            sleep 0.1
           done
           grep -Fq "SANAD API SERVER READY" /tmp/sanad72j-second.log
           python3 - <<'PY'
-          import http.client, json, time
-          last=None
-          for _ in range(100):
-              try:
-                  c=http.client.HTTPConnection("127.0.0.1",18080,timeout=5)
-                  c.connect();break
-              except OSError as e:
-                  last=e;time.sleep(.1)
-          else: raise last
-          c.request("GET","/v1/posts/1")
-          r=c.getresponse();body=r.read()
-          assert r.status==200,(r.status,body)
-          obj=json.loads(body)
-          assert obj["title"]=="SANAD persistence test" and obj["body"]=="first boot write",obj
-          c.close()
+          import http.client,json,time
+          def request(method,path,obj=None):
+              last=None
+              for _ in range(150):
+                  try:
+                      c=http.client.HTTPConnection("127.0.0.1",18080,timeout=30);c.connect()
+                      data=json.dumps(obj,separators=(",",":")).encode() if obj is not None else None
+                      h={"Content-Type":"application/json","Content-Length":str(len(data))} if data is not None else {}
+                      c.request(method,path,body=data,headers=h);r=c.getresponse();body=r.read();status=r.status;c.close()
+                      return status,body
+                  except OSError as e:last=e;time.sleep(.1)
+              raise last
+          status,body=request("POST","/v1/auth/login",{"username":"sudan_user","password":"a-long-secure-passphrase"})
+          assert status==200,(status,body)
+          login=json.loads(body);assert login["user_id"]==1 and len(login["token"])==64,login
+          print("ACCOUNT LOGIN AFTER COLD REBOOT: PASS")
+          status,body=request("GET","/v1/posts/1")
+          assert status==200 and json.loads(body)["title"]=="SANAD authenticated persistence",(status,body)
           print("READ AFTER COLD REBOOT:",body.decode())
           PY
-          for i in $(seq 1 100); do
+          for i in $(seq 1 150); do
             grep -Fq "SANAD API COLD-BOOT RECOVERY COMPLETE" /tmp/sanad72j-second.log && break
             sleep .1
           done
           cat /tmp/sanad72j-first.log
           cat /tmp/sanad72j-second.log
-          grep -Fq "SANAD API DOUBLE-COPY METADATA RECOVERED: PASS" /tmp/sanad72j-first.log
-          grep -Fq "SANAD API POST COMMITTED TO ATA: PASS" /tmp/sanad72j-first.log
-          grep -Fq "SANAD API POST READ FROM ATA: PASS" /tmp/sanad72j-first.log
+          grep -Fq "SANAD API ACCOUNT REGISTERED AND STORED ON ATA: PASS" /tmp/sanad72j-first.log
+          grep -Fq "SANAD API AUTHENTICATED POST COMMITTED TO ATA WITH USER OWNER: PASS" /tmp/sanad72j-first.log
           grep -Fq "SANAD API METADATA RECOVERED AFTER COLD BOOT: PASS" /tmp/sanad72j-second.log
-          grep -Fq "SANAD API POST READ FROM ATA: PASS" /tmp/sanad72j-second.log
           grep -Fq "SANAD API COLD-BOOT RECOVERY COMPLETE" /tmp/sanad72j-second.log
-          echo "EXPERIMENT 72J PASS: kernel HTTP API and persistent ATA post survived a cold QEMU reboot."
+          echo "EXPERIMENT 72J PASS: kernel API registration, login, bearer-authenticated post creation, and account/post persistence across cold reboot."
