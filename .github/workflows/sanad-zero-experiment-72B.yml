@@ -202,7 +202,7 @@ jobs:
               sys.exit(0)
           PY
           SPID=$!
-          qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad72b.iso -boot d -netdev user,id=net0 -device rtl8139,netdev=net0 -display none -serial file:/tmp/sanad72b.log -monitor none -no-reboot -d guest_errors -D /tmp/sanad72b-qemu.log &
+          qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad72b.iso -boot d -netdev user,id=net0 -device rtl8139,netdev=net0 -display none -serial file:/tmp/sanad72b.log -monitor none -no-reboot -d int,cpu_reset,guest_errors -D /tmp/sanad72b-qemu.log &
           QPID=$!
           for i in $(seq 1 200); do
             grep -Eq "MBEDTLS GUEST INIT AND BOUNDED ALLOCATOR: PASS|MBEDTLS GUEST INIT: FAIL" /tmp/sanad72b.log 2>/dev/null && break
@@ -241,6 +241,7 @@ jobs:
           done
           echo "EXPERIMENT 72B ARCHIVE DEPENDENCY INVENTORY: PASS"
       - name: Publish audit artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: sanad-72B-freestanding-audit
