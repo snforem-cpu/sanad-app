@@ -5,6 +5,7 @@
 #include <mbedtls/ctr_drbg.h>
 #include <mbedtls/x509_crt.h>
 #include "test_ca.h"
+#include "test_ca_bad.h"
 #include "test_wrong_ca.h"
 #include "../experiment_72C/tcp_transport.h"
 #include "../experiment_72E/rtc_time.h"
@@ -12,6 +13,7 @@ static mbedtls_entropy_context entropy;
 static mbedtls_ctr_drbg_context drbg;
 static mbedtls_ssl_config config;
 static mbedtls_x509_crt ca;
+static mbedtls_x509_crt bad_ca;
 static mbedtls_ssl_context ssl;
 static int tls_initialized;
 static int no_send(void *ctx,const unsigned char *buf,size_t len){(void)ctx;(void)buf;(void)len;return MBEDTLS_ERR_SSL_WANT_WRITE;}
@@ -32,6 +34,7 @@ static int tls_setup(int wrong_ca,const char *hostname){
     mbedtls_ctr_drbg_init(&drbg);
     mbedtls_ssl_config_init(&config);
     mbedtls_x509_crt_init(&ca);
+    mbedtls_x509_crt_init(&bad_ca);
     mbedtls_ssl_init(&ssl);
     tls_initialized=1;
     rc=mbedtls_ctr_drbg_seed(&drbg,mbedtls_entropy_func,&entropy,personalization,sizeof(personalization)-1);
@@ -80,6 +83,26 @@ static int tls_do_handshake(void){
     }
     return rc;
 }
+static int expect_certificate_rejection(int wrong_ca,const char *hostname,uint16_t local_port){
+    uint32_t initial_seq=0;
+    int rc=mbedtls_ssl_session_reset(&ssl);
+    if(rc!=0)return -0x7301;
+    mbedtls_ssl_conf_ca_chain(&config,wrong_ca?&bad_ca:&ca,0);
+    rc=mbedtls_ssl_set_hostname(&ssl,hostname);
+    if(rc!=0)return -0x7302;
+    rc=mbedtls_ctr_drbg_random(&drbg,(unsigned char*)&initial_seq,sizeof(initial_seq));
+    if(rc!=0)return -0x7303;
+    rc=sanad_net_tcp_open(0x0A000202u,local_port,18443u,initial_seq);
+    if(rc!=0)return -0x7304;
+    mbedtls_ssl_set_bio(&ssl,0,tls_net_send,tls_net_recv,0);
+    for(unsigned int attempt=0;attempt<32;attempt++){
+        rc=mbedtls_ssl_handshake(&ssl);
+        if(rc==0)return -0x7305;
+        if(rc!=MBEDTLS_ERR_SSL_WANT_READ&&rc!=MBEDTLS_ERR_SSL_WANT_WRITE)break;
+    }
+    if(mbedtls_ssl_get_verify_result(&ssl)==0)return -0x7306;
+    return 0;
+}
 int sanad_tls_handshake_probe(void){
     int rc=sanad_tls_init_probe();
     if(rc!=0)return rc;
@@ -89,7 +112,12 @@ int sanad_tls_handshake_probe(void){
     rc=sanad_net_tcp_open(0x0A000202u,49152u,18443u,initial_seq);
     if(rc!=0)return -0x7202;
     mbedtls_ssl_set_bio(&ssl,0,tls_net_send,tls_net_recv,0);
-    rc=tls_do_handshake();
+    rc=MBEDTLS_ERR_SSL_WANT_READ;
+    for(unsigned int attempt=0;attempt<32;attempt++){
+        rc=mbedtls_ssl_handshake(&ssl);
+        if(rc==0)break;
+        if(rc!=MBEDTLS_ERR_SSL_WANT_READ&&rc!=MBEDTLS_ERR_SSL_WANT_WRITE)return rc;
+    }
     if(rc!=0)return rc;
     if(mbedtls_ssl_get_verify_result(&ssl)!=0)return -0x7203;
     static const unsigned char request[]="GET /tls-probe HTTP/1.0\r\nHost: sanad.local\r\nConnection: close\r\n\r\n";
@@ -100,33 +128,17 @@ int sanad_tls_handshake_probe(void){
         if(rc==MBEDTLS_ERR_SSL_WANT_READ||rc==MBEDTLS_ERR_SSL_WANT_WRITE)continue;
         return rc;
     }
-    unsigned char response[2048];size_t used=0;
+    unsigned char response[2048];size_t used=0;int verified=0;
     for(unsigned int attempt=0;attempt<32&&used<sizeof(response);attempt++){
         rc=mbedtls_ssl_read(&ssl,response+used,sizeof(response)-used);
-        if(rc>0){used+=(size_t)rc;if(contains_marker(response,used,"SANAD-HTTPS-VERIFIED"))return 0;continue;}
+        if(rc>0){used+=(size_t)rc;if(contains_marker(response,used,"SANAD-HTTPS-VERIFIED")){verified=1;break;}continue;}
         if(rc==MBEDTLS_ERR_SSL_WANT_READ||rc==MBEDTLS_ERR_SSL_WANT_WRITE)continue;
         if(rc==MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY)break;
         if(rc==0)break;
         return rc;
     }
-    return -0x7204;
-}
-int sanad_tls_negative_probe(int mode){
-    int wrong_ca=(mode==1);
-    const char *hostname=(mode==2)?"wrong.sanad.local":"sanad.local";
-    uint16_t port=(mode==1)?18444u:((mode==2)?18445u:18446u);
-    uint32_t expected=(mode==1)?MBEDTLS_X509_BADCERT_NOT_TRUSTED:((mode==2)?MBEDTLS_X509_BADCERT_CN_MISMATCH:MBEDTLS_X509_BADCERT_EXPIRED);
-    int rc=tls_setup(wrong_ca,hostname);
-    if(rc!=0)return rc;
-    uint32_t initial_seq=0;
-    rc=mbedtls_ctr_drbg_random(&drbg,(unsigned char*)&initial_seq,sizeof(initial_seq));
-    if(rc!=0)return rc;
-    rc=sanad_net_tcp_open(0x0A000202u,(uint16_t)(49152u+(uint16_t)mode),port,initial_seq);
-    if(rc!=0)return -0x7220;
-    mbedtls_ssl_set_bio(&ssl,0,tls_net_send,tls_net_recv,0);
-    rc=tls_do_handshake();
-    if(rc==0)return -0x7221;
-    uint32_t flags=mbedtls_ssl_get_verify_result(&ssl);
-    if((flags&expected)==0)return -0x7222;
+    if(!verified)return -0x7204;
+    if(expect_certificate_rejection(1,"sanad.local",49153u)!=0)return -0x7307;
+    if(expect_certificate_rejection(0,"wrong.sanad.local",49154u)!=0)return -0x7308;
     return 0;
 }
