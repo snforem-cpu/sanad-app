@@ -22,8 +22,10 @@ jobs:
           ld -m elf_i386 -T linker.ld -nostdlib -o /tmp/sanad71-kernel.elf /tmp/sanad71-boot.o /tmp/sanad71-kernel.o
       - name: Fetch pinned Mbed TLS and rebuild static i386 archives
         run: |
-          git clone --depth 1 --branch mbedtls-3.6.4 --recurse-submodules https://github.com/Mbed-TLS/mbedtls.git /tmp/mbedtls
-          test "$(git -C /tmp/mbedtls describe --tags --exact-match)" = "mbedtls-3.6.4"
+          git clone --no-checkout https://github.com/Mbed-TLS/mbedtls.git /tmp/mbedtls
+          git -C /tmp/mbedtls checkout --detach c765c831e5c2a0971410692f92f7a81d6ec65ec2
+          git -C /tmp/mbedtls submodule update --init --depth 1
+          test "$(git -C /tmp/mbedtls rev-parse HEAD)" = "c765c831e5c2a0971410692f92f7a81d6ec65ec2"
           cmake -S /tmp/mbedtls -B /tmp/mbedtls-build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=gcc \
