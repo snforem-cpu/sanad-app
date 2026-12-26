@@ -1,4 +1,7 @@
 #include <stdint.h>
+#include "../experiment_72C/tcp_stream.h"
+static sanad_tcp_stream tcp_stream;
+static int tcp_stream_active;
 #define COM 0x3F8
 #define PCI_ADDR 0xCF8
 #define PCI_DATA 0xCFC
@@ -54,7 +57,12 @@ static int tcp_send(uint32_t dst,uint16_t sport,uint16_t dport,uint32_t seq,uint
  uint32_t tl=20+n,il=20+tl,fl=14+il;if(fl>sizeof(frame))return 0;uint8_t f[1500]={0};for(int i=0;i<6;i++){f[i]=gwmac[i];f[6+i]=mac[i];}p16(f+12,0x0800);uint8_t*ip=f+14;ip[0]=0x45;p16(ip+2,il);p16(ip+4,0x7171);p16(ip+6,0x4000);ip[8]=64;ip[9]=6;ip[12]=GUEST_IP0;ip[13]=GUEST_IP1;ip[14]=GUEST_IP2;ip[15]=GUEST_IP3;p32(ip+16,dst);p16(ip+10,sum16(ip,20));uint8_t*t=ip+20;p16(t,sport);p16(t+2,dport);p32(t+4,seq);p32(t+8,ack);t[12]=0x50;t[13]=flags;p16(t+14,4096);for(uint32_t i=0;i<n;i++)t[20+i]=data[i];p16(t+16,tcpsum(ip,t,tl));return sendf(f,fl);
 }
 static int tcp_recv(uint16_t sport,uint16_t dport,uint32_t*seq,uint32_t*ack,uint8_t*flags,uint8_t*out,uint32_t*plen){
- for(int tries=0;tries<60;tries++){uint32_t l;if(!recvf(frame,sizeof(frame),&l))continue;if(l<54||g16(frame+12)!=0x0800)continue;uint8_t*ip=frame+14;uint32_t ihl=(ip[0]&15)*4;if(ihl<20||ip[9]!=6||ip[16]!=GUEST_IP0||ip[17]!=GUEST_IP1||ip[18]!=GUEST_IP2||ip[19]!=GUEST_IP3)continue;uint8_t*t=ip+ihl;if(g16(t)!=dport||g16(t+2)!=sport)continue;uint32_t thl=(t[12]>>4)*4;if(thl<20||l<14+ihl+thl)continue;uint32_t iplen=g16(ip+2);if(iplen<ihl+thl||iplen>l-14)continue;*seq=g32(t+4);*ack=g32(t+8);*flags=t[13];*plen=iplen-ihl-thl;for(uint32_t i=0;i<*plen;i++)out[i]=t[thl+i];return 1;}return 0;
+ for(int tries=0;tries<60;tries++){uint32_t l;if(!recvf(frame,sizeof(frame),&l))continue;if(l<54||g16(frame+12)!=0x0800)continue;uint8_t*ip=frame+14;uint32_t ihl=(ip[0]&15)*4;if(ihl<20||ip[9]!=6||ip[16]!=GUEST_IP0||ip[17]!=GUEST_IP1||ip[18]!=GUEST_IP2||ip[19]!=GUEST_IP3)continue;uint8_t*t=ip+ihl;if(g16(t)!=dport||g16(t+2)!=sport)continue;uint32_t thl=(t[12]>>4)*4;if(thl<20||l<14+ihl+thl)continue;uint32_t iplen=g16(ip+2);if(iplen<ihl+thl||iplen>l-14)continue;*seq=g32(t+4);*ack=g32(t+8);*flags=t[13];*plen=iplen-ihl-thl;
+ if(tcp_stream_active){
+   (void)sanad_tcp_ack(&tcp_stream,*ack,g16(t+14));
+   if(sanad_tcp_receive(&tcp_stream,*seq,t+thl,(uint16_t)*plen,(*flags&0x01)!=0,(*flags&0x04)!=0)<0) fail("TCP STREAM RECEIVE REJECTED\\r\\n");
+ }
+ for(uint32_t i=0;i<*plen;i++)out[i]=t[thl+i];return 1;}return 0;
 }
 static void outbound_tcp_test(void){
  const uint32_t dst=0x0A000202u;const uint16_t sport=49152,dport=18083;uint32_t seq=0x13572468,rs=0,ra=0;uint8_t flags=0,payload[1200];uint32_t n=0;
