@@ -1575,7 +1575,7 @@ static void rtl_sanad_api_server(void){
    body_len=sizeof(stopped)-1u;for(uint32_t z=0;z<body_len;z++)body[z]=stopped[z];stop=1;
   }else
 #endif
-  if(api_prefix(request,request_len,"OPTIONS /v1/")){status=204u;}
+  if(api_prefix(request,request_len,"OPTIONS /v1/")){ok("SANAD CORS PREFLIGHT RECEIVED AND SERVED");status=204u;}
   else if(api_prefix(request,request_len,"GET /health ")){
    body_len=sizeof(health)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=health[i];
   }else if(api_prefix(request,request_len,"POST /v1/auth/register ")){
