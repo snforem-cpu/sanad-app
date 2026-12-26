@@ -1,10 +1,11 @@
 "use client";
 import { Storage } from "appwrite";
+import { appwriteClient } from "@/lib/appwrite";
 import type { Models } from "appwrite";
 import { createMemberNotification } from "@/lib/community";
 import { uploadPostImage, uploadProfileImageToB2, deletePostImage } from "@/lib/media-storage";
 import { kernelCreate, kernelCurrentUser, kernelDelete, kernelList, kernelRead, kernelUpdate } from "@/lib/sanad-kernel-client";
-const storage=new Storage((await import("@/lib/appwrite")).appwriteClient);
+const storage=new Storage(appwriteClient);
 const DATABASE_ID="sanad"; const POSTS="social_posts"; const REACTIONS="social_reactions"; const COMMENTS="social_comments"; const BUCKET="sanad-social-media";
 type BlockEdge={blockerId:string;blockedId:string};
 async function blockedBetween(firstId:string,secondId:string){
