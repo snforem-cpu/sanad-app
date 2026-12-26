@@ -6,6 +6,7 @@ on:
       - "experiments/sanad-zero/experiment_72J/**"
       - "experiments/sanad-zero/experiment_72K/**"
       - "experiments/sanad-zero/experiment_72L/**"
+      - "experiments/sanad-zero/experiment_73/**"
       - ".github/workflows/sanad-zero-experiment-72J.yml"
 jobs:
   kernel-api-auth:
@@ -254,3 +255,12 @@ jobs:
           grep -Fq "SANAD API METADATA RECOVERED AFTER COLD BOOT: PASS" /tmp/sanad72j-second.log
           grep -Fq "SANAD API COLD-BOOT RECOVERY COMPLETE" /tmp/sanad72j-second.log
           echo "EXPERIMENT 72J PASS: kernel API registration, login, bearer-authenticated post creation, and account/post persistence across cold reboot."
+
+      - name: SANAD block-device v2 native tests
+        run: |
+          set -euxo pipefail
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            experiments/sanad-zero/experiment_73/sanad_block_device.c \
+            experiments/sanad-zero/experiment_73/block_device_test.c \
+            -o /tmp/sanad-block-device-test
+          /tmp/sanad-block-device-test
