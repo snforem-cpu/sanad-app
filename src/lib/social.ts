@@ -1,12 +1,8 @@
 "use client";
-import { Storage } from "appwrite";
-import { appwriteClient } from "@/lib/appwrite";
-import type { Models } from "appwrite";
+import type { KernelRecord } from "@/lib/sanad-kernel-client";
 import { createMemberNotification } from "@/lib/community";
-import { createPostMedia, uploadProfileImageToB2, deleteMediaShadowPost, deletePostImage } from "@/lib/media-storage";
+import { createPostMedia, uploadProfileImageToB2, deleteMediaShadowPost } from "@/lib/media-storage";
 import { kernelCreate, kernelCurrentUser, kernelDelete, kernelList, kernelRead, kernelUpdate } from "@/lib/sanad-kernel-client";
-const storage=new Storage(appwriteClient);
-const DATABASE_ID="sanad"; const POSTS="social_posts"; const REACTIONS="social_reactions"; const COMMENTS="social_comments"; const BUCKET="sanad-social-media";
 type BlockEdge={$id:string;blockerId:string;blockedId:string};
 async function blockedBetween(firstId:string,secondId:string){
  const [a,b]=[Number(firstId),Number(secondId)];
@@ -14,7 +10,7 @@ async function blockedBetween(firstId:string,secondId:string){
  const rows=await kernelList<BlockEdge>("blocks");
  return rows.some(row=>(Number(row.blockerId)===a&&Number(row.blockedId)===b)||(Number(row.blockerId)===b&&Number(row.blockedId)===a));
 }
-export type SocialPost=Models.Row & {$id:string;ownerId:string;ownerName:string;ownerType:string;body:string;mediaId:string;mediaType:string;mediaKeys?:string;createdAt:string;ownerCity?:string;sharedPostId?:string;mediaShadowId?:string;sharedOriginal?:SocialPost|null;likes?:number};
+export type SocialPost=KernelRecord & {$id:string;ownerId:string;ownerName:string;ownerType:string;body:string;mediaId:string;mediaType:string;mediaKeys?:string;createdAt:string;ownerCity?:string;sharedPostId?:string;mediaShadowId?:string;sharedOriginal?:SocialPost|null;likes?:number};
 async function hydrateSharedPosts(rows:SocialPost[]):Promise<SocialPost[]>{
  const sharedIds=[...new Set(rows.map(post=>post.sharedPostId).filter((id):id is string=>Boolean(id)))];
  if(!sharedIds.length)return rows;
@@ -85,10 +81,10 @@ export async function deleteSocialPost(postId:string){
  if(post.ownerId!==user.$id)throw new Error("لا يمكنك حذف منشور لا تملكه.");
  await kernelDelete("posts",postId);
  if(post.mediaShadowId)await deleteMediaShadowPost(post.mediaShadowId).catch(()=>undefined);
- else {let keys:string[]=[];try{const parsed=post.mediaKeys?JSON.parse(post.mediaKeys):[];if(Array.isArray(parsed))keys=parsed.filter((key):key is string=>typeof key==="string");}catch{} await Promise.all(keys.map(key=>deletePostImage(key).catch(()=>undefined)));}
- if(post.mediaId)try{await storage.deleteFile({bucketId:BUCKET,fileId:post.mediaId});}catch{}
+
+
 }
-export function socialMediaUrl(fileId:string){return storage.getFileView({bucketId:BUCKET,fileId}).toString();}
+export function socialMediaUrl(_fileId:string){return "";}
 export async function getSocialCounts(postIds:string[]){
  const batches:string[][]=[];for(let i=0;i<postIds.length;i+=80)batches.push(postIds.slice(i,i+80));
  if(!batches.length)return {};
