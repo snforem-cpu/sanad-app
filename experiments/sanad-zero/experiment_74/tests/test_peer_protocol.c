@@ -34,7 +34,7 @@ int main(void) {
     assert(sanad_peer_replication_commit(&r,&m)==0);
     assert(sanad_peer_replication_ack(&r,&m,2)==-1);
     assert(sanad_peer_membership_remove(&m,3)==0);
-    assert(sanad_peer_membership_quorum(&m)==1);
+    assert(sanad_peer_membership_quorum(&m)==2);
     puts("SANAD_PEER_PROTOCOL_TESTS: PASS");
     return 0;
 }
