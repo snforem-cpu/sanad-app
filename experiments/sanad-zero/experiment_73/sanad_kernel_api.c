@@ -48,6 +48,22 @@ int sanad_kernel_api_dispatch(sanad_kernel_api *a,uint64_t principal,const char 
   int rc=sanad_domain_read(a->domain,id,principal,pub,response,cap,&n,a->scratch,a->scratch_capacity,&r);
   if(rc)return -4;*outlen=n;return 0;
  }
+ if(eq(method,"GET")&&!id){
+  sanad_domain_record records[32];uint32_t count=0,used=0;
+  int rc=sanad_domain_list(a->domain,type,principal,pub,0,records,32,&count,a->scratch,a->scratch_capacity);
+  if(rc)return -4;
+  uint8_t *dst=(uint8_t *)response;
+  if(cap<2u)return -5;dst[used++]='[';
+  for(uint32_t j=0;j<count;j++){
+   uint32_t n=0;
+   if(j){if(used>=cap)return -5;dst[used++]=',';}
+   if(used>=cap)return -5;
+   sanad_domain_record current;
+   rc=sanad_domain_read(a->domain,records[j].id,principal,pub,dst+used,cap-used,&n,a->scratch,a->scratch_capacity,&current);
+   if(rc)return -4;used+=n;
+  }
+  if(used>=cap)return -5;dst[used++]=']';*outlen=used;return 0;
+ }
  if(eq(method,"PUT")&&id){
   int rc=sanad_domain_update(a->domain,id,principal,pub?SANAD_DOMAIN_F_PUBLIC:0,
     body,bodylen,a->scratch,a->scratch_capacity);
