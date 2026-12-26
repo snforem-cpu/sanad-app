@@ -127,7 +127,13 @@ jobs:
           status,body=request("GET","/v1/posts/1")
           assert status==200 and json.loads(body)["title"]==post["title"],(status,body)
           print("READ BEFORE REBOOT:",body.decode())
-          message={"recipient_id":1,"body":"رسالة اختبار محفوظة"}
+          status,body=request("POST","/v1/auth/register",{"username":"sudan_user_two","password":"another-secure-passphrase"})
+          assert status==201 and json.loads(body)["user_id"]==2,(status,body)
+          print("SECOND RECIPIENT ACCOUNT REGISTERED: PASS")
+          status,body=request("POST","/v1/auth/register",{"username":"sudan_user_three","password":"third-secure-passphrase"})
+          assert status==201 and json.loads(body)["user_id"]==3,(status,body)
+          print("THIRD NON-PARTICIPANT ACCOUNT REGISTERED: PASS")
+          message={"recipient_id":2,"body":"رسالة اختبار محفوظة"}
           status,body=request("POST","/v1/messages",message,auth)
           assert status==201 and json.loads(body)["id"]==2,(status,body)
           print("DIRECT MESSAGE STORED: PASS")
@@ -137,6 +143,18 @@ jobs:
           status,body=request("GET","/v1/messages/2")
           assert status==401,(status,body)
           print("UNAUTHENTICATED MESSAGE READ REJECTED: PASS")
+          status,body=request("POST","/v1/auth/login",{"username":"sudan_user_two","password":"another-secure-passphrase"})
+          assert status==200,(status,body)
+          recipient_token=json.loads(body)["token"]
+          status,body=request("GET","/v1/messages/2",headers={"Authorization":"Bearer "+recipient_token})
+          assert status==200 and json.loads(body)["body"]==message["body"],(status,body)
+          print("MESSAGE READ BY RECIPIENT: PASS")
+          status,body=request("POST","/v1/auth/login",{"username":"sudan_user_three","password":"third-secure-passphrase"})
+          assert status==200,(status,body)
+          third_token=json.loads(body)["token"]
+          status,body=request("GET","/v1/messages/2",headers={"Authorization":"Bearer "+third_token})
+          assert status==403,(status,body)
+          print("MESSAGE READ BY NON-PARTICIPANT REJECTED: PASS")
           status,body=request("POST","/v1/posts",post,{**auth,"Content-Type":"text/plain"})
           assert status==400,(status,body)
           print("WRONG CONTENT TYPE REJECTED: PASS")
