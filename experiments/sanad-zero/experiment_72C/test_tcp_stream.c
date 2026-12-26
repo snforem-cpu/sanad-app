@@ -35,11 +35,11 @@ int main(void) {
     CHECK(sanad_tcp_read(&s,out,sizeof(out),&n)==0 && n==4 && memcmp(out,"abcd",4)==0);
     CHECK(sanad_tcp_track_tx(&s,tx,7,0,1)==0);
     CHECK(sanad_tcp_retransmit_due(&s,1,&retry,&retry_len)==1);
-    CHECK(sanad_tcp_retransmit_due(&s,201,&retry,&retry_len)==1);
-    CHECK(sanad_tcp_retransmit_due(&s,601,&retry,&retry_len)==1);
-    CHECK(sanad_tcp_retransmit_due(&s,1401,&retry,&retry_len)==1);
-    CHECK(sanad_tcp_retransmit_due(&s,3001,&retry,&retry_len)==1);
-    CHECK(sanad_tcp_retransmit_due(&s,6201,&retry,&retry_len)==-1 && s.state==SANAD_TCP_RESET);
+    CHECK(sanad_tcp_retransmit_due(&s,401,&retry,&retry_len)==1);
+    CHECK(sanad_tcp_retransmit_due(&s,1201,&retry,&retry_len)==1);
+    CHECK(sanad_tcp_retransmit_due(&s,2801,&retry,&retry_len)==1);
+    CHECK(sanad_tcp_retransmit_due(&s,6001,&retry,&retry_len)==1);
+    CHECK(sanad_tcp_retransmit_due(&s,9201,&retry,&retry_len)==-1 && s.state==SANAD_TCP_RESET);
     sanad_tcp_init(&s,1,1,10);
     CHECK(sanad_tcp_receive(&s,1,0,0,0,1)==0 && s.state==SANAD_TCP_RESET);
     puts("EXPERIMENT 72C TCP STREAM CORE TESTS: PASS");
