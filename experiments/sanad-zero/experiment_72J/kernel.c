@@ -246,7 +246,8 @@ static int api_domain_candidate(const char *method,const char *path){
 static int api_domain_public_get(const char *method,const char *path){
  if(!api_text_eq(method,"GET"))return 0;
  return strncmp(path,"/v1/profiles",12u)==0||strncmp(path,"/v1/posts",9u)==0||
-        strncmp(path,"/v1/comments",12u)==0||strncmp(path,"/v1/answers",11u)==0||\n        strncmp(path,"/v1/reactions",13u)==0;
+        strncmp(path,"/v1/comments",12u)==0||strncmp(path,"/v1/answers",11u)==0||
+        strncmp(path,"/v1/reactions",13u)==0;
 }
 static int api_identity_read_sector(void *ctx,uint32_t lba,uint8_t out[512]){
  (void)ctx;uint16_t words[256] __attribute__((aligned(4)));
