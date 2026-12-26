@@ -3,7 +3,7 @@ import { Storage } from "appwrite";
 import { appwriteClient } from "@/lib/appwrite";
 import type { Models } from "appwrite";
 import { createMemberNotification } from "@/lib/community";
-import { uploadPostImage, uploadProfileImageToB2, deletePostImage } from "@/lib/media-storage";
+import { createPostMedia, uploadProfileImageToB2, deleteMediaShadowPost, deletePostImage } from "@/lib/media-storage";
 import { kernelCreate, kernelCurrentUser, kernelDelete, kernelList, kernelRead, kernelUpdate } from "@/lib/sanad-kernel-client";
 const storage=new Storage(appwriteClient);
 const DATABASE_ID="sanad"; const POSTS="social_posts"; const REACTIONS="social_reactions"; const COMMENTS="social_comments"; const BUCKET="sanad-social-media";
@@ -14,7 +14,7 @@ async function blockedBetween(firstId:string,secondId:string){
  const rows=await kernelList<BlockEdge>("blocks");
  return rows.some(row=>(Number(row.blockerId)===a&&Number(row.blockedId)===b)||(Number(row.blockerId)===b&&Number(row.blockedId)===a));
 }
-export type SocialPost=Models.Row & {$id:string;ownerId:string;ownerName:string;ownerType:string;body:string;mediaId:string;mediaType:string;mediaKeys?:string;createdAt:string;ownerCity?:string;sharedPostId?:string;sharedOriginal?:SocialPost|null;likes?:number};
+export type SocialPost=Models.Row & {$id:string;ownerId:string;ownerName:string;ownerType:string;body:string;mediaId:string;mediaType:string;mediaKeys?:string;createdAt:string;ownerCity?:string;sharedPostId?:string;mediaShadowId?:string;sharedOriginal?:SocialPost|null;likes?:number};
 async function hydrateSharedPosts(rows:SocialPost[]):Promise<SocialPost[]>{
  const sharedIds=[...new Set(rows.map(post=>post.sharedPostId).filter((id):id is string=>Boolean(id)))];
  if(!sharedIds.length)return rows;
@@ -36,13 +36,13 @@ export async function createSocialPost(body:string,files:File[]=[]){
  const totalSize=files.reduce((sum,file)=>sum+file.size,0);
  if(totalSize>35*1024*1024)throw new Error("إجمالي حجم الصور في المنشور يجب ألا يتجاوز 35 ميغابايت.");
  for(const file of files){if(!file.type.startsWith("image/"))throw new Error("يمكن رفع الصور فقط دون مقاطع فيديو.");if(file.size>15*1024*1024)throw new Error("يجب ألا يتجاوز حجم الصورة الواحدة 15 ميغابايت.");}
- const uploadedKeys:string[]=[];
+ let media={keys:[] as string[],shadowPostId:""};
  try{
-  for(const file of files)uploadedKeys.push(await uploadPostImage(file));
-  const id=await kernelCreate("posts",{ownerId:user.$id,ownerName:user.name||"عضو سند",ownerType:"member",body:body.trim(),mediaId:"",mediaType:files.length?"image":"",mediaKeys:JSON.stringify(uploadedKeys),sharedPostId:"",createdAt:new Date().toISOString()});
+  if(files.length)media=await createPostMedia(files);
+  const id=await kernelCreate("posts",{ownerId:user.$id,ownerName:user.name||"عضو سند",ownerType:"member",body:body.trim(),mediaId:"",mediaType:files.length?"image":"",mediaKeys:JSON.stringify(media.keys),mediaShadowId:media.shadowPostId,sharedPostId:"",createdAt:new Date().toISOString()});
   return await kernelRead<SocialPost>("posts",id);
  }catch(error){
-  await Promise.all(uploadedKeys.map(key=>deletePostImage(key).catch(()=>undefined)));
+  if(media.shadowPostId)await deleteMediaShadowPost(media.shadowPostId).catch(()=>undefined);
   throw error;
  }
 }
@@ -84,8 +84,8 @@ export async function deleteSocialPost(postId:string){
  const post=await kernelRead<SocialPost>("posts",postId);
  if(post.ownerId!==user.$id)throw new Error("لا يمكنك حذف منشور لا تملكه.");
  await kernelDelete("posts",postId);
- let keys:string[]=[];try{const parsed=post.mediaKeys?JSON.parse(post.mediaKeys):[];if(Array.isArray(parsed))keys=parsed.filter((key):key is string=>typeof key==="string");}catch{}
- await Promise.all(keys.map(key=>deletePostImage(key).catch(()=>undefined)));
+ if(post.mediaShadowId)await deleteMediaShadowPost(post.mediaShadowId).catch(()=>undefined);
+ else {let keys:string[]=[];try{const parsed=post.mediaKeys?JSON.parse(post.mediaKeys):[];if(Array.isArray(parsed))keys=parsed.filter((key):key is string=>typeof key==="string");}catch{} await Promise.all(keys.map(key=>deletePostImage(key).catch(()=>undefined)));}
  if(post.mediaId)try{await storage.deleteFile({bucketId:BUCKET,fileId:post.mediaId});}catch{}
 }
 export function socialMediaUrl(fileId:string){return storage.getFileView({bucketId:BUCKET,fileId}).toString();}
