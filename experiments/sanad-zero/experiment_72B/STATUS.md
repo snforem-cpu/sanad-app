@@ -39,3 +39,5 @@ Guest link and ELF validation passed; QEMU did not reach the host TCP test endpo
 Boot diagnostic fix: launch the already validated Multiboot2 ELF directly with QEMU -kernel (rather than relying on the GRUB ISO boot path), and capture QEMU guest errors alongside serial output.
 
 QEMU diagnosis: its direct -kernel loader does not accept this Multiboot2 ELF (requires a PVH note). Restored the GRUB Multiboot2 boot path and enabled GRUB serial console output so bootloader/kernel failures are visible.
+
+Next diagnostic run preserves artifacts even on failure and records CPU reset/interrupt traces to identify why the GRUB/Multiboot2 guest does not reach its serial entry marker.
