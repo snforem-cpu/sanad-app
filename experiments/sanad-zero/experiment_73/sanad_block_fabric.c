@@ -1,12 +1,14 @@
 #include "sanad_block_fabric.h"
 #include <stddef.h>
 #include <stdint.h>
-int sanad_block_fabric_init(sanad_block_fabric*f){if(!f)return -1;f->head=NULL;f->capacity_sectors=0;f->device_count=0;f->initialized=1;return 0;}
+int sanad_block_fabric_init(sanad_block_fabric*f){if(!f)return -1;f->head=NULL;f->capacity_sectors=0;f->device_count=0;f->sector_size=0;f->initialized=1;return 0;}
 int sanad_block_fabric_add(sanad_block_fabric*f,sanad_block_fabric_node*n,sanad_block_device*d){
  if(!f||!f->initialized||!n||!d||!d->initialized||!d->capacity_sectors)return -1;
  if(UINT64_MAX-f->capacity_sectors<d->capacity_sectors)return -2;
+ if(f->head && f->sector_size!=d->sector_size)return -4;
  for(sanad_block_fabric_node*p=f->head;p;p=p->next)if(p==n||p->device==d||p->device->device_id==d->device_id)return -3;
  n->device=d;n->logical_start=f->capacity_sectors;n->next=NULL;
+ if(!f->head)f->sector_size=d->sector_size;
  if(!f->head)f->head=n;else{sanad_block_fabric_node*t=f->head;while(t->next)t=t->next;t->next=n;}
  f->capacity_sectors+=d->capacity_sectors;f->device_count++;return 0;
 }
