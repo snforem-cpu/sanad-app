@@ -25,7 +25,7 @@ typedef struct {
 int sanad_username_valid(const char *username);
 int sanad_password_valid(const char *password);
 int sanad_password_derive(const uint8_t *password, size_t password_length,
-                          const uint8_t salt[SANAD_PASSWORD_SALT_BYTES],
+                          const uint8_t *salt, size_t salt_length,
                           uint32_t iterations,
                           uint8_t output[SANAD_PASSWORD_HASH_BYTES]);
 int sanad_user_create(sanad_user_record *user, uint32_t user_id,
