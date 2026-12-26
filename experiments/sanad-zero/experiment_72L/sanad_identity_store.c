@@ -93,5 +93,5 @@ int sanad_identity_store_login(sanad_identity_store *s,const char *name,
        !password_len||password_len>SANAD_PASSWORD_MAX)return -1;
     StoredUser u;int found=find_username(s,name,&u,0);
     if(found!=1||!sanad_user_verify(&u.user,password,password_len))return -2;
-    if(id_out)*id_out=u.user.user_id;return 0;
+    if(id_out) *id_out=u.user.user_id;\n    return 0;
 }
