@@ -55,7 +55,6 @@ int main(void) {
     require(!sanad_session_authorize(&session,session.token,42,5000),
             "expired session rejected");
     if (failures) { fprintf(stderr, "SANAD IDENTITY FOUNDATION TESTS: FAIL (%d)\\n", failures); return 1; }
-    if (failures) { fprintf(stderr, "SANAD IDENTITY FOUNDATION TESTS: FAIL (%d)\\n", failures); return 1; }
     puts("SANAD IDENTITY FOUNDATION TESTS: PASS");
     return 0;
 }
