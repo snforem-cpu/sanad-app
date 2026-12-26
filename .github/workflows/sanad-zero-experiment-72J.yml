@@ -111,7 +111,10 @@ jobs:
           status,body=request("GET","/v1/auth/me",headers=profile_headers)
           profile=json.loads(body)
           assert status==200 and profile.get("username")=="sudan_user" and profile.get("user_id")==1,(status,body)
-          print("AUTHENTICATED PROFILE READ: PASS")
+          print("AUTHENTICATED PROFILE READ: PASS")          status,body=request("GET","/v1/users/1")
+          public_profile=json.loads(body)
+          assert status==200 and public_profile.get("username")=="sudan_user" and public_profile.get("user_id")==1,(status,body)
+          print("PUBLIC PROFILE READ: PASS")
           post={"title":"SANAD authenticated persistence","body":"created by a signed-in account"}
           status,body=request("POST","/v1/posts",post)
           assert status==401,(status,body)
@@ -179,7 +182,9 @@ jobs:
           print("ACCOUNT LOGIN AFTER COLD REBOOT: PASS")
           status,body=request("GET","/v1/posts/1")
           assert status==200 and json.loads(body)["title"]=="SANAD authenticated persistence",(status,body)
-          print("READ AFTER COLD REBOOT:",body.decode())
+          print("READ AFTER COLD REBOOT:",body.decode())          status,body=request("GET","/v1/users/1")
+          assert status==200 and json.loads(body)["username"]=="sudan_user",(status,body)
+          print("PUBLIC PROFILE SURVIVES COLD REBOOT: PASS")
           PY
           for i in $(seq 1 150); do
             grep -Fq "SANAD API COLD-BOOT RECOVERY COMPLETE" /tmp/sanad72j-second.log && break
