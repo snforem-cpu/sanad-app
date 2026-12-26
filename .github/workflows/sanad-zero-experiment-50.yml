@@ -47,6 +47,7 @@ jobs:
           cat /tmp/sanad50-boot2.log
           test "$rc" -eq 124
           grep -Fq "NEW DATA WRITTEN WITHOUT METADATA COMMIT: PASS" /tmp/sanad50-boot2.log
+          grep -Fq "UNCOMMITTED DATA SLOT PRESENT WHILE OLD METADATA REMAINS ACTIVE: PASS" /tmp/sanad50-boot2.log
           grep -Fq "EXPERIMENT 50 PHASE 2 COMPLETE" /tmp/sanad50-boot2.log
       - name: Boot 3 - recover old version and commit new version
         shell: bash
