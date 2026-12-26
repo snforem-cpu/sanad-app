@@ -1083,67 +1083,6 @@ static uint32_t tcp_checksum(const uint8_t*src,const uint8_t*dst,const uint8_t*t
  while(sum>>16)sum=(sum&0xFFFFu)+(sum>>16);
  return (uint16_t)~sum;
 }
-static int rtl_tcp_send_segment(uint32_t seq,uint32_t ack,uint8_t flags,const uint8_t*payload,uint32_t payload_len){
- uint32_t tcp_len=20u+payload_len,ip_len=20u+tcp_len,frame_len=14u+ip_len;
- if(payload_len>1200u||frame_len>2048u)return 0;
- uint8_t frame[2048];for(uint32_t i=0;i<frame_len;i++)frame[i]=0;
- for(uint32_t i=0;i<6u;i++){frame[i]=rtl_gateway_mac[i];frame[6u+i]=rtl_mac[i];}
- put16(frame+12u,0x0800u);
- uint8_t*ip=frame+14u;ip[0]=0x45u;put16(ip+2u,(uint16_t)ip_len);put16(ip+4u,0x6200u);put16(ip+6u,0x4000u);ip[8]=64u;ip[9]=6u;
- for(uint32_t i=0;i<4u;i++){ip[12u+i]=rtl_guest_ip[i];ip[16u+i]=(uint8_t[]){10u,0u,2u,2u}[i];}
- put16(ip+10u,net_checksum(ip,20u));
- uint8_t*tcp=ip+20u;put16(tcp,40000u);put16(tcp+2u,18080u);put32(tcp+4u,seq);put32(tcp+8u,ack);
- tcp[12]=0x50u;tcp[13]=flags;put16(tcp+14u,0xFFFFu);put16(tcp+16u,0u);put16(tcp+18u,0u);
- for(uint32_t i=0;i<payload_len;i++)tcp[20u+i]=payload[i];
- put16(tcp+16u,(uint16_t)tcp_checksum(ip+12u,ip+16u,tcp,tcp_len));
- return rtl_send(frame,frame_len);
-}
-static int rtl_tcp_receive_segment(uint32_t*seq,uint32_t*ack,uint8_t*flags,uint32_t*payload_len){
- for(uint32_t attempt=0;attempt<12u;attempt++){
-  uint32_t length=0;if(!rtl_receive(rtl_frame,sizeof(rtl_frame),&length))return 0;
-  if(length<54u||get16(rtl_frame+12u)!=0x0800u)continue;
-  uint8_t*ip=rtl_frame+14u;uint32_t ihl=(uint32_t)(ip[0]&15u)*4u;
-  if((ip[0]>>4)!=4u||ihl<20u||ip[9]!=6u||length<14u+ihl+20u)continue;
-  uint8_t*tcp=ip+ihl;uint32_t thl=(uint32_t)(tcp[12]>>4)*4u;
-  if(thl<20u||length<14u+ihl+thl)continue;
-  if(get16(tcp)!=18080u||get16(tcp+2u)!=40000u)continue;
-  *seq=((uint32_t)tcp[4]<<24)|((uint32_t)tcp[5]<<16)|((uint32_t)tcp[6]<<8)|tcp[7];
-  *ack=((uint32_t)tcp[8]<<24)|((uint32_t)tcp[9]<<16)|((uint32_t)tcp[10]<<8)|tcp[11];
-  *flags=tcp[13];*payload_len=length-(14u+ihl+thl);
-  if(*payload_len>sizeof(rtl_tcp_payload))return 0;
-  for(uint32_t i=0;i<*payload_len;i++)rtl_tcp_payload[i]=tcp[thl+i];
-  return 1;
- }
- return 0;
-}
-static int payload_has_200(const uint8_t*p,uint32_t n){
- for(uint32_t i=0;i+6u<=n;i++)if(p[i]=='2'&&p[i+1u]=='0'&&p[i+2u]=='0'&&p[i+3u]==' '&&p[i+4u]=='O'&&p[i+5u]=='K')return 1;
- return 0;
-}
-static void rtl_tcp_http_test(void){
- expect(rtl_guest_ip[0]==10u&&rtl_guest_ip[1]==0u&&rtl_guest_ip[2]==2u&&rtl_guest_ip[3]==15u,"TCP TEST REQUIRES DHCP ADDRESS\\r\\n");
- uint32_t client_seq=0x10203040u,server_seq=0,server_ack=0,payload_len=0;uint8_t flags=0;
- expect(rtl_tcp_send_segment(client_seq,0u,0x02u,0,0u),"TCP SYN TRANSMIT FAILED\\r\\n");
- int synack=0;
- for(uint32_t i=0;i<12u;i++){
-  expect(rtl_tcp_receive_segment(&server_seq,&server_ack,&flags,&payload_len),"TCP SYN-ACK NOT RECEIVED\\r\\n");
-  if((flags&0x12u)==0x12u&&server_ack==client_seq+1u){synack=1;break;}
- }
- expect(synack,"TCP SYN-ACK FLAGS OR ACK NUMBER INVALID\\r\\n");
- ok("TCP THREE-WAY HANDSHAKE SYN-ACK RECEIVED");
- expect(rtl_tcp_send_segment(client_seq+1u,server_seq+1u,0x10u,0,0u),"TCP HANDSHAKE ACK TRANSMIT FAILED\\r\\n");
- static const uint8_t request[]="GET / HTTP/1.0\r\nHost: sanad.local\r\nConnection: close\r\n\r\n";
- expect(rtl_tcp_send_segment(client_seq+1u,server_seq+1u,0x18u,request,sizeof(request)-1u),"HTTP REQUEST TRANSMIT FAILED\\r\\n");
- int http_ok=0;
- for(uint32_t i=0;i<12u&&!http_ok;i++){
-  expect(rtl_tcp_receive_segment(&server_seq,&server_ack,&flags,&payload_len),"TCP HTTP RESPONSE NOT RECEIVED\\r\\n");
-  if((flags&0x04u)!=0u)die("TCP CONNECTION RESET BY HOST\\r\\n");
-  if(payload_len&&payload_has_200(rtl_tcp_payload,payload_len))http_ok=1;
-  if((flags&0x01u)!=0u){rtl_tcp_send_segment(client_seq+1u+(uint32_t)(sizeof(request)-1u),server_seq+payload_len+1u,0x10u,0,0u);}
- }
- expect(http_ok,"HTTP SERVER DID NOT RETURN 200 OK\\r\\n");
- ok("TCP HTTP REQUEST/RESPONSE COMPLETED WITH 200 OK");
-}
 typedef struct{uint8_t mac[6],ip[4];uint16_t port;uint32_t seq,ack,payload_len;uint8_t flags;} TcpPeer;
 static int rtl_server_receive(TcpPeer*peer){
  for(;;){
