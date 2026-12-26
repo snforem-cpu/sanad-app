@@ -29,7 +29,10 @@ static int reply_id(void *out,uint32_t cap,uint32_t *n,uint64_t id){
  const char pre[]="{\"id\":";const char post[]="}";
  if(cap<sizeof(pre)-1u+k+sizeof(post)-1u)return -1;
  uint8_t *p=out;uint32_t z=0;for(uint32_t i=0;i<sizeof(pre)-1u;i++)p[z++]=(uint8_t)pre[i];
- while(k)p[z++]=(uint8_t)b[--k];p[z++]=(uint8_t)'}';*n=z;return 0;
+ while(k) { p[z++]=(uint8_t)b[--k]; }
+ p[z++]=(uint8_t)'}';
+ *n=z;
+ return 0;
 }
 int sanad_kernel_api_dispatch(sanad_kernel_api *a,uint64_t principal,const char *method,
  const char *path,const void *body,uint32_t bodylen,void *response,uint32_t cap,uint32_t *outlen){
@@ -41,37 +44,49 @@ int sanad_kernel_api_dispatch(sanad_kernel_api *a,uint64_t principal,const char 
  if(eq(method,"POST")&&!id){
   uint64_t created=0;int rc=sanad_domain_create(a->domain,type,principal, pub?SANAD_DOMAIN_F_PUBLIC:0,
     body,bodylen,a->scratch,a->scratch_capacity,&created);
-  if(rc)return -3;return reply_id(response,cap,outlen,created);
+  if(rc)return -3;
+  return reply_id(response,cap,outlen,created);
  }
  if(eq(method,"GET")&&id){
   sanad_domain_record r;uint32_t n=0;
   int rc=sanad_domain_read(a->domain,id,principal,pub,response,cap,&n,a->scratch,a->scratch_capacity,&r);
-  if(rc)return -4;*outlen=n;return 0;
+  if(rc)return -4;
+  *outlen=n;
+  return 0;
  }
  if(eq(method,"GET")&&!id){
   sanad_domain_record records[32];uint32_t count=0,used=0;
   int rc=sanad_domain_list(a->domain,type,principal,pub,0,records,32,&count,a->scratch,a->scratch_capacity);
   if(rc)return -4;
   uint8_t *dst=(uint8_t *)response;
-  if(cap<2u)return -5;dst[used++]='[';
+  if(cap<2u)return -5;
+  dst[used++]='[';
   for(uint32_t j=0;j<count;j++){
    uint32_t n=0;
    if(j){if(used>=cap)return -5;dst[used++]=',';}
    if(used>=cap)return -5;
    sanad_domain_record current;
    rc=sanad_domain_read(a->domain,records[j].id,principal,pub,dst+used,cap-used,&n,a->scratch,a->scratch_capacity,&current);
-   if(rc)return -4;if(n&&dst[used+n-1u]==0)n--;used+=n;
+   if(rc)return -4;
+   if(n&&dst[used+n-1u]==0)n--;
+   used+=n;
   }
-  if(used>=cap)return -5;dst[used++]=']';*outlen=used;return 0;
+  if(used>=cap)return -5;
+  dst[used++]=']';
+  *outlen=used;
+  return 0;
  }
  if(eq(method,"PUT")&&id){
   int rc=sanad_domain_update(a->domain,id,principal,pub?SANAD_DOMAIN_F_PUBLIC:0,
     body,bodylen,a->scratch,a->scratch_capacity);
-  if(rc)return -4;return reply_id(response,cap,outlen,id);
+  if(rc)return -4;
+  return reply_id(response,cap,outlen,id);
  }
  if(eq(method,"DELETE")&&id){
   int rc=sanad_domain_delete(a->domain,id,principal,a->scratch,a->scratch_capacity);
-  if(rc)return -4;*outlen=0;return 0;
+  if(rc)return -4;
+  *outlen=0;
+  return 0;
  }
  return -2;
 }
