@@ -130,7 +130,6 @@ jobs:
           EOF
           gcc -m32 -std=c99 -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-pic -fno-stack-protector -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 -I/tmp/mbedtls/include -c /tmp/sanad_tls_api_probe.c -o /tmp/sanad_tls_api_probe.o
           ld -m elf_i386 -r --whole-archive "$crypto" "$x509" "$tls" "$everest" "$p256m" --no-whole-archive /tmp/sanad_tls_api_probe.o -o /tmp/sanad-mbedtls-freestanding-reloc.o
-            /tmp/sanad72b.log
           nm -u /tmp/sanad-mbedtls-freestanding-reloc.o | awk '{print $2}' | sort -u > /tmp/sanad72b-audit.external-symbols.txt
           cat /tmp/sanad72b-audit.external-symbols.txt
           for archive in "$crypto" "$x509" "$tls" "$everest" "$p256m"; do
