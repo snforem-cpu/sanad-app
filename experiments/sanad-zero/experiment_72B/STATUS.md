@@ -43,3 +43,5 @@ QEMU diagnosis: its direct -kernel loader does not accept this Multiboot2 ELF (r
 Next diagnostic run preserves artifacts even on failure and records CPU reset/interrupt traces to identify why the GRUB/Multiboot2 guest does not reach its serial entry marker.
 
 Boot isolation: restored the known-good minimal GRUB menu and instrumented the Multiboot2 entry assembly with serial markers before GDT setup and immediately before kernel_main. This will distinguish bootloader hang from kernel entry/init failure.
+
+Fixed malformed boot.S instrumentation by replacing the file with a clean Multiboot2 entry, unique GDT/stack symbols, and two COM1 markers (entry and pre-kernel_main). Re-running the compile and guest boot test.
