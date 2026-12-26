@@ -99,13 +99,13 @@ static int prepare_tls_session(int wrong_ca,const char *hostname){
     if(rc!=0)return -0x7312;
     return 0;
 }
-static int expect_certificate_rejection(int wrong_ca,const char *hostname,uint16_t local_port){
+static int expect_certificate_rejection(int wrong_ca,const char *hostname,uint16_t local_port,uint16_t peer_port,uint32_t expected_flag){
     uint32_t initial_seq=0;
     int rc=prepare_tls_session(wrong_ca,hostname);
     if(rc!=0)return rc;
     rc=mbedtls_ctr_drbg_random(&drbg,(unsigned char*)&initial_seq,sizeof(initial_seq));
     if(rc!=0)return -0x7303;
-    rc=sanad_net_tcp_open(0x0A000202u,local_port,18443u,initial_seq);
+    rc=sanad_net_tcp_open(0x0A000202u,local_port,peer_port,initial_seq);
     if(rc!=0)return -0x7304;
     mbedtls_ssl_set_bio(&ssl,0,tls_net_send,tls_net_recv,0);
     for(unsigned int attempt=0;attempt<32;attempt++){
@@ -113,7 +113,7 @@ static int expect_certificate_rejection(int wrong_ca,const char *hostname,uint16
         if(rc==0)return -0x7305;
         if(rc!=MBEDTLS_ERR_SSL_WANT_READ&&rc!=MBEDTLS_ERR_SSL_WANT_WRITE)break;
     }
-    if(mbedtls_ssl_get_verify_result(&ssl)==0)return -0x7306;
+    if((mbedtls_ssl_get_verify_result(&ssl)&expected_flag)==0)return -0x7306;
     return 0;
 }
 int sanad_tls_handshake_probe(void){
@@ -151,7 +151,11 @@ int sanad_tls_handshake_probe(void){
         return rc;
     }
     if(!verified)return -0x7204;
-    if(expect_certificate_rejection(1,"sanad.local",49153u)!=0)return -0x7307;
-    if(expect_certificate_rejection(0,"wrong.sanad.local",49154u)!=0)return -0x7308;
     return 0;
+}
+int sanad_tls_negative_probe(int mode){
+    if(mode==1)return expect_certificate_rejection(1,"sanad.local",49153u,18444u,MBEDTLS_X509_BADCERT_NOT_TRUSTED);
+    if(mode==2)return expect_certificate_rejection(0,"wrong.sanad.local",49154u,18445u,MBEDTLS_X509_BADCERT_CN_MISMATCH);
+    if(mode==3)return expect_certificate_rejection(0,"sanad.local",49155u,18446u,MBEDTLS_X509_BADCERT_EXPIRED);
+    return -0x73FF;
 }
