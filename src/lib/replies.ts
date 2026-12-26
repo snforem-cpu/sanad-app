@@ -1,5 +1,4 @@
 import type { Models } from "appwrite";
-import { kernelCurrentUser } from "@/lib/sanad-kernel-client";
 import { createMemberNotification } from "@/lib/community";
 import { kernelCreate, kernelCurrentUser, kernelList, kernelRead } from "@/lib/sanad-kernel-client";
 
