@@ -45,3 +45,5 @@ Next diagnostic run preserves artifacts even on failure and records CPU reset/in
 Boot isolation: restored the known-good minimal GRUB menu and instrumented the Multiboot2 entry assembly with serial markers before GDT setup and immediately before kernel_main. This will distinguish bootloader hang from kernel entry/init failure.
 
 Fixed malformed boot.S instrumentation by replacing the file with a clean Multiboot2 entry, unique GDT/stack symbols, and two COM1 markers (entry and pre-kernel_main). Re-running the compile and guest boot test.
+
+Root cause identified and corrected: the GRUB ISO was built with /tmp/sanad72b/boot as its root while grub.cfg referenced /boot/kernel.elf, so the kernel and GRUB config were one directory level misplaced. Build ISO from /tmp/sanad72b so both paths resolve correctly.
