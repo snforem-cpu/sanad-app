@@ -1401,7 +1401,7 @@ static int api_http_receive(TcpPeer*peer,uint32_t*server_seq,uint32_t*client_nex
   if(!rtl_same_peer(peer,&incoming))continue;
   if((incoming.flags&0x10u)&&incoming.ack==*server_seq+1u){
    established=1;
-   if(incoming.payload_len){if(incoming.payload_len>1024u)return 0;*peer=incoming;for(uint32_t k=0;k<incoming.payload_len;k++)request[k]=rtl_tcp_payload[k];*request_len=incoming.payload_len;*client_next=incoming.seq+incoming.payload_len;expect(rtl_tcp_server_send(peer,*server_seq+1u,*client_next,0x10u,0,0u),"SANAD API EARLY DATA ACK FAILED\\r\\n");}
+   if(incoming.payload_len){if(incoming.payload_len>4096u)return 0;*peer=incoming;for(uint32_t k=0;k<incoming.payload_len;k++)request[k]=rtl_tcp_payload[k];*request_len=incoming.payload_len;*client_next=incoming.seq+incoming.payload_len;expect(rtl_tcp_server_send(peer,*server_seq+1u,*client_next,0x10u,0,0u),"SANAD API EARLY DATA ACK FAILED\\r\\n");}
    break;
   }
   if((incoming.flags&0x02u)&&!(incoming.flags&0x10u))rtl_tcp_server_send(peer,*server_seq,incoming.seq+1u,0x12u,0,0u);
@@ -1415,7 +1415,7 @@ static int api_http_receive(TcpPeer*peer,uint32_t*server_seq,uint32_t*client_nex
   if(incoming.flags&0x04u)return 0;
   if(incoming.payload_len){
    if(incoming.seq==*client_next){
-    if(*request_len+incoming.payload_len>1024u)return 0;
+    if(*request_len+incoming.payload_len>4096u)return 0;
     for(uint32_t k=0;k<incoming.payload_len;k++)request[*request_len+k]=rtl_tcp_payload[k];
     *request_len+=incoming.payload_len;*client_next+=incoming.payload_len;*peer=incoming;
     expect(rtl_tcp_server_send(peer,*server_seq+1u,*client_next,0x10u,0,0u),"SANAD API REQUEST ACK FAILED\r\n");
@@ -1561,7 +1561,7 @@ static void rtl_sanad_api_server(void){
  ok("SANAD API LISTENER INITIALIZED ON PORT 8080");say("SANAD API SERVER READY\r\n");
  for(;;){
   TcpPeer peer;uint32_t server_seq=0,client_next=0,request_len=0;
-  uint8_t request[1024];for(uint32_t i=0;i<sizeof(request);i++)request[i]=0;
+  uint8_t request[4096];for(uint32_t i=0;i<sizeof(request);i++)request[i]=0;
   expect(api_http_receive(&peer,&server_seq,&client_next,request,&request_len),"SANAD API REQUEST ASSEMBLY FAILED\r\n");
   ok("SANAD HTTP TCP REQUEST RECEIVED");
   uint32_t header_end=api_find_header_end(request,request_len),status=200u,body_len=0;
