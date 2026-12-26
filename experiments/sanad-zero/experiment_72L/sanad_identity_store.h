@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #define SANAD_STORE_SECTOR_BYTES 512u
-#define SANAD_STORE_MAX_USERS 64u
+#define SANAD_STORE_MAX_USERS 5000u
 typedef int (*sanad_sector_read_fn)(void *ctx, uint32_t lba, uint8_t out[SANAD_STORE_SECTOR_BYTES]);
 typedef int (*sanad_sector_write_fn)(void *ctx, uint32_t lba, const uint8_t in[SANAD_STORE_SECTOR_BYTES]);
 typedef struct {
