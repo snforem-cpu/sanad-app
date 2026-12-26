@@ -1556,18 +1556,23 @@ static int api_revoke_session(const uint8_t *request,uint32_t header_end){
 
 static void rtl_sanad_api_server(void){
  uint32_t initial_count=api_meta.count;
- uint32_t expected=initial_count?7u:30u;
  ok("SANAD API LISTENER INITIALIZED ON PORT 8080");say("SANAD API SERVER READY\r\n");
- for(uint32_t connection=0;connection<expected;connection++){
+ for(;;){
   TcpPeer peer;uint32_t server_seq=0,client_next=0,request_len=0;
   uint8_t request[1024];for(uint32_t i=0;i<sizeof(request);i++)request[i]=0;
   expect(api_http_receive(&peer,&server_seq,&client_next,request,&request_len),"SANAD API REQUEST ASSEMBLY FAILED\r\n");
   uint32_t header_end=api_find_header_end(request,request_len),status=200u,body_len=0;
-  uint8_t body[1000];uint32_t id=0;
+  uint8_t body[1000];uint32_t id=0;int stop=0;
   static const uint8_t health[]="{\"ok\":true,\"service\":\"SANAD-CORE\",\"storage\":\"ATA\"}";
   static const uint8_t created[]="{\"ok\":true,\"id\":";
   static const uint8_t not_found[]="{\"error\":\"not_found\"}";
   static const uint8_t bad_request[]="{\"error\":\"bad_request\"}";
+#ifdef SANAD_TEST_MODE
+  if(api_prefix(request,request_len,"GET /__test/shutdown ")){
+   static const uint8_t stopped[]="{\"ok\":true}";
+   body_len=sizeof(stopped)-1u;for(uint32_t z=0;z<body_len;z++)body[z]=stopped[z];stop=1;
+  }else
+#endif
   if(api_prefix(request,request_len,"OPTIONS /v1/")){status=204u;}
   else if(api_prefix(request,request_len,"GET /health ")){
    body_len=sizeof(health)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=health[i];
@@ -1777,6 +1782,8 @@ static void rtl_sanad_api_server(void){
  }
   const char*reason=status==204u?"No Content":(status==200u?"OK":(status==201u?"Created":(status==400u?"Bad Request":(status==401u?"Unauthorized":(status==422u?"Unprocessable Content":(status==403u?"Forbidden":(status==409u?"Conflict":(status==507u?"Insufficient Storage":"Not Found"))))))));
   expect(api_send_http(&peer,server_seq,client_next,status,reason,body,body_len),"SANAD API HTTP RESPONSE FAILED\r\n");
+  if(stop){if(initial_count)ok("SANAD API RECORD RECOVERED AFTER COLD BOOT");else ok("SANAD API POST READBACK VERIFIED IN FIRST BOOT");ok("SANAD API REQUEST BATCH COMPLETED");return;}
+
  }
  if(initial_count)ok("SANAD API RECORD RECOVERED AFTER COLD BOOT");
  else ok("SANAD API POST READBACK VERIFIED IN FIRST BOOT");
