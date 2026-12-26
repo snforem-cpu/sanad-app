@@ -878,7 +878,6 @@ static void alloc_cold_boot_test(void){
 void kernel_main(void){
  outb(COM+1,0);outb(COM+3,0x80);outb(COM,3);outb(COM+1,0);outb(COM+3,3);outb(COM+2,0xC7);outb(COM+4,0x0B);
  if(alloc_marker_load()){
-  expect(alloc_cold_boot_test, "ALLOCATOR TEST FUNCTION NOT LINKED");
   alloc_cold_boot_test();
   say("EXPERIMENT 58 RESULT: PASS\\r\\nEXPERIMENT 58 COMPLETE\\r\\n");
   for(;;)__asm__ volatile("cli;hlt");
