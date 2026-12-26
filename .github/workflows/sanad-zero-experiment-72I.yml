@@ -32,12 +32,13 @@ jobs:
           PY
           )
           echo "Resolved $HOST to $IP"
+          echo "$IP" > /tmp/appwrite-ip.txt
           set +e
           timeout 25 openssl s_client -connect "$IP:443" -servername "$HOST" -showcerts -verify_return_error -CAfile /etc/ssl/certs/ca-certificates.crt </dev/null > /tmp/appwrite-chain.log 2>&1
           set -e
           grep -Fq "Verify return code: 0 (ok)" /tmp/appwrite-chain.log
           python3 - <<'PY'
-          import re, subprocess, socket
+          import re, subprocess
           host="fra.cloud.appwrite.io"
           log=open("/tmp/appwrite-chain.log",encoding="utf-8",errors="replace").read()
           certs=re.findall(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----",log,re.S)
@@ -45,7 +46,7 @@ jobs:
               raise SystemExit("Appwrite server did not provide a leaf and intermediate certificate")
           def field(pem,which):
               p="/tmp/appwrite-cert-current.pem"
-              open(p,"w").write(pem+"\\n")
+              open(p,"w").write(pem+"\n")
               out=subprocess.check_output(["openssl","x509","-in",p,"-noout","-"+which,"-nameopt","RFC2253"],text=True).strip()
               return out.split("=",1)[1]
           last_issuer=field(certs[-1],"issuer")
@@ -63,17 +64,17 @@ jobs:
                       break
           if root is None:
               raise SystemExit("Could not identify the Appwrite chain root in the system trust store")
-          open("/tmp/appwrite-leaf.pem","w").write(certs[0]+"\\n")
-          open("/tmp/appwrite-intermediates.pem","w").write("\\n".join(certs[1:])+"\\n")
-          open("/tmp/appwrite-root.pem","w").write(root+"\\n")
-          ip=socket.getaddrinfo(host,443,socket.AF_INET,socket.SOCK_STREAM)[0][4][0]
+          open("/tmp/appwrite-leaf.pem","w").write(certs[0]+"\n")
+          open("/tmp/appwrite-intermediates.pem","w").write("\n".join(certs[1:])+"\n")
+          open("/tmp/appwrite-root.pem","w").write(root+"\n")
+          ip=open("/tmp/appwrite-ip.txt").read().strip()
           ipn=int.from_bytes(socket.inet_aton(ip),"big")
-          open("experiments/sanad-zero/experiment_72I/appwrite_ip.h","w").write("#ifndef APPWRITE_IP_H\\n#define APPWRITE_IP_H\\n#define APPWRITE_SERVER_IP 0x%08Xu\\n#endif\\n"%ipn)
-          data=(root+"\\n").encode("ascii")+bytes([0])
+          open("experiments/sanad-zero/experiment_72I/appwrite_ip.h","w").write("#ifndef APPWRITE_IP_H\n#define APPWRITE_IP_H\n#define APPWRITE_SERVER_IP 0x%08Xu\n#endif\n"%ipn)
+          data=(root+"\n").encode("ascii")+bytes([0])
           values=",".join("0x%02x"%b for b in data)
           open("experiments/sanad-zero/experiment_72I/appwrite_root.h","w").write(
-              "#ifndef APPWRITE_ROOT_H\\n#define APPWRITE_ROOT_H\\n"
-              "static const unsigned char SANAD_APPWRITE_ROOT_PEM[] = {"+values+"};\\n#endif\\n")
+              "#ifndef APPWRITE_ROOT_H\n#define APPWRITE_ROOT_H\n"
+              "static const unsigned char SANAD_APPWRITE_ROOT_PEM[] = {"+values+"};\n#endif\n")
           print("Appwrite IP:",ip)
           print("Trusted root subject:",field(root,"subject"))
           print("Server chain certificates:",len(certs))
@@ -133,10 +134,10 @@ jobs:
           cd ../experiment_72B
           gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -g -c tls_platform.c -o /tmp/sanad72i/tls_platform.o
           cd ../experiment_72F
-          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -g -DMBEDTLS_CONFIG_FILE=\\\"/tmp/mbedtls/include/mbedtls/sanad_mbedtls_tls_config.h\\\" -I/tmp/mbedtls/include -c mbedtls_hardware_entropy.c -o /tmp/sanad72i/mbedtls_entropy.o
-          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -g -DMBEDTLS_CONFIG_FILE=\\\"/tmp/mbedtls/include/mbedtls/sanad_mbedtls_tls_config.h\\\" -I/tmp/mbedtls/include -c mbedtls_time_adapter.c -o /tmp/sanad72i/mbedtls_time.o
+          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -g -DMBEDTLS_CONFIG_FILE=\"/tmp/mbedtls/include/mbedtls/sanad_mbedtls_tls_config.h\" -I/tmp/mbedtls/include -c mbedtls_hardware_entropy.c -o /tmp/sanad72i/mbedtls_entropy.o
+          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -g -DMBEDTLS_CONFIG_FILE=\"/tmp/mbedtls/include/mbedtls/sanad_mbedtls_tls_config.h\" -I/tmp/mbedtls/include -c mbedtls_time_adapter.c -o /tmp/sanad72i/mbedtls_time.o
           cd ../experiment_72I
-          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -g -DMBEDTLS_CONFIG_FILE=\\\"/tmp/mbedtls/include/mbedtls/sanad_mbedtls_tls_config.h\\\" -I/tmp/mbedtls/include -c appwrite_probe.c -o /tmp/sanad72i/appwrite_probe.o
+          gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -g -DMBEDTLS_CONFIG_FILE=\"/tmp/mbedtls/include/mbedtls/sanad_mbedtls_tls_config.h\" -I/tmp/mbedtls/include -c appwrite_probe.c -o /tmp/sanad72i/appwrite_probe.o
           gcc -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse -g -c appwrite_kernel_entry.c -o /tmp/sanad72i/appwrite_kernel_entry.o
           cd ../experiment_71
           gcc -m32 -ffreestanding -fno-pie -fno-pic -c boot.S -o /tmp/sanad72i/boot.o
