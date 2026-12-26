@@ -72,6 +72,7 @@ static void outbound_tcp_test(void){
  sanad_tcp_init(&tcp_stream,rs+1,seq+1,4096u); tcp_stream_active=1;
  if(!tcp_send(dst,sport,dport,seq+1,rs+1,0x10,0,0))fail("OUTBOUND TCP ACK TX FAILED\r\n");
  const char req[]="GET /probe HTTP/1.0\r\nHost: sanad.local\r\nConnection: close\r\n\r\n";
+ if(sanad_tcp_track_tx(&tcp_stream,(const uint8_t*)req,(uint16_t)(sizeof(req)-1),0,500)!=0) fail("TCP STREAM TX QUEUE FAILED\\r\\n");
  if(!tcp_send(dst,sport,dport,seq+1,rs+1,0x18,(const uint8_t*)req,sizeof(req)-1))fail("OUTBOUND TCP DATA TX FAILED\r\n");
  int got_data=0;for(int attempt=0;attempt<8;attempt++){if(!tcp_recv(sport,dport,&rs,&ra,&flags,payload,&n))break;if(n>0){got_data=1;break;}if(flags&0x04)fail("OUTBOUND TCP CONNECTION RESET\\r\\n");}if(!got_data)fail("OUTBOUND TCP RESPONSE TIMEOUT\\r\\n");
  int ok=0;const char marker[]="SANAD-OUTBOUND-TCP-OK";for(uint32_t i=0;i+sizeof(marker)-1<=n;i++){uint32_t j=0;while(j<sizeof(marker)-1&&payload[i+j]==(uint8_t)marker[j])j++;if(j==sizeof(marker)-1)ok=1;}
