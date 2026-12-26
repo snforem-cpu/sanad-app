@@ -12,7 +12,8 @@ static void say_hex(unsigned int v){
 }
 void kernel_main(void){
     outb(COM+1,0);outb(COM+3,0x80);outb(COM,3);outb(COM+1,0);outb(COM+3,3);outb(COM+2,0xC7);outb(COM+4,0x0B);
-    if(sanad_tls_init_probe()!=0){say("SANAD TLS ENTROPY TIME CA SETUP: FAIL\r\n");for(;;)__asm__ volatile("cli;hlt");}
+    int rc=sanad_tls_init_probe();
+    if(rc!=0){say("SANAD TLS ENTROPY TIME CA SETUP: FAIL");say_hex((unsigned int)rc);for(;;)__asm__ volatile("cli;hlt");}
     say("SANAD TLS ENTROPY TIME CA SETUP: PASS\r\n");
     kernel_main_tcp();
 }
