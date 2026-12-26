@@ -150,25 +150,20 @@ export async function addSocialComment(postId:string,body:string){
  await createMemberNotification({recipientId:post.ownerId,type:"social_comment",title:"تعليق جديد على منشورك",body:(user.name||"أحد أعضاء سند")+" علّق على منشورك: "+clean.slice(0,100),targetType:"social_post",targetId:postId});
  return kernelRead<Models.Row & {postId:string;ownerId:string;ownerName:string;body:string;createdAt:string}>("comments",id);
 }
-export type MemberProfile = Models.Row & { $id:string; userId:string; username:string; displayName:string; bio:string; city:string; interests:string; website:string; avatarId:string; coverId:string; phone:string; email:string; pinnedPostId?:string; kernelUserId?:string; };
-const PROFILES = "user_profiles";
-export async function getMemberProfile(userId:string):Promise<MemberProfile|null>{try{return await db.getRow<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,rowId:userId});}catch{return null;}}
+export type MemberProfile = Models.Row & { $id:string; userId:string; ownerId?:string; username:string; usernameAliases?:string[]; displayName:string; bio:string; city:string; interests:string; website:string; avatarId:string; coverId:string; phone:string; email:string; pinnedPostId?:string; kernelUserId?:string; };
+export async function getMemberProfile(userId:string):Promise<MemberProfile|null>{
+ try{return (await kernelList<MemberProfile>("profiles")).find(profile=>profile.userId===userId||profile.ownerId===userId)||null;}catch{return null;}
+}
 export async function getMemberProfileByUsername(username:string):Promise<MemberProfile|null>{
  const normalized=normalizeUsername(username);
- try{
-  const current=await db.listRows<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,queries:[Query.equal("username",[normalized]),Query.limit(1)]});
-  if(current.rows[0])return current.rows[0];
-  const aliases=await db.listRows<Models.Row & {username:string;userId:string}>({databaseId:DATABASE_ID,tableId:"username_aliases",queries:[Query.equal("username",[normalized]),Query.limit(1)]});
-  return aliases.rows[0]?.userId?await getMemberProfile(aliases.rows[0].userId):null;
- }catch{return null;}
+ try{return (await kernelList<MemberProfile>("profiles")).find(profile=>normalizeUsername(profile.username||"")===normalized||(profile.usernameAliases||[]).some(alias=>normalizeUsername(alias)===normalized))||null;}catch{return null;}
 }
 export async function checkMemberUsernameAvailability(username:string,currentUserId:string):Promise<boolean>{
  const normalized=normalizeUsername(username);if(!validateUsername(normalized))return false;
- const [current,aliases]=await Promise.all([
-  db.listRows<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,queries:[Query.equal("username",[normalized]),Query.limit(100)]}),
-  db.listRows<Models.Row & {username:string;userId:string}>({databaseId:DATABASE_ID,tableId:"username_aliases",queries:[Query.equal("username",[normalized]),Query.limit(100)]})
- ]);
- return !current.rows.some(row=>row.userId!==currentUserId)&&!aliases.rows.some(row=>row.userId!==currentUserId);
+ const profiles=await kernelList<MemberProfile>("profiles");
+ return !profiles.some(profile=>profile.userId!==currentUserId&&(
+  normalizeUsername(profile.username||"")===normalized||(profile.usernameAliases||[]).some(alias=>normalizeUsername(alias)===normalized)
+ ));
 }
 export function normalizeUsername(value:string){return value.trim().replace(/^@+/,"").toLowerCase();}
 export function validateUsername(value:string){return /^[a-z][a-z0-9_]{2,23}$/.test(value);}
@@ -176,42 +171,48 @@ export async function saveMemberProfile(input:{username?:string;displayName:stri
  const user=await appwriteAccount.get();const existing=await getMemberProfile(user.$id);
  const username=normalizeUsername(input.username||existing?.username||("member_"+user.$id.slice(0,8)));
  if(!validateUsername(username))throw new Error("اسم المستخدم يجب أن يبدأ بحرف إنجليزي، ويحتوي على 3 إلى 24 حرفاً أو رقماً أو شرطة سفلية فقط.");
- // Query all matching rows (not only the first) so legacy duplicates are never silently accepted.
- const [matches,aliasMatches]=await Promise.all([
-  db.listRows<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,queries:[Query.equal("username",[username]),Query.limit(100)]}),
-  db.listRows<Models.Row & {username:string;userId:string}>({databaseId:DATABASE_ID,tableId:"username_aliases",queries:[Query.equal("username",[username]),Query.limit(100)]})
- ]);
- if(matches.rows.some(row=>row.userId!==user.$id)||aliasMatches.rows.some(row=>row.userId!==user.$id))throw new Error("اسم المستخدم @"+username+" محجوز حالياً أو استُخدم سابقاً بواسطة حساب آخر. اختر اسماً مختلفاً.");
- const data={userId:user.$id,username,displayName:input.displayName.trim().slice(0,70)||user.name||"عضو سند",bio:input.bio.trim().slice(0,500),city:input.city.trim().slice(0,80),interests:input.interests.trim().slice(0,300),website:input.website.trim().slice(0,180),phone:(input.phone||"").trim().slice(0,30),email:(input.email||"").trim().slice(0,254),kernelUserId:(input.kernelUserId||existing?.kernelUserId||"").trim()};
- try{
-  // Reserve the previous handle permanently before releasing it on the profile row.
-  if(existing?.username&&existing.username!==username){
-   const previous=normalizeUsername(existing.username);
-   const previousAlias=await db.listRows<Models.Row & {userId:string}>({databaseId:DATABASE_ID,tableId:"username_aliases",queries:[Query.equal("username",[previous]),Query.limit(1)]});
-   if(previousAlias.rows[0]&&previousAlias.rows[0].userId!==user.$id)throw new Error("تعذر حفظ اسم المستخدم القديم لأنه مرتبط بحساب آخر. تواصل مع الدعم.");
-   if(!previousAlias.rows[0])await db.createRow({databaseId:DATABASE_ID,tableId:"username_aliases",rowId:ID.unique(),data:{username:previous,userId:user.$id,createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
-  }
-  if(existing)return await db.updateRow<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data});
-  return await db.createRow<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data:{...data,avatarId:"",coverId:""},permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
- }catch(error){
-  const e=error as {code?:number;message?:string};
-  if(e.code===409||/unique|duplicate|already exists/i.test(e.message||""))throw new Error("اسم المستخدم @"+username+" حُجز للتو بواسطة حساب آخر. اختر اسماً مختلفاً.");
-  throw error;
- }
+ const profiles=await kernelList<MemberProfile>("profiles");
+ const collision=profiles.find(profile=>profile.userId!==user.$id&&(
+  normalizeUsername(profile.username||"")===username||(profile.usernameAliases||[]).some(alias=>normalizeUsername(alias)===username)
+ ));
+ if(collision)throw new Error("اسم المستخدم @"+username+" محجوز حالياً أو استُخدم سابقاً بواسطة حساب آخر. اختر اسماً مختلفاً.");
+ const aliases=[...new Set([...(existing?.usernameAliases||[]),...(existing?.username&&existing.username!==username?[existing.username]:[])].map(normalizeUsername).filter(alias=>alias&&alias!==username))];
+ const data={
+  userId:user.$id,ownerId:user.$id,username,usernameAliases:aliases,
+  displayName:input.displayName.trim().slice(0,70)||user.name||"عضو سند",
+  bio:input.bio.trim().slice(0,500),city:input.city.trim().slice(0,80),
+  interests:input.interests.trim().slice(0,300),website:input.website.trim().slice(0,180),
+  phone:(input.phone||existing?.phone||"").trim().slice(0,30),
+  email:(input.email||existing?.email||"").trim().slice(0,254),
+  kernelUserId:(input.kernelUserId||existing?.kernelUserId||"").trim(),
+  avatarId:existing?.avatarId||"",coverId:existing?.coverId||"",
+  pinnedPostId:existing?.pinnedPostId||"",createdAt:existing?.createdAt||new Date().toISOString(),
+  updatedAt:new Date().toISOString(),
+ };
+ if(existing){await kernelUpdate("profiles",existing.$id,data);return kernelRead<MemberProfile>("profiles",existing.$id);}
+ const id=await kernelCreate("profiles",data);
+ return kernelRead<MemberProfile>("profiles",id);
 }
 export async function uploadProfileImage(kind:"avatar"|"cover",file:File){
- const user=await appwriteAccount.get();if(!file.type.startsWith("image/"))throw new Error("يرجى اختيار صورة صالحة.");if(file.size>8*1024*1024)throw new Error("حجم الصورة يجب ألا يتجاوز 8 ميغابايت.");
+ const user=await appwriteAccount.get();
+ if(!file.type.startsWith("image/"))throw new Error("يرجى اختيار صورة صالحة.");
+ if(file.size>8*1024*1024)throw new Error("حجم الصورة يجب ألا يتجاوز 8 ميغابايت.");
  const existing=await getMemberProfile(user.$id);const oldId=kind==="avatar"?existing?.avatarId:existing?.coverId;
  const uploadedKey=await uploadProfileImageToB2(kind,file);
- const data={userId:user.$id,username:existing?.username||("member_"+user.$id.slice(0,8)),displayName:existing?.displayName||user.name||"عضو سند",bio:existing?.bio||"",city:existing?.city||"",interests:existing?.interests||"",website:existing?.website||"",avatarId:kind==="avatar"?uploadedKey:(existing?.avatarId||""),coverId:kind==="cover"?uploadedKey:(existing?.coverId||"")};
- try {
-  if(existing)await db.updateRow({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data});else await db.createRow({databaseId:DATABASE_ID,tableId:PROFILES,rowId:user.$id,data,permissions:[Permission.read(Role.any()),Permission.update(Role.user(user.$id)),Permission.delete(Role.user(user.$id))]});
- } catch(error) {
-  await deletePostImage(uploadedKey).catch(()=>undefined);
-  throw error;
- }
- // Delete only a previous B2 object after the new key is safely saved. Legacy Appwrite files stay untouched.
- if(oldId && (oldId.startsWith(user.$id+"/avatar/") || oldId.startsWith(user.$id+"/cover/"))) await deletePostImage(oldId).catch(()=>undefined);
+ const data={
+  userId:user.$id,ownerId:user.$id,username:existing?.username||("member_"+user.$id.slice(0,8)),
+  usernameAliases:existing?.usernameAliases||[],displayName:existing?.displayName||user.name||"عضو سند",
+  bio:existing?.bio||"",city:existing?.city||"",interests:existing?.interests||"",website:existing?.website||"",
+  phone:existing?.phone||"",email:existing?.email||"",kernelUserId:existing?.kernelUserId||"",
+  avatarId:kind==="avatar"?uploadedKey:(existing?.avatarId||""),
+  coverId:kind==="cover"?uploadedKey:(existing?.coverId||""),
+  pinnedPostId:existing?.pinnedPostId||"",createdAt:existing?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString(),
+ };
+ try{
+  if(existing)await kernelUpdate("profiles",existing.$id,data);
+  else {const id=await kernelCreate("profiles",data);await kernelRead<MemberProfile>("profiles",id);}
+ }catch(error){await deletePostImage(uploadedKey).catch(()=>undefined);throw error;}
+ if(oldId&&(oldId.startsWith(user.$id+"/avatar/")||oldId.startsWith(user.$id+"/cover/")))await deletePostImage(oldId).catch(()=>undefined);
  return uploadedKey;
 }
 export async function listMemberPosts(userId:string){
