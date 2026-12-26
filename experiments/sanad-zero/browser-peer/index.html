@@ -11,7 +11,7 @@
 <header><div style="font-size:38px">🤝</div><div><h1>سند — شبكة الأقران</h1><div class="muted">نموذج اتصال مباشر بين المتصفحات</div></div></header>
 <p>هذه مساحة تجريبية منفصلة عن تطبيق سند الأساسي. أنشئ اتصالاً بين جهازين بتبادل رموز الاتصال، ثم أضف منشورات محلية وشاهد مزامنتها مباشرة.</p>
 <div class="card">
-<h2>حالة الاتصال</h2><div id="status" class="status">جارٍ تهيئة التخزين المحلي…</div>
+<h2>حالة الاتصال</h2><div id="status" class="status">جارٍ تهيئة التخزين المحلي…</div><div class="muted">هوية هذا المتصفح: <b id="identity">—</b> · الأقران المتصلون: <b id="peerCount">0</b></div>
 <div class="row"><button id="offerBtn">إنشاء رمز دعوة</button><button id="answerBtn" class="secondary">إنشاء رد على دعوة</button></div>
 <label for="signalIn">الصق رمز الطرف الآخر هنا</label><textarea id="signalIn" spellcheck="false" placeholder="الصق رمز الدعوة أو الرد هنا"></textarea>
 <div class="row"><button id="applyBtn">معالجة الرمز</button><button id="copyBtn" class="secondary">نسخ الرمز الناتج</button></div>
@@ -23,6 +23,6 @@
 <div class="muted">يُحفظ المنشور أولاً على هذا الجهاز. إذا لم يوجد اتصال، يبقى محفوظاً للمزامنة لاحقاً.</div>
 </div>
 <div class="card"><h2>المنشورات المحفوظة على هذا الجهاز</h2><div id="posts"></div></div>
-<div class="card"><h2>حدود النموذج</h2><p class="muted">لا يوجد خادم تطبيق أو قاعدة بيانات مركزية هنا. تبادل رموز الاتصال يدوي، ويُستخدم خادم STUN عام لمحاولة عبور NAT؛ لا يوجد TURN relay مضمّن، لذلك قد يفشل الاتصال في بعض الشبكات. البيانات المخزنة محلياً تبقى على جهازك، وهذا النموذج لا يضمن بقاء نسخة متاحة إذا انقطعت كل الأجهزة الحاملة لها.</p></div>
-<script src="./peer.js"></script>
+<div class="card"><h2>حدود النموذج</h2><p class="muted">لا يوجد خادم تطبيق أو قاعدة بيانات مركزية هنا. تُوقّع كل عملية بهوية Ed25519 محلية، ويُتحقق من التوقيع قبل قبولها. تبادل رموز الاتصال يدوي. لا يستخدم النموذج خادم إشارة أو STUN أو TURN؛ لذلك قد لا ينجح الاتصال عبر بعض أنواع NAT أو الشبكات المقيدة. البيانات المخزنة محلياً تبقى على جهازك، وهذا النموذج لا يضمن بقاء نسخة متاحة إذا انقطعت كل الأجهزة الحاملة لها.</p></div>
+<script type="module" src="./peer-ui.mjs"></script>
 </body></html>
