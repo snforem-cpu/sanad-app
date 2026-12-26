@@ -12,7 +12,7 @@ type TicketRow = SupportTicket & { recipientId: number };
 type MessageRow = SupportMessage & { recipientId: number };
 export async function supportAction<T = unknown>(payload: Record<string, unknown>): Promise<T> {
  const action=String(payload.action||"");
- if(action.startsWith("admin-"))throw new Error("بوابة الإدارة تنتظر نقل صلاحيات الإدارة إلى النواة؛ لم تعد تستخدم Appwrite.");
+ if(action.startsWith("admin-"))throw new Error("بوابة الإدارة تنتظر إعداد صلاحيات المشرف الآمنة في النواة.");
  const user=await kernelCurrentUser();
  const uid=user.$id, now=()=>new Date().toISOString();
  if(action==="support-create"){
