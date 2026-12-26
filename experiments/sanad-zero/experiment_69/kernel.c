@@ -125,7 +125,7 @@ static uint32_t alloc_crash_once=0u;
 typedef struct __attribute__((packed)){uint32_t magic,index,checksum;uint8_t reserved[500];} AllocIntent;
 static uint16_t alloc_intent_sector[256] __attribute__((aligned(4)));
 typedef struct __attribute__((packed)){uint32_t magic,version,generation,data_slot,length,data_checksum,header_checksum;uint8_t reserved[484];} StateMeta;
-static StateMeta state_meta,state_meta_a,state_meta_b;
+static StateMeta state_meta;
 static uint16_t state_sector_a[256] __attribute__((aligned(4))),state_sector_b[256] __attribute__((aligned(4))),state_verify[256] __attribute__((aligned(4)));
 static uint8_t state_data[512] __attribute__((aligned(4)));
 static uint32_t state_active,state_length,alloc_restored_on_boot;
@@ -1179,7 +1179,7 @@ static int state_store(const uint8_t*data,uint32_t length){
  state_meta=*check;state_active=target_meta;state_length=length;return 1;
 }
 static int http_body(const uint8_t*p,uint32_t n,uint32_t*offset,uint32_t*length){
- for(uint32_t i=0;i+3u<n;i++)if(p[i]=='\\r'&&p[i+1u]=='\\n'&&p[i+2u]=='\\r'&&p[i+3u]=='\\n'){*offset=i+4u;*length=n-*offset;return 1;}
+ for(uint32_t i=0;i+3u<n;i++)if(p[i]=='\r'&&p[i+1u]=='\n'&&p[i+2u]=='\r'&&p[i+3u]=='\n'){*offset=i+4u;*length=n-*offset;return 1;}
  return 0;
 }
 
@@ -1205,7 +1205,7 @@ static void rtl_http_route_response(const TcpPeer*peer,uint32_t server_seq,uint3
  else if(route==2u)body=(const uint8_t*)echo;
  else if(route==3u){
   uint32_t offset=0,length=0;expect(http_body(rtl_tcp_payload,peer->payload_len,&offset,&length),"HTTP STATE POST BODY MISSING\\r\\n");
-  expect(length>0u&&length<=512u&&tcp_contains(rtl_tcp_payload+offset,length,"\"user\":\"test-user\"")&&tcp_contains(rtl_tcp_payload+offset,length,"\"city\":\"Omdurman\"),"HTTP STATE POST BODY INVALID\\r\\n");
+  expect(length>0u&&length<=512u&&tcp_contains(rtl_tcp_payload+offset,length,"\"user\":\"test-user\"")&&tcp_contains(rtl_tcp_payload+offset,length,"\"city\":\"Omdurman\""),"HTTP STATE POST BODY INVALID\\r\\n");
   expect(state_store(rtl_tcp_payload+offset,length),"HTTP STATE COPY-ON-WRITE COMMIT FAILED\\r\\n");
   ok("HTTP POST /api/state COMMITTED TO COPY-ON-WRITE DISK STORAGE");
   body=(const uint8_t*)saved;
@@ -1216,9 +1216,9 @@ static void rtl_http_route_response(const TcpPeer*peer,uint32_t server_seq,uint3
  }
  if(route!=4u){while(body[body_len])body_len++;}
  uint8_t response[1024];uint32_t pos=0;
- pos=append_text(response,pos,"HTTP/1.0 200 OK\\r\\nContent-Type: application/json\\r\\nContent-Length: ");
+ pos=append_text(response,pos,"HTTP/1.0 200 OK\r\nContent-Type: application/json\r\nContent-Length: ");
  pos=append_number(response,pos,body_len);
- pos=append_text(response,pos,"\\r\\nConnection: close\\r\\n\\r\\n");
+ pos=append_text(response,pos,"\r\nConnection: close\r\n\r\n");
  for(uint32_t i=0;i<body_len;i++)response[pos++]=body[i];
  expect(rtl_tcp_server_send(peer,server_seq+1u,client_next,0x18u,response,pos),"HTTP ROUTE RESPONSE SEND FAILED\\r\\n");
  expect(rtl_tcp_server_send(peer,server_seq+1u+pos,client_next,0x11u,0,0u),"HTTP ROUTE FIN SEND FAILED\\r\\n");
