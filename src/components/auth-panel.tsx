@@ -2,15 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import type { Models } from "appwrite";
-import { ID } from "appwrite";
 import { ArrowLeft, Eye, EyeOff, HeartHandshake, LockKeyhole, LogOut, Mail, ShieldCheck, UserRound, X } from "lucide-react";
-import { appwriteAccount } from "@/lib/appwrite";
-import { ensureKernelSession, kernelLogout, getKernelToken } from "@/lib/sanad-kernel-client";
+import { kernelCurrentUser, kernelLoginWithEmail, kernelRegisterWithEmail, kernelLogout, getKernelToken } from "@/lib/sanad-kernel-client";
+import type { KernelIdentity } from "@/lib/sanad-kernel-client";
 import { getMemberProfile, saveMemberProfile } from "@/lib/social";
 
 export default function AuthPanel() {
-  const [user, setUser] = useState<Models.User<Models.Preferences> | null>(null);
+  const [user, setUser] = useState<KernelIdentity | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -40,13 +38,9 @@ export default function AuthPanel() {
 
   useEffect(() => {
     let mounted = true;
-    appwriteAccount.get()
-      .then((currentUser) => {
-        if (mounted) setUser(currentUser);
-      })
-      .catch(() => {
-        if (mounted) setUser(null);
-      });
+    kernelCurrentUser()
+      .then((currentUser) => { if (mounted) setUser(currentUser); })
+      .catch(() => { if (mounted) setUser(null); });
     return () => { mounted = false; };
   }, []);
 
@@ -72,17 +66,9 @@ export default function AuthPanel() {
     setBusy(true);
     setMessage("");
     try {
-      if (mode === "signup") {
-        await appwriteAccount.create({
-          userId: ID.unique(),
-          email: email.trim(),
-          password,
-          name: displayName.trim() || "عضو سند",
-        });
-      }
-      await appwriteAccount.createEmailPasswordSession({ email: email.trim(), password });
-      const currentUser = await appwriteAccount.get();
-      const kernelUser = await ensureKernelSession(currentUser.$id, password);
+      const currentUser = mode === "signup"
+        ? await kernelRegisterWithEmail(email.trim(), password, displayName.trim() || "عضو سند")
+        : await kernelLoginWithEmail(email.trim(), password);
       const existing = await getMemberProfile(currentUser.$id);
       await saveMemberProfile({
         username: existing?.username,
@@ -92,8 +78,8 @@ export default function AuthPanel() {
         interests: existing?.interests || "",
         website: existing?.website || "",
         phone: existing?.phone || "",
-        email: existing?.email || "",
-        kernelUserId: String(kernelUser.user_id),
+        email: currentUser.email,
+        kernelUserId: String(currentUser.user_id),
       });
       setUser(currentUser);
       window.dispatchEvent(new Event("sanad-auth-changed"));
@@ -112,7 +98,6 @@ export default function AuthPanel() {
     setBusy(true);
     try {
       await kernelLogout().catch(() => {});
-      await appwriteAccount.deleteSession({ sessionId: "current" });
       setUser(null);
       window.dispatchEvent(new Event("sanad-auth-changed"));
       setMessage("تم تسجيل الخروج.");
