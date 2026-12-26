@@ -38,7 +38,7 @@ jobs:
           set -e
           grep -Fq "Verify return code: 0 (ok)" /tmp/appwrite-chain.log
           python3 - <<'PY'
-          import re, subprocess
+          import re, subprocess, socket
           host="fra.cloud.appwrite.io"
           log=open("/tmp/appwrite-chain.log",encoding="utf-8",errors="replace").read()
           certs=re.findall(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----",log,re.S)
