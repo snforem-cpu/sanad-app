@@ -2,7 +2,7 @@
 #include <stdint.h>
 #include <stdarg.h>
 
-#define TLS_ARENA_BYTES (512u * 1024u)
+#define TLS_ARENA_BYTES (2u * 1024u * 1024u)
 #define TLS_ALIGN 16u
 
 typedef struct tls_block {
