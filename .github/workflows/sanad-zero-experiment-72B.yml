@@ -26,11 +26,26 @@ jobs:
           git -C /tmp/mbedtls checkout --detach c765c831e5c2a0971410692f92f7a81d6ec65ec2
           git -C /tmp/mbedtls submodule update --init --depth 1
           test "$(git -C /tmp/mbedtls rev-parse HEAD)" = "c765c831e5c2a0971410692f92f7a81d6ec65ec2"
+          cat > /tmp/mbedtls/include/mbedtls/sanad_mbedtls_config.h <<'EOF'
+          #include "mbedtls_config.h"
+          /* SANAD Zero freestanding platform profile. */
+          #undef MBEDTLS_NET_C
+          #undef MBEDTLS_FS_IO
+          #undef MBEDTLS_DEBUG_C
+          #undef MBEDTLS_HAVE_TIME
+          #undef MBEDTLS_HAVE_TIME_DATE
+          #undef MBEDTLS_ENTROPY_NV_SEED
+          #define MBEDTLS_PLATFORM_NO_STD_FUNCTIONS
+          #define MBEDTLS_PLATFORM_MEMORY
+          #define MBEDTLS_PLATFORM_CALLOC_MACRO sanad_tls_calloc
+          #define MBEDTLS_PLATFORM_FREE_MACRO sanad_tls_free
+          EOF
           cmake -S /tmp/mbedtls -B /tmp/mbedtls-build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=gcc \
-            -DCMAKE_C_FLAGS="-m32 -O2 -ffreestanding -fno-pic -fno-stack-protector" \
+            -DCMAKE_C_FLAGS="-m32 -O2 -ffreestanding -fno-builtin -fno-pic -fno-stack-protector" \
             -DCMAKE_EXE_LINKER_FLAGS="-m32" \
+            -DMBEDTLS_CONFIG_FILE=/tmp/mbedtls/include/mbedtls/sanad_mbedtls_config.h \
             -DUSE_SHARED_MBEDTLS_LIBRARY=OFF \
             -DUSE_STATIC_MBEDTLS_LIBRARY=ON \
             -DENABLE_TESTING=OFF \
