@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 const base = process.env.SANAD_WORKER_API_BASE || "https://sanad-api.snforem.workers.dev";
+const origin = "https://snforem-cpu.github.io";
 const suffix = Date.now().toString(36).replace(/[^a-z0-9]/g, "");
 const email = "sanad-live-browser-" + suffix + "@example.com";
 const password = "Sanad-worker-smoke-" + suffix + "-pass";
@@ -9,7 +10,7 @@ let shadowPostId = "";
 let failure = null;
 
 async function call(path, { method = "GET", body, auth = true, headers = {} } = {}) {
-  const requestHeaders = { ...headers };
+  const requestHeaders = { Origin: origin, ...headers };
   if (auth && token) requestHeaders.Authorization = "Bearer " + token;
   if (body !== undefined) requestHeaders["Content-Type"] = "application/json";
   const response = await fetch(base + path, {
@@ -44,9 +45,13 @@ try {
     body: { purpose: "post", contentType: "image/png", sizeBytes: png.byteLength },
   });
   assert.ok(intent.intentId && intent.uploadUrl);
+  const preflight = await fetch(intent.uploadUrl, { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Method": "PUT", "Access-Control-Request-Headers": "authorization,content-type" } });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("access-control-allow-origin"), origin);
+  console.log("WORKER_PAGES_CORS_PREFLIGHT: PASS");
   const uploaded = await fetch(intent.uploadUrl, {
     method: "PUT",
-    headers: { Authorization: "Bearer " + token, "Content-Type": "image/png" },
+    headers: { Origin: origin, Authorization: "Bearer " + token, "Content-Type": "image/png" },
     body: png,
   });
   const uploadText = await uploaded.text();
