@@ -1561,7 +1561,7 @@ static void rtl_sanad_api_server(void){
  ok("SANAD API LISTENER INITIALIZED ON PORT 8080");say("SANAD API SERVER READY\r\n");
  for(;;){
   TcpPeer peer;uint32_t server_seq=0,client_next=0,request_len=0;
-  uint8_t request[4096];for(uint32_t i=0;i<sizeof(request);i++)request[i]=0;
+  static uint8_t request[4096];for(uint32_t i=0;i<sizeof(request);i++)request[i]=0;
   expect(api_http_receive(&peer,&server_seq,&client_next,request,&request_len),"SANAD API REQUEST ASSEMBLY FAILED\r\n");
   ok("SANAD HTTP TCP REQUEST RECEIVED");
   uint32_t header_end=api_find_header_end(request,request_len),status=200u,body_len=0;
