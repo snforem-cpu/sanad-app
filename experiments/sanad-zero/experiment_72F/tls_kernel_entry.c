@@ -4,6 +4,8 @@ int sanad_tls_init_probe(void);
 static inline void outb(unsigned short p,unsigned char v){__asm__ volatile("outb %0,%1"::"a"(v),"Nd"(p));}
 static inline unsigned char inb(unsigned short p){unsigned char v;__asm__ volatile("inb %1,%0":"=a"(v):"Nd"(p));return v;}
 static void say(const char *s){while(*s){while(!(inb(COM+5)&32)){}outb(COM,*s++);}}
+static void say_hex(unsigned int value){static const char h[]="0123456789ABCDEF";for(int i=7;i>=0;i--)say_digit(h[(value>>(i*4))&15u]);}
+static void say_digit(char c){while(!(inb(COM+5)&32)){}outb(COM,c);}
 static void say_hex(unsigned int v){
     static const char digits[]="0123456789ABCDEF";
     say(" rc=0x");
