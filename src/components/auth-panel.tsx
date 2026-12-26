@@ -83,8 +83,8 @@ export default function AuthPanel() {
       await appwriteAccount.createEmailPasswordSession({ email: email.trim(), password });
       const currentUser = await appwriteAccount.get();
       const kernelUser = await ensureKernelSession(currentUser.$id, password);
-      setUser(currentUser);
-      void getMemberProfile(currentUser.$id).then(existing => saveMemberProfile({
+      const existing = await getMemberProfile(currentUser.$id);
+      await saveMemberProfile({
         username: existing?.username,
         displayName: existing?.displayName || currentUser.name || "عضو سند",
         bio: existing?.bio || "",
@@ -94,7 +94,8 @@ export default function AuthPanel() {
         phone: existing?.phone || "",
         email: existing?.email || "",
         kernelUserId: String(kernelUser.user_id),
-      })).catch(() => {});
+      });
+      setUser(currentUser);
       window.dispatchEvent(new Event("sanad-auth-changed"));
       setMessage(mode === "signup" ? "تم إنشاء حسابك وتسجيل الدخول بنجاح." : "تم تسجيل الدخول بنجاح.");
       setPassword("");
@@ -124,7 +125,8 @@ export default function AuthPanel() {
 
   if (user) {
     return <div className="flex items-center gap-2">
-      <button type="button" onClick={signOut} disabled={busy} title="تسجيل الخروج" className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 text-[11px] font-extrabold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50 sm:px-3 sm:text-xs"><LogOut size={15}/><span>{busy ? "جارٍ الخروج..." : "تسجيل الخروج"}</span></button>
+      {!getKernelToken() && <span className="max-w-44 text-[10px] font-semibold text-amber-700">أعد تسجيل الدخول لربط حسابك بنواة سند.</span>}
+      <button type="button" onClick={signOut} disabled={busy} title="تسجيل الخروج" className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] font-extrabold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50 sm:px-3 sm:text-xs"><LogOut size={15}/><span>{busy ? "جارٍ الخروج..." : "تسجيل الخروج"}</span></button>
     </div>;
   }
 
