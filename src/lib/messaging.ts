@@ -1,7 +1,7 @@
 import type { Models } from "appwrite";
 import { Permission, Query, Role, TablesDB } from "appwrite";
 import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
-import { kernelCreate, kernelList } from "@/lib/sanad-kernel-client";
+import { kernelCreate, kernelList, kernelRead } from "@/lib/sanad-kernel-client";
 import { getMemberProfile } from "@/lib/social";
 
 const db = new TablesDB(appwriteClient);
