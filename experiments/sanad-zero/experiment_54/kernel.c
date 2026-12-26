@@ -735,12 +735,15 @@ static void ring3_test(void){
 }
 
 static int dir_has_entry(const DirMeta*d,const char*name,uint32_t file_id){
+ char expected[16];for(uint32_t j=0;j<16u;j++)expected[j]=0;
+ for(uint32_t j=0;j<15u&&name[j];j++)expected[j]=name[j];
  for(uint32_t i=0;i<d->count;i++){
-  int same=1;for(uint32_t j=0;j<16u;j++)if(d->entries[i].name[j]!=name[j])same=0;
+  int same=1;for(uint32_t j=0;j<16u;j++)if(d->entries[i].name[j]!=expected[j])same=0;
   if(same&&d->entries[i].file_id==file_id&&d->entries[i].flags==1u)return 1;
  }
  return 0;
 }
+
 void kernel_main(void){
  outb(COM+1,0);outb(COM+3,0x80);outb(COM,3);outb(COM+1,0);outb(COM+3,3);outb(COM+2,0xC7);outb(COM+4,0x0B);
  say("SANAD EXPERIMENT 54: COLD-BOOT DIRECTORY RECOVERY\r\n");
