@@ -11,8 +11,8 @@ try {
   const page = await context.newPage();
   const browserErrors = [];
   page.on("pageerror", error => browserErrors.push(error.message));
-  await page.goto("http://127.0.0.1:3000/kernel-bridge", { waitUntil: "networkidle", timeout: 30000 });
-  await page.waitForTimeout(1500);
+  await page.goto("http://127.0.0.1:3000/kernel-bridge", { waitUntil: "domcontentloaded", timeout: 30000 });
+  await page.waitForTimeout(2500);
   await page.fill("#kernel-username", "browser-test-appwrite-user");
   await page.fill("#kernel-password", "a-long-secure-passphrase");
   if (mode === "create") {
