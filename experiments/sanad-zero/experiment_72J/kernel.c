@@ -1403,6 +1403,7 @@ static uint32_t api_like_count(uint32_t target_id){
      api_json_u32(payload,length,"target_id",&target)&&target==target_id)count++;
  }return count;
 }
+static int api_like_exists(uint32_t target_id,uint32_t actor_id){for(uint32_t i=1u;i<=api_meta.count;i++)if(api_like_match(i,target_id,actor_id))return 1;return 0;}
 static int api_hex_value(uint8_t c){
  if(c>='0'&&c<='9')return c-'0';
  if(c>='a'&&c<='f')return c-'a'+10;
@@ -1588,7 +1589,7 @@ static void rtl_sanad_api_server(void){
    uint8_t target_record[484];uint32_t target_length=0u;
    if(!user){status=401u;static const uint8_t unauthorized[]="{\"error\":\"unauthorized\"}";body_len=sizeof(unauthorized)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=unauthorized[j];}
    else if(!id||!api_prefix(request+i,request_len-i,"/like ")||!api_post_read(id,target_record,sizeof(target_record),&target_length)){status=404u;body_len=sizeof(not_found)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=not_found[j];}
-   else if(api_like_match(1u, id, user)){status=409u;static const uint8_t duplicate[]="{\"error\":\"already_liked\"}";body_len=sizeof(duplicate)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=duplicate[j];}
+   else if(api_like_exists(id,user)){status=409u;static const uint8_t duplicate[]="{\"error\":\"already_liked\"}";body_len=sizeof(duplicate)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=duplicate[j];}
    else{uint8_t like_payload[128];uint32_t p=0u;p=api_append_text(like_payload,p,sizeof(like_payload),"{\"type\":\"like\",\"target_id\":");p=api_append_u32(like_payload,p,sizeof(like_payload),id);p=api_append_text(like_payload,p,sizeof(like_payload),",\"actor_id\":");p=api_append_u32(like_payload,p,sizeof(like_payload),user);p=api_append_text(like_payload,p,sizeof(like_payload),"}");
     if(!api_post_create(like_payload,p,user,0)){status=507u;body_len=sizeof(bad_request)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=bad_request[j];}
     else{status=201u;static const uint8_t liked[]="{\"ok\":true}";body_len=sizeof(liked)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=liked[j];ok("SANAD POST LIKE STORED ON ATA");}
@@ -1609,8 +1610,10 @@ static void rtl_sanad_api_server(void){
    }
   }else if(api_prefix(request,request_len,"GET /v1/posts/")){
    uint32_t i=14u;id=0u;while(i<request_len&&request[i]>='0'&&request[i]<='9'){uint32_t d=(uint32_t)(request[i++]-'0');if(id>(0xFFFFFFFFu-d)/10u){id=0u;break;}id=id*10u+d;}
-   if(!id||!api_prefix(request+i,request_len-i,"/likes ")){status=404u;body_len=sizeof(not_found)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=not_found[j];}
-   else{uint32_t count=api_like_count(id),p=0u;static const char prefix[]="{\"ok\":true,\"post_id\":";for(uint32_t j=0;j<sizeof(prefix)-1u;j++)body[p++]=(uint8_t)prefix[j];p=api_append_u32(body,p,sizeof(body),id);p=api_append_text(body,p,sizeof(body),",\"likes\":");p=api_append_u32(body,p,sizeof(body),count);body[p++]='}';body_len=p;status=200u;ok("SANAD POST LIKE COUNT READ FROM ATA");}
+   if(!id){status=404u;body_len=sizeof(not_found)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=not_found[j];}
+   else if(api_prefix(request+i,request_len-i,"/likes ")){uint32_t count=api_like_count(id),p=0u;static const char prefix[]="{\"ok\":true,\"post_id\":";for(uint32_t j=0;j<sizeof(prefix)-1u;j++)body[p++]=(uint8_t)prefix[j];p=api_append_u32(body,p,sizeof(body),id);p=api_append_text(body,p,sizeof(body),",\"likes\":");p=api_append_u32(body,p,sizeof(body),count);body[p++]='}';body_len=p;status=200u;ok("SANAD POST LIKE COUNT READ FROM ATA");}
+   else if(!api_post_read(id,body,sizeof(body),&body_len)){status=404u;body_len=sizeof(not_found)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=not_found[j];}
+   else{status=200u;ok("SANAD API POST READ FROM ATA");}
   }else if(api_prefix(request,request_len,"GET /v1/messages/")){
    uint32_t user=api_authenticated_user(request,header_end),i=17u;id=0u;
    while(i<request_len&&request[i]>='0'&&request[i]<='9'){uint32_t d=(uint32_t)(request[i++]-'0');if(id>(0xFFFFFFFFu-d)/10u){id=0u;break;}id=id*10u+d;}
