@@ -174,7 +174,7 @@ jobs:
           kill "$QPID" 2>/dev/null || true
           wait "$QPID" 2>/dev/null || true
           cat /tmp/sanad72i.log
-          grep -Fq "SANAD APPWRITE HTTPS API RESPONSE: PASS HTTP " /tmp/sanad72i.log
+          grep -Eq "SANAD APPWRITE HTTPS API RESPONSE: PASS HTTP (401|403)" /tmp/sanad72i.log
           echo "EXPERIMENT 72I PUBLIC APPWRITE HTTPS API PROBE: PASS"
       - name: Preserve Appwrite TLS diagnostics
         if: always()
