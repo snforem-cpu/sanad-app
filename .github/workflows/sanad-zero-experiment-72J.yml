@@ -1,6 +1,13 @@
 name: SANAD Zero Experiment 72J - kernel API with persistent identity and sessions
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "experiments/sanad-zero/experiment_72J/**"
+      - "experiments/sanad-zero/experiment_72K/**"
+      - "experiments/sanad-zero/experiment_72L/**"
+      - "experiments/sanad-zero/experiment_73/**"
+      - ".github/workflows/sanad-zero-experiment-72J.yml"
   push:
     paths:
       - "experiments/sanad-zero/experiment_72J/**"
