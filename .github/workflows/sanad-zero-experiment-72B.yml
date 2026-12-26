@@ -29,6 +29,8 @@ jobs:
           cat > /tmp/mbedtls/include/mbedtls/sanad_mbedtls_config.h <<'EOF'
           #include <stddef.h>
           #include <stdint.h>
+          void *sanad_tls_calloc(size_t count, size_t size);
+          void sanad_tls_free(void *ptr);
           #include "mbedtls_config.h"
           /* SANAD Zero freestanding platform profile. */
           #undef MBEDTLS_NET_C
