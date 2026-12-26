@@ -19,3 +19,5 @@ jobs:
         run: /tmp/sanad-block-device-test
       - name: Run expandable fabric tests
         run: /tmp/sanad-block-fabric-test
+      - name: Run persistent object store tests
+        run: /tmp/sanad-object-store-test
