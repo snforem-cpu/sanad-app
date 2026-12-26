@@ -23,7 +23,7 @@ jobs:
           cmake --build /tmp/mbedtls-build --parallel 2
       - name: Compile and run identity security tests
         run: |
-          set -eu
+          set -euo pipefail
           crypto="$(find /tmp/mbedtls-build -name libmbedcrypto.a -print -quit)"
           test -n "$crypto"
           cd experiments/sanad-zero/experiment_72K
