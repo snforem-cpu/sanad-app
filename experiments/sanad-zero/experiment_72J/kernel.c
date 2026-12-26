@@ -66,7 +66,8 @@ static inline uint32_t inl(uint16_t p){uint32_t v;__asm__ volatile("inl %1,%0":"
 static void say(const char*s){while(*s){while(!(inb(COM+5)&32)){}outb(COM,*s++);}}
 static void die(const char*s){say(s);for(;;)__asm__ volatile("cli;hlt");}
 static void expect(int ok,const char*s){if(!ok)die(s);}
-static void ok(const char*s){say(s);say(": PASS\r\n");}
+static void ok(const char*s){say(s);say(": PASS\r
+");}
 static void say_hex(uint32_t v){static const char h[]="0123456789ABCDEF";for(int i=7;i>=0;i--)outb(COM,(uint8_t)h[(v>>(i*4))&15u]);}
 static void zero(void*p){uint8_t*b=p;for(uint32_t i=0;i<PAGE;i++)b[i]=0;}
 
@@ -189,13 +190,15 @@ static int ata_sector(uint32_t lba,uint16_t*buffer,int wr){
 static int domain_block_read(void *ctx,uint64_t lba,uint32_t count,void *buffer){
  (void)ctx;if(lba>=DOMAIN_ATA_SECTORS||(uint64_t)count>DOMAIN_ATA_SECTORS-lba)return -1;
  uint8_t *p=(uint8_t*)buffer;
- for(uint32_t i=0;i<count;i++)if(!ata_sector(DOMAIN_ATA_BASE+(uint32_t)lba+i,(uint16_t*)(p+i*512u),0)){say("DOMAIN ATA READ FAILED LBA ");say_hex(DOMAIN_ATA_BASE+(uint32_t)lba+i);say("\\r\\n");return -2;}
+ for(uint32_t i=0;i<count;i++)if(!ata_sector(DOMAIN_ATA_BASE+(uint32_t)lba+i,(uint16_t*)(p+i*512u),0)){say("DOMAIN ATA READ FAILED LBA ");say_hex(DOMAIN_ATA_BASE+(uint32_t)lba+i);say("\\r\
+");return -2;}
  return 0;
 }
 static int domain_block_write(void *ctx,uint64_t lba,uint32_t count,const void *buffer){
  (void)ctx;if(lba>=DOMAIN_ATA_SECTORS||(uint64_t)count>DOMAIN_ATA_SECTORS-lba)return -1;
  const uint8_t *p=(const uint8_t*)buffer;
- for(uint32_t i=0;i<count;i++)if(!ata_sector(DOMAIN_ATA_BASE+(uint32_t)lba+i,(uint16_t*)(uintptr_t)(p+i*512u),1)){say("DOMAIN ATA WRITE FAILED LBA ");say_hex(DOMAIN_ATA_BASE+(uint32_t)lba+i);say("\\r\\n");return -2;}
+ for(uint32_t i=0;i<count;i++)if(!ata_sector(DOMAIN_ATA_BASE+(uint32_t)lba+i,(uint16_t*)(uintptr_t)(p+i*512u),1)){say("DOMAIN ATA WRITE FAILED LBA ");say_hex(DOMAIN_ATA_BASE+(uint32_t)lba+i);say("\\r\
+");return -2;}
  return 0;
 }
 static int domain_block_flush(void *ctx){(void)ctx;return 0;}
@@ -248,7 +251,8 @@ static int api_domain_public_get(const char *method,const char *path){
  if(!api_text_eq(method,"GET"))return 0;
  return strncmp(path,"/v1/profiles",12u)==0||strncmp(path,"/v1/posts",9u)==0||
         strncmp(path,"/v1/comments",12u)==0||strncmp(path,"/v1/answers",11u)==0||
-        strncmp(path,"/v1/reactions",13u)==0||strncmp(path,"/v1/listings",12u)==0||\n        strncmp(path,"/v1/reviews",11u)==0||strncmp(path,"/v1/presence",12u)==0;
+        strncmp(path,"/v1/reactions",13u)==0||strncmp(path,"/v1/listings",12u)==0||
+        strncmp(path,"/v1/reviews",11u)==0||strncmp(path,"/v1/presence",12u)==0;
 }
 static int api_identity_read_sector(void *ctx,uint32_t lba,uint8_t out[512]){
  (void)ctx;uint16_t words[256] __attribute__((aligned(4)));
@@ -377,9 +381,11 @@ static int swap_release_slot(uint32_t index){
 
 static int evict_one(uint32_t keep){
  for(uint32_t n=0;n<TEST_PAGES;n++){uint32_t i=(victim_cursor+n)%TEST_PAGES;if(i==keep||pages[i].state!=1u)continue;
-  if(!swap_page_out(i))die("SWAP OUT ATA WRITE FAILED\r\n");
+  if(!swap_page_out(i))die("SWAP OUT ATA WRITE FAILED\r
+");
   uint32_t*pt=page_table();uint32_t idx=((TEST_BASE+i*PAGE)>>12)&1023u;uint32_t*frame=(uint32_t*)(uintptr_t)(pt[idx]&~0xFFFu);pt[idx]=0;uint32_t va=TEST_BASE+i*PAGE;__asm__ volatile("invlpg (%0)"::"r"(va):"memory");
-  if(!free_frame(frame))die("EVICTED FRAME FREE FAILED\r\n");
+  if(!free_frame(frame))die("EVICTED FRAME FREE FAILED\r
+");
   pages[i].state=2;
   pages[i].frame=0;
   resident_count--;
@@ -405,82 +411,120 @@ void page_fault_handler(uint32_t address,uint32_t error,uint32_t*saved_eip){
   }
  }
  if(expect_user_fault&&(error&7u)==7u&&address==(uint32_t)(uintptr_t)&user_protected_word){
-  say("EXPECTED USER PAGE FAULT CAUGHT\\r\\n");user_fault_seen=1u;expect_user_fault=0u;*saved_eip=(uint32_t)(uintptr_t)user_fault_resume;return;
+  say("EXPECTED USER PAGE FAULT CAUGHT\\r\
+");user_fault_seen=1u;expect_user_fault=0u;*saved_eip=(uint32_t)(uintptr_t)user_fault_resume;return;
  }
- if(error&1u)die("UNEXPECTED PRESENT-PAGE FAULT\r\n");
- if(address<TEST_BASE||address>=TEST_BASE+TEST_PAGES*PAGE)die("PAGE FAULT OUTSIDE SWAP TEST REGION\r\n");
- uint32_t index=(address-TEST_BASE)/PAGE;if(pages[index].state==1u)die("RESIDENT PAGE FAULT STATE CORRUPTION\r\n");
- if(resident_count>=RESIDENT_LIMIT&&!evict_one(index))die("NO SWAPPABLE VICTIM FOUND\r\n");
- uint32_t*frame=alloc_frame();if(!frame)die("SWAP FRAME ALLOCATION FAILED\r\n");
- if(pages[index].state==2u){if(!swap_page_in(index,frame))die("SWAP IN ATA READ FAILED\r\n");if(!swap_release_slot(index))die("SWAP SLOT RELEASE COMMIT FAILED\r\n");swap_ins++;}
+ if(error&1u)die("UNEXPECTED PRESENT-PAGE FAULT\r
+");
+ if(address<TEST_BASE||address>=TEST_BASE+TEST_PAGES*PAGE)die("PAGE FAULT OUTSIDE SWAP TEST REGION\r
+");
+ uint32_t index=(address-TEST_BASE)/PAGE;if(pages[index].state==1u)die("RESIDENT PAGE FAULT STATE CORRUPTION\r
+");
+ if(resident_count>=RESIDENT_LIMIT&&!evict_one(index))die("NO SWAPPABLE VICTIM FOUND\r
+");
+ uint32_t*frame=alloc_frame();if(!frame)die("SWAP FRAME ALLOCATION FAILED\r
+");
+ if(pages[index].state==2u){if(!swap_page_in(index,frame))die("SWAP IN ATA READ FAILED\r
+");if(!swap_release_slot(index))die("SWAP SLOT RELEASE COMMIT FAILED\r
+");swap_ins++;}
  uint32_t pde=TEST_BASE>>22;if(!(page_directory[pde]&PTE_P))page_directory[pde]=phys(demand_table)|PTE_P|PTE_W;
  uint32_t*pt=page_table();
- uint32_t pte=((TEST_BASE+index*PAGE)>>12)&1023u;if(pt[pte]&PTE_P)die("SWAP PAGE TABLE ENTRY ALREADY PRESENT\r\n");
+ uint32_t pte=((TEST_BASE+index*PAGE)>>12)&1023u;if(pt[pte]&PTE_P)die("SWAP PAGE TABLE ENTRY ALREADY PRESENT\r
+");
  pt[pte]=phys(frame)|PTE_P|PTE_W;__asm__ volatile("invlpg (%0)"::"r"(TEST_BASE+index*PAGE):"memory");
  pages[index].state=1;pages[index].frame=phys(frame);resident_count++;page_faults++;
 }
 static uint32_t page_checksum(const uint8_t*p){uint32_t h=2166136261u;for(uint32_t i=0;i<PAGE;i++){h^=p[i];h*=16777619u;}return h;}
 static uint32_t value_for(uint32_t i){return 0x53410000u|(i*0x101u+0x37u);}
 static void swap_corruption_test(void){
- expect(pages[1].state==2u,"CORRUPTION TEST REQUIRES SWAPPED PAGE ONE\\r\\n");
+ expect(pages[1].state==2u,"CORRUPTION TEST REQUIRES SWAPPED PAGE ONE\\r\
+");
  uint16_t saved[256],probe[256];
  uint32_t test_index=1u;uint32_t lba=SWAP_LBA_BASE+test_index*SECTORS_PER_PAGE;
- expect(ata_sector(lba,saved,0),"CORRUPTION TEST INITIAL READ FAILED\\r\\n");
+ expect(ata_sector(lba,saved,0),"CORRUPTION TEST INITIAL READ FAILED\\r\
+");
  for(uint32_t i=0;i<256;i++){probe[i]=saved[i];}
  probe[19]^=0x0040u;
- expect(ata_sector(lba,probe,1),"CORRUPTION TEST INJECTION WRITE FAILED\\r\\n");
- uint32_t*tmp=alloc_frame();expect(tmp!=0,"CORRUPTION TEST FRAME ALLOCATION FAILED\\r\\n");
- expect(!swap_page_in(test_index,tmp),"CORRUPTED SWAP PAGE WAS ACCEPTED\\r\\n");
- expect(ata_sector(lba,saved,1),"CORRUPTION TEST RESTORE WRITE FAILED\\r\\n");
- expect(swap_page_in(test_index,tmp),"VALID SWAP PAGE REJECTED AFTER REPAIR\\r\\n");
- expect(((uint32_t*)tmp)[0]==value_for(test_index)&&((uint32_t*)tmp)[1023]==~value_for(test_index),"REPAIRED SWAP DATA MISMATCH\\r\\n");
- expect(free_frame(tmp),"CORRUPTION TEST FRAME FREE FAILED\\r\\n");
+ expect(ata_sector(lba,probe,1),"CORRUPTION TEST INJECTION WRITE FAILED\\r\
+");
+ uint32_t*tmp=alloc_frame();expect(tmp!=0,"CORRUPTION TEST FRAME ALLOCATION FAILED\\r\
+");
+ expect(!swap_page_in(test_index,tmp),"CORRUPTED SWAP PAGE WAS ACCEPTED\\r\
+");
+ expect(ata_sector(lba,saved,1),"CORRUPTION TEST RESTORE WRITE FAILED\\r\
+");
+ expect(swap_page_in(test_index,tmp),"VALID SWAP PAGE REJECTED AFTER REPAIR\\r\
+");
+ expect(((uint32_t*)tmp)[0]==value_for(test_index)&&((uint32_t*)tmp)[1023]==~value_for(test_index),"REPAIRED SWAP DATA MISMATCH\\r\
+");
+ expect(free_frame(tmp),"CORRUPTION TEST FRAME FREE FAILED\\r\
+");
  ok("SWAP CHECKSUM DETECTS DISK CORRUPTION AND ACCEPTS REPAIRED PAGE");
 }
 static void metadata_recovery_test(void){
- expect(pages[1].state==2u&&(swap_meta.valid_mask&(1u<<1)),"METADATA TEST REQUIRES SWAPPED PAGE ONE\\r\\n");
+ expect(pages[1].state==2u&&(swap_meta.valid_mask&(1u<<1)),"METADATA TEST REQUIRES SWAPPED PAGE ONE\\r\
+");
  uint32_t old_active=meta_active,old_generation=swap_meta.generation,old_checksum=swap_meta.checksums[1];
- expect(ata_sector(SWAP_META_LBA+old_active,meta_backup,0),"METADATA BACKUP READ FAILED\\r\\n");
+ expect(ata_sector(SWAP_META_LBA+old_active,meta_backup,0),"METADATA BACKUP READ FAILED\\r\
+");
  for(uint32_t i=0;i<256;i++)meta_sector[i]=meta_backup[i];
  meta_sector[11]^=0x0001u;
- expect(ata_sector(SWAP_META_LBA+old_active,meta_sector,1),"METADATA CORRUPTION WRITE FAILED\\r\\n");
+ expect(ata_sector(SWAP_META_LBA+old_active,meta_sector,1),"METADATA CORRUPTION WRITE FAILED\\r\
+");
  swap_meta.magic=0;
- expect(metadata_load(),"REDUNDANT METADATA FALLBACK FAILED\\r\\n");
- expect(meta_active!=(old_active)&&swap_meta.generation<old_generation,"METADATA DID NOT SELECT PREVIOUS VALID GENERATION\\r\\n");
- expect((swap_meta.valid_mask&(1u<<1))&&swap_meta.checksums[1]==old_checksum,"FALLBACK METADATA LOST SWAP PAGE ONE\\r\\n");
- expect(ata_sector(SWAP_META_LBA+old_active,meta_backup,1),"METADATA COPY REPAIR WRITE FAILED\\r\\n");
+ expect(metadata_load(),"REDUNDANT METADATA FALLBACK FAILED\\r\
+");
+ expect(meta_active!=(old_active)&&swap_meta.generation<old_generation,"METADATA DID NOT SELECT PREVIOUS VALID GENERATION\\r\
+");
+ expect((swap_meta.valid_mask&(1u<<1))&&swap_meta.checksums[1]==old_checksum,"FALLBACK METADATA LOST SWAP PAGE ONE\\r\
+");
+ expect(ata_sector(SWAP_META_LBA+old_active,meta_backup,1),"METADATA COPY REPAIR WRITE FAILED\\r\
+");
  swap_meta.magic=0;
- expect(metadata_load(),"LATEST METADATA RELOAD FAILED\\r\\n");
- expect(meta_active==old_active&&swap_meta.generation==old_generation&&swap_meta.checksums[1]==old_checksum,"LATEST METADATA GENERATION NOT RESTORED\\r\\n");
+ expect(metadata_load(),"LATEST METADATA RELOAD FAILED\\r\
+");
+ expect(meta_active==old_active&&swap_meta.generation==old_generation&&swap_meta.checksums[1]==old_checksum,"LATEST METADATA GENERATION NOT RESTORED\\r\
+");
  ok("DUAL-COPY SWAP METADATA RECOVERY AFTER CORRUPTION");
 }
 
 static void simulated_restart_recovery_test(void){
  for(uint32_t i=0;i<TEST_PAGES;i++){
   if(pages[i].state==1u){
-   if(!swap_page_out(i))die("RESTART PREPARATION SWAP WRITE FAILED\\r\\n");
+   if(!swap_page_out(i))die("RESTART PREPARATION SWAP WRITE FAILED\\r\
+");
    uint32_t*pt=page_table();uint32_t idx=((TEST_BASE+i*PAGE)>>12)&1023u;
    uint32_t*frame=(uint32_t*)(uintptr_t)(pt[idx]&~0xFFFu);pt[idx]=0;
    uint32_t va=TEST_BASE+i*PAGE;__asm__ volatile("invlpg (%0)"::"r"(va):"memory");
-   if(!free_frame(frame))die("RESTART PREPARATION FRAME FREE FAILED\\r\\n");
+   if(!free_frame(frame))die("RESTART PREPARATION FRAME FREE FAILED\\r\
+");
    pages[i].state=2;pages[i].frame=0;resident_count--;
   }
  }
  uint32_t generation=swap_meta.generation,before=frame_used;
  for(uint32_t i=0;i<TEST_PAGES;i++)pages[i].checksum=0;
  swap_meta.magic=0;swap_meta.generation=0;swap_meta.valid_mask=0;
- expect(metadata_load(),"RESTART METADATA RELOAD FAILED\\r\\n");
- expect(swap_meta.generation==generation,"RESTART METADATA GENERATION CHANGED\\r\\n");
+ expect(metadata_load(),"RESTART METADATA RELOAD FAILED\\r\
+");
+ expect(swap_meta.generation==generation,"RESTART METADATA GENERATION CHANGED\\r\
+");
  for(uint32_t i=0;i<TEST_PAGES;i++){
-  expect((swap_meta.valid_mask&(1u<<i))!=0,"RESTART SWAP SLOT MISSING\\r\\n");
+  expect((swap_meta.valid_mask&(1u<<i))!=0,"RESTART SWAP SLOT MISSING\\r\
+");
   pages[i].checksum=swap_meta.checksums[i];
-  uint32_t*frame=alloc_frame();expect(frame!=0,"RESTART RECOVERY FRAME ALLOCATION FAILED\\r\\n");
-  expect(swap_page_in(i,frame),"RESTART SWAP PAGE RECOVERY FAILED\\r\\n");
-  expect(((uint32_t*)frame)[0]==value_for(i)&&((uint32_t*)frame)[1023]==~value_for(i),"RESTART RECOVERED PAGE DATA MISMATCH\\r\\n");
-  expect(free_frame(frame),"RESTART RECOVERY FRAME RELEASE FAILED\\r\\n");
+  uint32_t*frame=alloc_frame();expect(frame!=0,"RESTART RECOVERY FRAME ALLOCATION FAILED\\r\
+");
+  expect(swap_page_in(i,frame),"RESTART SWAP PAGE RECOVERY FAILED\\r\
+");
+  expect(((uint32_t*)frame)[0]==value_for(i)&&((uint32_t*)frame)[1023]==~value_for(i),"RESTART RECOVERED PAGE DATA MISMATCH\\r\
+");
+  expect(free_frame(frame),"RESTART RECOVERY FRAME RELEASE FAILED\\r\
+");
  }
- expect(frame_used==before,"RESTART RECOVERY LEAKED PHYSICAL FRAMES\\r\\n");
- expect(resident_count==0u,"RESTART RECOVERY LEFT UNEXPECTED RESIDENT PAGES\\r\\n");
+ expect(frame_used==before,"RESTART RECOVERY LEAKED PHYSICAL FRAMES\\r\
+");
+ expect(resident_count==0u,"RESTART RECOVERY LEFT UNEXPECTED RESIDENT PAGES\\r\
+");
  ok("SIMULATED COLD-START RECONSTRUCTION FROM DISK METADATA AND SWAP PAGES");
 }
 
@@ -489,51 +533,71 @@ static void swap_slot_stress_test(void){
  for(uint32_t round=0;round<8u;round++){
   for(uint32_t i=0;i<TEST_PAGES;i++){
    volatile uint32_t*p=(volatile uint32_t*)(uintptr_t)(TEST_BASE+i*PAGE);
-   expect(p[0]==value_for(i),"STRESS PAGE IDENTITY CORRUPTED\\r\\n");
-   expect(p[10]==expected[i],"STRESS PAGE CONTENT LOST ACROSS EVICTION\\r\\n");
+   expect(p[0]==value_for(i),"STRESS PAGE IDENTITY CORRUPTED\\r\
+");
+   expect(p[10]==expected[i],"STRESS PAGE CONTENT LOST ACROSS EVICTION\\r\
+");
    uint32_t next=0xA5000000u|(round<<8)|i;
    p[10]=next;expected[i]=next;
   }
  }
  for(uint32_t i=0;i<TEST_PAGES;i++){
   volatile uint32_t*p=(volatile uint32_t*)(uintptr_t)(TEST_BASE+i*PAGE);
-  expect(p[10]==expected[i],"STRESS FINAL DATA MISMATCH\\r\\n");
+  expect(p[10]==expected[i],"STRESS FINAL DATA MISMATCH\\r\
+");
  }
  volatile uint32_t*force0=(volatile uint32_t*)(uintptr_t)TEST_BASE;
- expect(force0[0]==value_for(0),"STRESS FINAL PAGE FAULT FAILED\\r\\n");
- expect(pages[0].state==1u&&!(swap_meta.valid_mask&1u),"SWAP SLOT NOT RELEASED AFTER PAGE-IN\\r\\n");
- expect(!swap_release_slot(0),"DUPLICATE SWAP SLOT RELEASE WAS ACCEPTED\\r\\n");
- expect(swap_slot_reuses>=1u,"SWAP SLOT WAS NOT REUSED AFTER RELEASE\\r\\n");
+ expect(force0[0]==value_for(0),"STRESS FINAL PAGE FAULT FAILED\\r\
+");
+ expect(pages[0].state==1u&&!(swap_meta.valid_mask&1u),"SWAP SLOT NOT RELEASED AFTER PAGE-IN\\r\
+");
+ expect(!swap_release_slot(0),"DUPLICATE SWAP SLOT RELEASE WAS ACCEPTED\\r\
+");
+ expect(swap_slot_reuses>=1u,"SWAP SLOT WAS NOT REUSED AFTER RELEASE\\r\
+");
  ok("SWAP SLOT RELEASE, DUPLICATE RELEASE REJECTION AND REUSE UNDER REPEATED PRESSURE");
 }
 
 static void swap_validation(void){
  volatile uint32_t*base=(volatile uint32_t*)(uintptr_t)TEST_BASE;
  for(uint32_t i=0;i<TEST_PAGES;i++){volatile uint32_t*p=(volatile uint32_t*)(uintptr_t)(TEST_BASE+i*PAGE);p[0]=value_for(i);p[1023]=~value_for(i);}
- expect(resident_count==RESIDENT_LIMIT&&swap_outs>=2u&&ata_writes>=16u,"SWAP EVICTION DID NOT REACH DISK\r\n");
- for(uint32_t i=0;i<TEST_PAGES;i++){volatile uint32_t*p=(volatile uint32_t*)(uintptr_t)(TEST_BASE+i*PAGE);expect(p[0]==value_for(i),"SWAP RESTORE FIRST WORD MISMATCH\r\n");expect(p[1023]==~value_for(i),"SWAP RESTORE LAST WORD MISMATCH\r\n");}
- expect(resident_count==RESIDENT_LIMIT&&swap_ins>=2u&&ata_reads>=16u,"SWAP-IN RESTORE COUNTERS INVALID\r\n");
- expect(page_faults>=6u&&frame_used==RESIDENT_LIMIT,"RESIDENT FRAME LIMIT VIOLATED\r\n");
- expect(base[0]==value_for(0),"FINAL SWAP DATA VERIFY FAILED\r\n");
+ expect(resident_count==RESIDENT_LIMIT&&swap_outs>=2u&&ata_writes>=16u,"SWAP EVICTION DID NOT REACH DISK\r
+");
+ for(uint32_t i=0;i<TEST_PAGES;i++){volatile uint32_t*p=(volatile uint32_t*)(uintptr_t)(TEST_BASE+i*PAGE);expect(p[0]==value_for(i),"SWAP RESTORE FIRST WORD MISMATCH\r
+");expect(p[1023]==~value_for(i),"SWAP RESTORE LAST WORD MISMATCH\r
+");}
+ expect(resident_count==RESIDENT_LIMIT&&swap_ins>=2u&&ata_reads>=16u,"SWAP-IN RESTORE COUNTERS INVALID\r
+");
+ expect(page_faults>=6u&&frame_used==RESIDENT_LIMIT,"RESIDENT FRAME LIMIT VIOLATED\r
+");
+ expect(base[0]==value_for(0),"FINAL SWAP DATA VERIFY FAILED\r
+");
  swap_slot_stress_test();
  swap_corruption_test();
  metadata_recovery_test();
  simulated_restart_recovery_test();
  ok("ATA SWAP EVICTION AND PAGE-IN RESTORE WITH DATA INTEGRITY");
- say("SWAP COUNTS: OUT=");if(swap_outs>=2u)say("VERIFIED ");else die("SWAP OUT COUNT INVALID\r\n");
- say("IN=");if(swap_ins>=2u)say("VERIFIED\r\n");else die("SWAP IN COUNT INVALID\r\n");
- say("RESIDENT PAGE LIMIT: 2\r\n");
+ say("SWAP COUNTS: OUT=");if(swap_outs>=2u)say("VERIFIED ");else die("SWAP OUT COUNT INVALID\r
+");
+ say("IN=");if(swap_ins>=2u)say("VERIFIED\r
+");else die("SWAP IN COUNT INVALID\r
+");
+ say("RESIDENT PAGE LIMIT: 2\r
+");
 }
 static void address_space_isolation_test(void){
- expect(frame_used==0u&&resident_count==0u,"ADDRESS SPACE TEST REQUIRES CLEAN FRAME POOL\\r\\n");
+ expect(frame_used==0u&&resident_count==0u,"ADDRESS SPACE TEST REQUIRES CLEAN FRAME POOL\\r\
+");
  uint32_t pde=TEST_BASE>>22,idx=(TEST_BASE>>12)&1023u;
  uint32_t*original_pt=page_table();
- expect((page_directory[pde]&PTE_P)!=0,"ORIGINAL ADDRESS SPACE PDE MISSING\\r\\n");
+ expect((page_directory[pde]&PTE_P)!=0,"ORIGINAL ADDRESS SPACE PDE MISSING\\r\
+");
  for(uint32_t i=0;i<PDE_COUNT;i++)alternate_page_directory[i]=page_directory[i];
  for(uint32_t i=0;i<PDE_COUNT;i++)alternate_demand_table[i]=0;
  alternate_page_directory[pde]=phys(alternate_demand_table)|PTE_P|PTE_W;
  uint32_t*original_frame=alloc_frame();uint32_t*alternate_frame=alloc_frame();
- expect(original_frame&&alternate_frame&&original_frame!=alternate_frame,"ADDRESS SPACE FRAME ALLOCATION FAILED\\r\\n");
+ expect(original_frame&&alternate_frame&&original_frame!=alternate_frame,"ADDRESS SPACE FRAME ALLOCATION FAILED\\r\
+");
  original_pt[idx]=phys(original_frame)|PTE_P|PTE_W;
  alternate_demand_table[idx]=phys(alternate_frame)|PTE_P|PTE_W;
  __asm__ volatile("invlpg (%0)"::"r"(TEST_BASE):"memory");
@@ -541,21 +605,27 @@ static void address_space_isolation_test(void){
  __asm__ volatile("mov %0,%%cr3"::"r"(alt_cr3):"memory");
  volatile uint32_t*shared_va=(volatile uint32_t*)(uintptr_t)TEST_BASE;
  *shared_va=0xA17E0001u;
- expect(*shared_va==0xA17E0001u,"ALTERNATE ADDRESS SPACE WRITE FAILED\\r\\n");
+ expect(*shared_va==0xA17E0001u,"ALTERNATE ADDRESS SPACE WRITE FAILED\\r\
+");
  __asm__ volatile("mov %0,%%cr3"::"r"(orig_cr3):"memory");
  *shared_va=0x0A1B0002u;
- expect(*shared_va==0x0A1B0002u,"ORIGINAL ADDRESS SPACE WRITE FAILED\\r\\n");
+ expect(*shared_va==0x0A1B0002u,"ORIGINAL ADDRESS SPACE WRITE FAILED\\r\
+");
  __asm__ volatile("mov %0,%%cr3"::"r"(alt_cr3):"memory");
- expect(*shared_va==0xA17E0001u,"ALTERNATE ADDRESS SPACE DATA LEAKED\\r\\n");
+ expect(*shared_va==0xA17E0001u,"ALTERNATE ADDRESS SPACE DATA LEAKED\\r\
+");
  __asm__ volatile("mov %0,%%cr3"::"r"(orig_cr3):"memory");
- expect(*shared_va==0x0A1B0002u,"ORIGINAL ADDRESS SPACE DATA LEAKED\\r\\n");
+ expect(*shared_va==0x0A1B0002u,"ORIGINAL ADDRESS SPACE DATA LEAKED\\r\
+");
  alternate_demand_table[idx]=0;original_pt[idx]=0;
  __asm__ volatile("mov %0,%%cr3"::"r"(alt_cr3):"memory");
  __asm__ volatile("invlpg (%0)"::"r"(TEST_BASE):"memory");
  __asm__ volatile("mov %0,%%cr3"::"r"(orig_cr3):"memory");
  __asm__ volatile("invlpg (%0)"::"r"(TEST_BASE):"memory");
- expect(free_frame(alternate_frame)&&free_frame(original_frame),"ADDRESS SPACE FRAME RELEASE FAILED\\r\\n");
- expect(frame_used==0u,"ADDRESS SPACE TEST LEAKED FRAMES\\r\\n");
+ expect(free_frame(alternate_frame)&&free_frame(original_frame),"ADDRESS SPACE FRAME RELEASE FAILED\\r\
+");
+ expect(frame_used==0u,"ADDRESS SPACE TEST LEAKED FRAMES\\r\
+");
  ok("INDEPENDENT ADDRESS SPACES, SAME VIRTUAL ADDRESS AND PRIVATE DATA");
 }
 
@@ -694,7 +764,8 @@ static void task_address_spaces_init(void){
 }
 static void allow_task_user_page(uint32_t task,uint32_t address){
  uint32_t pde=address>>22,index=(address>>12)&1023u;
- expect(task<2u&&pde<4u,"TASK USER PAGE OUTSIDE IDENTITY MAP\r\n");
+ expect(task<2u&&pde<4u,"TASK USER PAGE OUTSIDE IDENTITY MAP\r
+");
  task_identity_tables[task][pde][index]|=PTE_U;
  task_page_directories[task][pde]|=PTE_U;
 }
@@ -704,15 +775,22 @@ __attribute__((noreturn)) static void enter_user_mode(uint32_t ip,uint32_t sp){
  __builtin_unreachable();
 }
 
-void invalid_tss_handler(uint32_t error,uint32_t*eip){(void)error;(void)eip;die("INVALID TSS FAULT DURING RING3 TRANSITION\\r\\n");}
-void segment_not_present_handler(uint32_t error,uint32_t*eip){(void)error;(void)eip;die("SEGMENT NOT PRESENT DURING RING3 TRANSITION\\r\\n");}
-void stack_segment_handler(uint32_t error,uint32_t*eip){(void)error;(void)eip;die("STACK SEGMENT FAULT DURING RING3 TRANSITION\\r\\n");}
+void invalid_tss_handler(uint32_t error,uint32_t*eip){(void)error;(void)eip;die("INVALID TSS FAULT DURING RING3 TRANSITION\\r\
+");}
+void segment_not_present_handler(uint32_t error,uint32_t*eip){(void)error;(void)eip;die("SEGMENT NOT PRESENT DURING RING3 TRANSITION\\r\
+");}
+void stack_segment_handler(uint32_t error,uint32_t*eip){(void)error;(void)eip;die("STACK SEGMENT FAULT DURING RING3 TRANSITION\\r\
+");}
 
 void general_protection_handler(uint32_t error,uint32_t*saved_eip){
- (void)saved_eip;say("GENERAL PROTECTION HANDLER error=");say_hex(error);say("\\r\\n");die("GENERAL PROTECTION FAULT DURING RING3 TRANSITION\\r\\n");
+ (void)saved_eip;say("GENERAL PROTECTION HANDLER error=");say_hex(error);say("\\r\
+");die("GENERAL PROTECTION FAULT DURING RING3 TRANSITION\\r\
+");
 }
 void double_fault_handler(uint32_t error,uint32_t*saved_eip){
- (void)saved_eip;uint32_t cr2;__asm__ volatile("mov %%cr2,%0":"=r"(cr2));say("DOUBLE FAULT error=");say_hex(error);say(" cr2=");say_hex(cr2);say(" esp0=");say_hex(tss.esp0);say(" ss0=");say_hex(tss.ss0);say(" tss_size=");say_hex(sizeof(tss));say("\\r\\n");die("DOUBLE FAULT DURING RING3 TRANSITION\\r\\n");
+ (void)saved_eip;uint32_t cr2;__asm__ volatile("mov %%cr2,%0":"=r"(cr2));say("DOUBLE FAULT error=");say_hex(error);say(" cr2=");say_hex(cr2);say(" esp0=");say_hex(tss.esp0);say(" ss0=");say_hex(tss.ss0);say(" tss_size=");say_hex(sizeof(tss));say("\\r\
+");die("DOUBLE FAULT DURING RING3 TRANSITION\\r\
+");
 }
 
 static uint32_t file_checksum(const uint8_t*p,uint32_t n){uint32_t h=2166136261u;for(uint32_t i=0;i<n;i++){h^=p[i];h*=16777619u;}return h;}
@@ -917,28 +995,49 @@ void syscall_handler(TaskFrame*frame){
   task_exit_status[current]=frame->ebx;task_exited[current]=1u;uint32_t next=current^1u;
   if(task_exited[next]){
    scheduler_active=0;
-   if(!getpid_seen[0]||!getpid_seen[1])die("GETPID WAS NOT EXECUTED BY BOTH TASKS\r\n");
-   say("EXIT A=");say_hex(task_exit_status[0]);say(" B=");say_hex(task_exit_status[1]);say("\r\n");
-   say("WRITE A=");say_hex(file_write_ok[0]);say(" B=");say_hex(file_write_ok[1]);say(" READ A=");say_hex(file_read_ok[0]);say(" B=");say_hex(file_read_ok[1]);say("\r\n");
-   say("READ ERR A=");say_hex(file_read_error[0]);say(" B=");say_hex(file_read_error[1]);say("\r\n");
-   say("OPEN A=");say_hex(file_open_ok[0]);say(" B=");say_hex(file_open_ok[1]);say(" HREAD A=");say_hex(file_handle_read_ok[0]);say(" B=");say_hex(file_handle_read_ok[1]);say("\r\n");
-   say("SEEK A=");say_hex(file_seek_ok[0]);say(" B=");say_hex(file_seek_ok[1]);say(" CLOSE A=");say_hex(file_close_ok[0]);say(" B=");say_hex(file_close_ok[1]);say("\r\n");
-   say("STALE A=");say_hex(file_stale_reject[0]);say(" B=");say_hex(file_stale_reject[1]);say(" ACL A=");say_hex(file_acl_reject[0]);say(" B=");say_hex(file_acl_reject[1]);say("\r\n");
-   if(task_exit_status[0]||task_exit_status[1])die("USER TASK REPORTED MULTI-FILE HANDLE FAILURE\r\n");
-   if(!task_fault_seen[0]||!task_fault_seen[1])die("CROSS-TASK MEMORY PROTECTION WAS NOT ENFORCED\r\n");
-   if(!post_exit_ticks)die("SECOND TASK DID NOT CONTINUE AFTER FIRST EXIT\r\n");
-   if(!ipc_sent[0]||!ipc_sent[1]||!ipc_received[0]||!ipc_received[1])die("IPC MESSAGE EXCHANGE INCOMPLETE\r\n");
-   if(file_write_ok[0]!=2u||file_write_ok[1]!=2u||file_read_ok[0]!=2u||file_read_ok[1]!=2u)die("MULTI-FILE DIRECT SYSCALL COUNTS INVALID\r\n");
-   if(file_open_ok[0]!=4u||file_open_ok[1]!=4u||file_handle_read_ok[0]!=7u||file_handle_read_ok[1]!=7u)die("MULTI-FILE HANDLE COUNTS INVALID\r\n");
-   if(file_seek_ok[0]!=2u||file_seek_ok[1]!=2u||file_close_ok[0]!=4u||file_close_ok[1]!=4u)die("MULTI-FILE SEEK/CLOSE COUNTS INVALID\r\n");
-   if(file_stale_reject[0]!=2u||file_stale_reject[1]!=2u||file_acl_reject[0]<1u||file_acl_reject[1]<1u)die("MULTI-FILE HANDLE OR ACL REJECTION FAILED\r\n");
+   if(!getpid_seen[0]||!getpid_seen[1])die("GETPID WAS NOT EXECUTED BY BOTH TASKS\r
+");
+   say("EXIT A=");say_hex(task_exit_status[0]);say(" B=");say_hex(task_exit_status[1]);say("\r
+");
+   say("WRITE A=");say_hex(file_write_ok[0]);say(" B=");say_hex(file_write_ok[1]);say(" READ A=");say_hex(file_read_ok[0]);say(" B=");say_hex(file_read_ok[1]);say("\r
+");
+   say("READ ERR A=");say_hex(file_read_error[0]);say(" B=");say_hex(file_read_error[1]);say("\r
+");
+   say("OPEN A=");say_hex(file_open_ok[0]);say(" B=");say_hex(file_open_ok[1]);say(" HREAD A=");say_hex(file_handle_read_ok[0]);say(" B=");say_hex(file_handle_read_ok[1]);say("\r
+");
+   say("SEEK A=");say_hex(file_seek_ok[0]);say(" B=");say_hex(file_seek_ok[1]);say(" CLOSE A=");say_hex(file_close_ok[0]);say(" B=");say_hex(file_close_ok[1]);say("\r
+");
+   say("STALE A=");say_hex(file_stale_reject[0]);say(" B=");say_hex(file_stale_reject[1]);say(" ACL A=");say_hex(file_acl_reject[0]);say(" B=");say_hex(file_acl_reject[1]);say("\r
+");
+   if(task_exit_status[0]||task_exit_status[1])die("USER TASK REPORTED MULTI-FILE HANDLE FAILURE\r
+");
+   if(!task_fault_seen[0]||!task_fault_seen[1])die("CROSS-TASK MEMORY PROTECTION WAS NOT ENFORCED\r
+");
+   if(!post_exit_ticks)die("SECOND TASK DID NOT CONTINUE AFTER FIRST EXIT\r
+");
+   if(!ipc_sent[0]||!ipc_sent[1]||!ipc_received[0]||!ipc_received[1])die("IPC MESSAGE EXCHANGE INCOMPLETE\r
+");
+   if(file_write_ok[0]!=2u||file_write_ok[1]!=2u||file_read_ok[0]!=2u||file_read_ok[1]!=2u)die("MULTI-FILE DIRECT SYSCALL COUNTS INVALID\r
+");
+   if(file_open_ok[0]!=4u||file_open_ok[1]!=4u||file_handle_read_ok[0]!=7u||file_handle_read_ok[1]!=7u)die("MULTI-FILE HANDLE COUNTS INVALID\r
+");
+   if(file_seek_ok[0]!=2u||file_seek_ok[1]!=2u||file_close_ok[0]!=4u||file_close_ok[1]!=4u)die("MULTI-FILE SEEK/CLOSE COUNTS INVALID\r
+");
+   if(file_stale_reject[0]!=2u||file_stale_reject[1]!=2u||file_acl_reject[0]<1u||file_acl_reject[1]<1u)die("MULTI-FILE HANDLE OR ACL REJECTION FAILED\r
+");
 
-   if(dir_add_ok[0]!=2u||dir_add_ok[1]!=2u||dir_duplicate_reject[0]!=1u||dir_duplicate_reject[1]!=1u)die("DIRECTORY ADD OR DUPLICATE REJECTION FAILED\r\n");
-   if(dir_lookup_ok[0]!=4u||dir_lookup_ok[1]!=4u||dir_remove_ok[0]!=1u||dir_remove_ok[1]!=1u||dir_missing_reject[0]!=2u||dir_missing_reject[1]!=2u)die("DIRECTORY LOOKUP OR REMOVE FAILED\r\n");
-    if(dir_list_ok[0]!=2u||dir_list_ok[1]!=2u||dir_acl_reject[0]!=1u||dir_acl_reject[1]!=1u)die("DIRECTORY LIST OR ACL VALIDATION FAILED\\r\\n");
-    if(file_open_path_ok[0]!=2u||file_open_path_ok[1]!=2u||file_open_path_reject[0]!=1u||file_open_path_reject[1]!=1u)die("PATH-BASED FILE OPEN COUNTS INVALID\\r\\n");
-   if(file_delete_ok[0]!=1u||file_delete_ok[1]!=1u||file_reclaim_ok[0]!=1u||file_reclaim_ok[1]!=1u||file_deleted_reject[0]!=1u||file_deleted_reject[1]!=1u)die("FILE TOMBSTONE OR RECLAIM VALIDATION FAILED\r\n");
-    if(!file_verify_disk(0u,0u,0xA11CEu)||!file_verify_disk(1u,0u,0xB0Bu)||!file_deleted_verify(0u,1u)||!file_deleted_verify(1u,1u))die("LIVE FILE OR TOMBSTONE RECLAIM VERIFICATION FAILED\\r\\n");
+   if(dir_add_ok[0]!=2u||dir_add_ok[1]!=2u||dir_duplicate_reject[0]!=1u||dir_duplicate_reject[1]!=1u)die("DIRECTORY ADD OR DUPLICATE REJECTION FAILED\r
+");
+   if(dir_lookup_ok[0]!=4u||dir_lookup_ok[1]!=4u||dir_remove_ok[0]!=1u||dir_remove_ok[1]!=1u||dir_missing_reject[0]!=2u||dir_missing_reject[1]!=2u)die("DIRECTORY LOOKUP OR REMOVE FAILED\r
+");
+    if(dir_list_ok[0]!=2u||dir_list_ok[1]!=2u||dir_acl_reject[0]!=1u||dir_acl_reject[1]!=1u)die("DIRECTORY LIST OR ACL VALIDATION FAILED\\r\
+");
+    if(file_open_path_ok[0]!=2u||file_open_path_ok[1]!=2u||file_open_path_reject[0]!=1u||file_open_path_reject[1]!=1u)die("PATH-BASED FILE OPEN COUNTS INVALID\\r\
+");
+   if(file_delete_ok[0]!=1u||file_delete_ok[1]!=1u||file_reclaim_ok[0]!=1u||file_reclaim_ok[1]!=1u||file_deleted_reject[0]!=1u||file_deleted_reject[1]!=1u)die("FILE TOMBSTONE OR RECLAIM VALIDATION FAILED\r
+");
+    if(!file_verify_disk(0u,0u,0xA11CEu)||!file_verify_disk(1u,0u,0xB0Bu)||!file_deleted_verify(0u,1u)||!file_deleted_verify(1u,1u))die("LIVE FILE OR TOMBSTONE RECLAIM VERIFICATION FAILED\\r\
+");
    ok("SYSTEM CALL GETPID RETURNED CORRECT TASK IDS");
    ok("TWO INDEPENDENT FILES CREATED FOR EACH TASK");
    ok("PERSISTENT PRIVATE DIRECTORY ENTRIES CREATED AND LOOKED UP");
@@ -960,12 +1059,15 @@ void syscall_handler(TaskFrame*frame){
    ok("KERNEL-MEDIATED IPC BETWEEN ISOLATED TASKS");
    ok("SECOND TASK CONTINUED AFTER FIRST TASK EXITED");
    ok("SYS_EXIT REAPED BOTH USER TASKS");
-   die("EXPERIMENT 63 RESULT: PASS\r\nEXPERIMENT 63 COMPLETE\r\n");
+   die("EXPERIMENT 63 RESULT: PASS\r
+EXPERIMENT 63 COMPLETE\r
+");
   }
   uint32_t next_cr3=task_cr3[next];__asm__ volatile("mov %0,%%cr3"::"r"(next_cr3):"memory");
   *frame=task_frames[next];scheduler_current=next;return;
  }
- die("UNKNOWN USER SYSTEM CALL\r\n");
+ die("UNKNOWN USER SYSTEM CALL\r
+");
 }
 
 static void ring3_test(void){
@@ -988,7 +1090,8 @@ static void ring3_test(void){
  uint32_t cr3=task_cr3[0];__asm__ volatile("mov %0,%%cr3"::"r"(cr3):"memory");
  ok("TWO TASK-SPECIFIC PAGE DIRECTORIES AND USER PERMISSIONS INITIALIZED");
  ok("TSS, USER TASK STACKS AND TIMER SCHEDULER INITIALIZED");
- say("STARTING ISOLATED RING3 TASKS WITH TIMER PREEMPTION\r\n");
+ say("STARTING ISOLATED RING3 TASKS WITH TIMER PREEMPTION\r
+");
  enter_user_mode((uint32_t)(uintptr_t)task_a_entry,(uint32_t)(uintptr_t)(user_stack+PAGE));
 }
 
@@ -1020,18 +1123,21 @@ static int alloc_intent_load(uint32_t*index){
 static void alloc_intent_store(uint32_t index){
  for(uint32_t i=0;i<256u;i++)alloc_intent_sector[i]=0;
  AllocIntent*m=(AllocIntent*)alloc_intent_sector;m->magic=ALLOC_INTENT_MAGIC;m->index=index;m->checksum=alloc_intent_checksum(m);
- expect(ata_sector(ALLOC_INTENT_LBA,alloc_intent_sector,1),"ALLOCATOR INTENT WRITE FAILED\\r\\n");
+ expect(ata_sector(ALLOC_INTENT_LBA,alloc_intent_sector,1),"ALLOCATOR INTENT WRITE FAILED\\r\
+");
 }
 static void alloc_intent_clear(void){
  for(uint32_t i=0;i<256u;i++)alloc_intent_sector[i]=0;
- expect(ata_sector(ALLOC_INTENT_LBA,alloc_intent_sector,1),"ALLOCATOR INTENT CLEAR FAILED\\r\\n");
+ expect(ata_sector(ALLOC_INTENT_LBA,alloc_intent_sector,1),"ALLOCATOR INTENT CLEAR FAILED\\r\
+");
 }
 static int alloc_block(void){
  for(uint32_t i=0;i<32u;i++){uint32_t bit=1u<<i;if(!(alloc_state.bitmap&bit)){
   alloc_intent_store(i);
   alloc_state.bitmap|=bit;
   if(!alloc_commit())return -1;
-  if(alloc_crash_once){alloc_crash_once=0;ok("ALLOCATION INTENT DURABLE BEFORE BITMAP COMMIT");die("SIMULATED POWER LOSS AFTER BITMAP COMMIT BEFORE ALLOCATION ACK\\r\\n");}
+  if(alloc_crash_once){alloc_crash_once=0;ok("ALLOCATION INTENT DURABLE BEFORE BITMAP COMMIT");die("SIMULATED POWER LOSS AFTER BITMAP COMMIT BEFORE ALLOCATION ACK\\r\
+");}
   alloc_intent_clear();allocations_total++;return (int)i;
  }}
  return -1;
@@ -1041,8 +1147,11 @@ static int alloc_free(uint32_t index){
  alloc_state.bitmap&=~(1u<<index);if(!alloc_commit())return 0;releases_total++;return 1;
 }
 static uint32_t alloc_pattern(uint32_t index,uint32_t word){return 0xA500u^(index*0x31u)^word;}
-static void alloc_write_pattern(uint32_t index){for(uint32_t i=0;i<256u;i++)alloc_verify[i]=(uint16_t)alloc_pattern(index,i);expect(ata_sector(ALLOC_DATA_BASE+index,alloc_verify,1),"ALLOCATOR DATA WRITE FAILED\\r\\n");}
-static void alloc_check_pattern(uint32_t index){expect(ata_sector(ALLOC_DATA_BASE+index,alloc_verify,0),"ALLOCATOR DATA READ FAILED\\r\\n");for(uint32_t i=0;i<256u;i++)expect(alloc_verify[i]==(uint16_t)alloc_pattern(index,i),"ALLOCATOR DATA PATTERN MISMATCH\\r\\n");}
+static void alloc_write_pattern(uint32_t index){for(uint32_t i=0;i<256u;i++)alloc_verify[i]=(uint16_t)alloc_pattern(index,i);expect(ata_sector(ALLOC_DATA_BASE+index,alloc_verify,1),"ALLOCATOR DATA WRITE FAILED\\r\
+");}
+static void alloc_check_pattern(uint32_t index){expect(ata_sector(ALLOC_DATA_BASE+index,alloc_verify,0),"ALLOCATOR DATA READ FAILED\\r\
+");for(uint32_t i=0;i<256u;i++)expect(alloc_verify[i]==(uint16_t)alloc_pattern(index,i),"ALLOCATOR DATA PATTERN MISMATCH\\r\
+");}
 static int alloc_marker_load(void){
  if(!ata_sector(ALLOC_MARKER_LBA,alloc_marker_sector,0))return 0;
  AllocMarker*m=(AllocMarker*)alloc_marker_sector;
@@ -1053,47 +1162,68 @@ static void alloc_marker_store(void){
  for(uint32_t i=0;i<256u;i++)alloc_marker_sector[i]=0;
  AllocMarker*m=(AllocMarker*)alloc_marker_sector;
  m->magic=ALLOC_MARKER_MAGIC;m->version=1u;uint32_t h=2166136261u;const uint8_t*p=(const uint8_t*)m;for(uint32_t i=0;i<8u;i++){h^=p[i];h*=16777619u;}m->checksum=h;
- expect(ata_sector(ALLOC_MARKER_LBA,alloc_marker_sector,1),"ALLOCATOR MARKER WRITE FAILED\\r\\n");
+ expect(ata_sector(ALLOC_MARKER_LBA,alloc_marker_sector,1),"ALLOCATOR MARKER WRITE FAILED\\r\
+");
 }
 static void alloc_initial_test(void){
- expect(alloc_load(),"PERSISTENT ALLOCATOR INITIALIZATION FAILED\\r\\n");
- expect(alloc_state.bitmap==0u,"ALLOCATOR SHOULD START EMPTY\\r\\n");
- for(uint32_t i=0;i<32u;i++){int id=alloc_block();expect(id==(int)i,"ALLOCATOR DUPLICATED OR SKIPPED BLOCK\\r\\n");alloc_write_pattern(i);}
- expect(alloc_block()==-1,"ALLOCATOR EXHAUSTION NOT DETECTED\\r\\n");
- expect(alloc_free(3u)&&alloc_free(7u)&&alloc_free(31u),"ALLOCATOR FREE FAILED\\r\\n");
- expect(!alloc_free(3u),"ALLOCATOR DOUBLE FREE ACCEPTED\\r\\n");
- expect(alloc_block()==3&&alloc_block()==7&&alloc_block()==31,"ALLOCATOR DID NOT REUSE FRAGMENTED HOLES\\r\\n");
- expect(alloc_state.bitmap==0xFFFFFFFFu,"ALLOCATOR BITMAP NOT FULL AFTER REUSE\\r\\n");
+ expect(alloc_load(),"PERSISTENT ALLOCATOR INITIALIZATION FAILED\\r\
+");
+ expect(alloc_state.bitmap==0u,"ALLOCATOR SHOULD START EMPTY\\r\
+");
+ for(uint32_t i=0;i<32u;i++){int id=alloc_block();expect(id==(int)i,"ALLOCATOR DUPLICATED OR SKIPPED BLOCK\\r\
+");alloc_write_pattern(i);}
+ expect(alloc_block()==-1,"ALLOCATOR EXHAUSTION NOT DETECTED\\r\
+");
+ expect(alloc_free(3u)&&alloc_free(7u)&&alloc_free(31u),"ALLOCATOR FREE FAILED\\r\
+");
+ expect(!alloc_free(3u),"ALLOCATOR DOUBLE FREE ACCEPTED\\r\
+");
+ expect(alloc_block()==3&&alloc_block()==7&&alloc_block()==31,"ALLOCATOR DID NOT REUSE FRAGMENTED HOLES\\r\
+");
+ expect(alloc_state.bitmap==0xFFFFFFFFu,"ALLOCATOR BITMAP NOT FULL AFTER REUSE\\r\
+");
  alloc_marker_store();
  ok("32-BLOCK PERSISTENT ALLOCATOR EXHAUSTION AND FRAGMENTED REUSE");
  ok("DOUBLE FREE REJECTED AND ALLOCATION BITMAP COMMITTED");
 }
 static void alloc_cold_boot_test(void){
- expect(alloc_load(),"ALLOCATOR METADATA LOST AFTER COLD REBOOT\\r\\n");
- expect(alloc_state.bitmap==0xFFFFFFFFu,"ALLOCATOR BITMAP CHANGED AFTER COLD REBOOT\\r\\n");
+ expect(alloc_load(),"ALLOCATOR METADATA LOST AFTER COLD REBOOT\\r\
+");
+ expect(alloc_state.bitmap==0xFFFFFFFFu,"ALLOCATOR BITMAP CHANGED AFTER COLD REBOOT\\r\
+");
  for(uint32_t i=0;i<32u;i++)alloc_check_pattern(i);
- expect(alloc_block()==-1,"ALLOCATOR REPORTED FREE BLOCK AFTER REBOOT\\r\\n");
- expect(alloc_free(3u)&&alloc_free(7u)&&alloc_free(31u),"POST-REBOOT FREE FAILED\\r\\n");
- expect(!alloc_free(7u),"POST-REBOOT DOUBLE FREE ACCEPTED\\r\\n");
- expect(alloc_block()==3&&alloc_block()==7&&alloc_block()==31,"POST-REBOOT HOLE REUSE FAILED\\r\\n");
+ expect(alloc_block()==-1,"ALLOCATOR REPORTED FREE BLOCK AFTER REBOOT\\r\
+");
+ expect(alloc_free(3u)&&alloc_free(7u)&&alloc_free(31u),"POST-REBOOT FREE FAILED\\r\
+");
+ expect(!alloc_free(7u),"POST-REBOOT DOUBLE FREE ACCEPTED\\r\
+");
+ expect(alloc_block()==3&&alloc_block()==7&&alloc_block()==31,"POST-REBOOT HOLE REUSE FAILED\\r\
+");
  for(uint32_t i=0;i<32u;i++)alloc_check_pattern(i);
  ok("COLD REBOOT RESTORED ALL 32 ALLOCATED BLOCKS AND DATA");
  ok("PERSISTENT FRAGMENTATION, EXHAUSTION AND REUSE VERIFIED");
 }
 static void alloc_intent_recovery_test(uint32_t index){
- expect(alloc_load(),"ALLOCATOR METADATA LOAD FAILED DURING INTENT RECOVERY\\r\\n");
+ expect(alloc_load(),"ALLOCATOR METADATA LOAD FAILED DURING INTENT RECOVERY\\r\
+");
  uint32_t bit=1u<<index;
- expect((alloc_state.bitmap&bit)!=0u,"COMMITTED ALLOCATION BIT MISSING AFTER CRASH\\r\\n");
+ expect((alloc_state.bitmap&bit)!=0u,"COMMITTED ALLOCATION BIT MISSING AFTER CRASH\\r\
+");
  alloc_state.bitmap&=~bit;
- expect(alloc_commit(),"UNACKNOWLEDGED ALLOCATION ROLLBACK COMMIT FAILED\\r\\n");
+ expect(alloc_commit(),"UNACKNOWLEDGED ALLOCATION ROLLBACK COMMIT FAILED\\r\
+");
  alloc_intent_clear();
  ok("UNACKNOWLEDGED ALLOCATION ROLLED BACK AFTER COLD REBOOT");
  alloc_crash_once=0u;
  int reused=alloc_block();
- expect(reused==(int)index,"ROLLED BACK BLOCK NOT REUSED SAFELY\\r\\n");
+ expect(reused==(int)index,"ROLLED BACK BLOCK NOT REUSED SAFELY\\r\
+");
  alloc_write_pattern(index);
- for(uint32_t i=0;i<32u;i++){if(i==index)continue;int id=alloc_block();expect(id==(int)i,"POST-RECOVERY ALLOCATION ORDER OR UNIQUENESS FAILED\\r\\n");alloc_write_pattern(i);}
- expect(alloc_state.bitmap==0xFFFFFFFFu&&alloc_block()==-1,"POST-RECOVERY ALLOCATOR CAPACITY INVALID\\r\\n");
+ for(uint32_t i=0;i<32u;i++){if(i==index)continue;int id=alloc_block();expect(id==(int)i,"POST-RECOVERY ALLOCATION ORDER OR UNIQUENESS FAILED\\r\
+");alloc_write_pattern(i);}
+ expect(alloc_state.bitmap==0xFFFFFFFFu&&alloc_block()==-1,"POST-RECOVERY ALLOCATOR CAPACITY INVALID\\r\
+");
  for(uint32_t i=0;i<32u;i++)alloc_check_pattern(i);
  ok("RECOVERED BLOCK ID REUSED WITHOUT DOUBLE ALLOCATION");
  ok("INTENT JOURNAL, BITMAP ROLLBACK AND DATA INTEGRITY VERIFIED");
@@ -1206,7 +1336,8 @@ static int rtl_dhcp_offer_test(void){
  d[o++]=55u;d[o++]=4u;d[o++]=1u;d[o++]=3u;d[o++]=6u;d[o++]=15u;
  d[o++]=61u;d[o++]=7u;d[o++]=1u;for(uint32_t i=0;i<6u;i++)d[o++]=rtl_mac[i];
  d[o++]=255u;
- expect(rtl_send(frame,342u),"DHCP DISCOVER UDP TRANSMIT FAILED\\r\\n");
+ expect(rtl_send(frame,342u),"DHCP DISCOVER UDP TRANSMIT FAILED\\r\
+");
  int found=0;
  for(uint32_t attempt=0;attempt<8u&&!found;attempt++){
   uint32_t length=0;if(!rtl_receive(rtl_frame,sizeof(rtl_frame),&length))break;
@@ -1222,14 +1353,16 @@ static int rtl_dhcp_offer_test(void){
   if(reply[236]!=99u||reply[237]!=130u||reply[238]!=83u||reply[239]!=99u)continue;
   uint32_t pos=240u;while(pos+1u<length-(uint32_t)(reply-(rtl_frame+14u))){uint8_t code=reply[pos++];if(code==255u)break;if(code==0u)continue;uint8_t n=reply[pos++];if(code==53u&&n==1u&&reply[pos]==2u)found=1;pos+=n;}
  }
- expect(found,"QEMU DHCP OFFER NOT RECEIVED OR INVALID\\r\\n");
+ expect(found,"QEMU DHCP OFFER NOT RECEIVED OR INVALID\\r\
+");
  ok("IPv4 UDP DHCP DISCOVER SENT THROUGH RTL8139");
  ok("DHCP OFFER RECEIVED WITH ASSIGNED GUEST ADDRESS");
  return 1;
 }
 
 static void rtl_arp_gateway_test(void){
- expect(rtl_init(),"RTL8139 PCI DEVICE INITIALIZATION FAILED\\r\\n");
+ expect(rtl_init(),"RTL8139 PCI DEVICE INITIALIZATION FAILED\\r\
+");
  ok("RTL8139 PCI DISCOVERY, BUS MASTER AND RX/TX INITIALIZED");
  uint8_t frame[64];for(uint32_t i=0;i<64u;i++)frame[i]=0;
  for(uint32_t i=0;i<6u;i++)frame[i]=0xFFu;
@@ -1240,12 +1373,18 @@ static void rtl_arp_gateway_test(void){
  for(uint32_t i=0;i<6u;i++)frame[22u+i]=rtl_mac[i];
  frame[28]=10u;frame[29]=0u;frame[30]=2u;frame[31]=15u;
  frame[38]=10u;frame[39]=0u;frame[40]=2u;frame[41]=2u;
- expect(rtl_send(frame,42u),"RTL8139 ARP REQUEST TRANSMIT FAILED\\r\\n");
- uint32_t length=0;expect(rtl_receive(rtl_frame,sizeof(rtl_frame),&length),"RTL8139 DID NOT RECEIVE GATEWAY ARP REPLY\\r\\n");
- expect(length>=42u&&rtl_frame[12]==0x08u&&rtl_frame[13]==0x06u,"RECEIVED FRAME IS NOT ARP\\r\\n");
- expect(rtl_frame[20]==0u&&rtl_frame[21]==2u,"GATEWAY DID NOT SEND ARP REPLY\\r\\n");
- expect(rtl_frame[28]==10u&&rtl_frame[29]==0u&&rtl_frame[30]==2u&&rtl_frame[31]==2u,"ARP REPLY SOURCE IS NOT QEMU GATEWAY\\r\\n");
- expect(rtl_frame[38]==10u&&rtl_frame[39]==0u&&rtl_frame[40]==2u&&rtl_frame[41]==15u,"ARP REPLY TARGET IP MISMATCH\\r\\n");
+ expect(rtl_send(frame,42u),"RTL8139 ARP REQUEST TRANSMIT FAILED\\r\
+");
+ uint32_t length=0;expect(rtl_receive(rtl_frame,sizeof(rtl_frame),&length),"RTL8139 DID NOT RECEIVE GATEWAY ARP REPLY\\r\
+");
+ expect(length>=42u&&rtl_frame[12]==0x08u&&rtl_frame[13]==0x06u,"RECEIVED FRAME IS NOT ARP\\r\
+");
+ expect(rtl_frame[20]==0u&&rtl_frame[21]==2u,"GATEWAY DID NOT SEND ARP REPLY\\r\
+");
+ expect(rtl_frame[28]==10u&&rtl_frame[29]==0u&&rtl_frame[30]==2u&&rtl_frame[31]==2u,"ARP REPLY SOURCE IS NOT QEMU GATEWAY\\r\
+");
+ expect(rtl_frame[38]==10u&&rtl_frame[39]==0u&&rtl_frame[40]==2u&&rtl_frame[41]==15u,"ARP REPLY TARGET IP MISMATCH\\r\
+");
  ok("ETHERNET ARP REQUEST TRANSMITTED AND GATEWAY REPLY RECEIVED");
  ok("NETWORK LINK RX/TX AND GATEWAY MAC/IP VALIDATED");
 }
@@ -1270,7 +1409,8 @@ static int rtl_server_receive(TcpPeer*peer){
     put16(reply+12u,0x0806u);put16(reply+14u,1u);put16(reply+16u,0x0800u);reply[18]=6u;reply[19]=4u;put16(reply+20u,2u);
     for(uint32_t i=0;i<6u;i++){reply[22u+i]=rtl_mac[i];reply[32u+i]=rtl_frame[22u+i];}
     for(uint32_t i=0;i<4u;i++){reply[28u+i]=rtl_guest_ip[i];reply[38u+i]=rtl_frame[28u+i];}
-    expect(rtl_send(reply,42u),"TCP SERVER ARP REPLY FAILED\\r\\n");
+    expect(rtl_send(reply,42u),"TCP SERVER ARP REPLY FAILED\\r\
+");
    }
    continue;
   }
@@ -1309,38 +1449,54 @@ static int rtl_same_peer(const TcpPeer*a,const TcpPeer*b){
  return 1;
 }
 static void __attribute__((unused)) rtl_tcp_server_test(void){
- TcpPeer peer,incoming;ok("TCP SERVER LISTENER INITIALIZED ON PORT 8080");say("TCP SERVER READY\\r\\n");
+ TcpPeer peer,incoming;ok("TCP SERVER LISTENER INITIALIZED ON PORT 8080");say("TCP SERVER READY\\r\
+");
  for(uint32_t connection=0;connection<2u;connection++){
   for(;;){
-   expect(rtl_server_receive(&incoming),"TCP SERVER RECEIVE FAILED\\r\\n");
+   expect(rtl_server_receive(&incoming),"TCP SERVER RECEIVE FAILED\\r\
+");
    if((incoming.flags&0x02u)&&!(incoming.flags&0x10u)){peer=incoming;break;}
   }
   uint32_t server_seq=0x76543210u+connection*0x10000u,client_next=peer.seq+1u;
-  expect(rtl_tcp_server_send(&peer,server_seq,client_next,0x12u,0,0u),"TCP SERVER SYN-ACK SEND FAILED\\r\\n");
+  expect(rtl_tcp_server_send(&peer,server_seq,client_next,0x12u,0,0u),"TCP SERVER SYN-ACK SEND FAILED\\r\
+");
   if(connection==0u)ok("TCP SERVER ACCEPTED FIRST CLIENT SYN");
   else ok("TCP SERVER ACCEPTED SECOND CLIENT SYN");
   int established=0;
   for(uint32_t i=0;i<40u;i++){
-   expect(rtl_server_receive(&incoming),"TCP SERVER HANDSHAKE ACK RECEIVE FAILED\\r\\n");
+   expect(rtl_server_receive(&incoming),"TCP SERVER HANDSHAKE ACK RECEIVE FAILED\\r\
+");
    if(!rtl_same_peer(&peer,&incoming))continue;
    if((incoming.flags&0x10u)&&incoming.ack==server_seq+1u){established=1;break;}
    if((incoming.flags&0x02u)&&!(incoming.flags&0x10u))rtl_tcp_server_send(&peer,server_seq,incoming.seq+1u,0x12u,0,0u);
   }
-  expect(established,"TCP SERVER HANDSHAKE ACK INVALID\\r\\n");
+  expect(established,"TCP SERVER HANDSHAKE ACK INVALID\\r\
+");
   if(connection==0u)ok("TCP SERVER ESTABLISHED FIRST CLIENT");
   else ok("TCP SERVER ESTABLISHED SECOND CLIENT");
   int request_seen=0;
   for(uint32_t i=0;i<40u;i++){
-   expect(rtl_server_receive(&incoming),"TCP SERVER HTTP REQUEST RECEIVE FAILED\\r\\n");
+   expect(rtl_server_receive(&incoming),"TCP SERVER HTTP REQUEST RECEIVE FAILED\\r\
+");
    if(!rtl_same_peer(&peer,&incoming))continue;
    if(incoming.payload_len){peer=incoming;client_next=peer.seq+peer.payload_len;request_seen=1;break;}
-   if(incoming.flags&0x01u)die("TCP CLIENT CLOSED BEFORE HTTP REQUEST\\r\\n");
+   if(incoming.flags&0x01u)die("TCP CLIENT CLOSED BEFORE HTTP REQUEST\\r\
+");
   }
-  expect(request_seen&&peer.payload_len>=4u&&rtl_tcp_payload[0]=='G'&&rtl_tcp_payload[1]=='E'&&rtl_tcp_payload[2]=='T',"TCP SERVER DID NOT RECEIVE HTTP GET\\r\\n");
-  static const uint8_t response[]="HTTP/1.0 200 OK\\r\\nContent-Length: 13\\r\\nConnection: close\\r\\nContent-Type: text/plain\\r\\n\\r\\nSANAD SERVER\\n";
+  expect(request_seen&&peer.payload_len>=4u&&rtl_tcp_payload[0]=='G'&&rtl_tcp_payload[1]=='E'&&rtl_tcp_payload[2]=='T',"TCP SERVER DID NOT RECEIVE HTTP GET\\r\
+");
+  static const uint8_t response[]="HTTP/1.0 200 OK\\r\
+Content-Length: 13\\r\
+Connection: close\\r\
+Content-Type: text/plain\\r\
+\\r\
+SANAD SERVER\
+";
   uint32_t response_len=sizeof(response)-1u;
-  expect(rtl_tcp_server_send(&peer,server_seq+1u,client_next,0x18u,response,response_len),"TCP SERVER HTTP RESPONSE SEND FAILED\\r\\n");
-  expect(rtl_tcp_server_send(&peer,server_seq+1u+response_len,client_next,0x11u,0,0u),"TCP SERVER FIN SEND FAILED\\r\\n");
+  expect(rtl_tcp_server_send(&peer,server_seq+1u,client_next,0x18u,response,response_len),"TCP SERVER HTTP RESPONSE SEND FAILED\\r\
+");
+  expect(rtl_tcp_server_send(&peer,server_seq+1u+response_len,client_next,0x11u,0,0u),"TCP SERVER FIN SEND FAILED\\r\
+");
  }
  ok("TWO TCP CLIENTS SERVED WITH INDEPENDENT HANDSHAKES AND HTTP RESPONSES");
  ok("TCP SERVER CLOSED BOTH CLIENT STREAMS CLEANLY");
@@ -1348,7 +1504,9 @@ static void __attribute__((unused)) rtl_tcp_server_test(void){
 
 
 static uint32_t api_find_header_end(const uint8_t*r,uint32_t n){
- for(uint32_t i=0;i+3u<n;i++)if(r[i]=='\r'&&r[i+1u]=='\n'&&r[i+2u]=='\r'&&r[i+3u]=='\n')return i+4u;
+ for(uint32_t i=0;i+3u<n;i++)if(r[i]=='\r'&&r[i+1u]=='
+'&&r[i+2u]=='\r'&&r[i+3u]=='
+')return i+4u;
  return 0u;
 }
 static uint32_t api_content_length(const uint8_t*r,uint32_t header_end){
@@ -1379,9 +1537,18 @@ static int api_send_http(const TcpPeer*peer,uint32_t server_seq,uint32_t client_
  pos=api_append_text(response,pos,sizeof(response),"HTTP/1.1 ");
  pos=api_append_u32(response,pos,sizeof(response),status);
  response[pos++]=' ';pos=api_append_text(response,pos,sizeof(response),reason);
- pos=api_append_text(response,pos,sizeof(response),"\r\nContent-Type: application/json\r\nContent-Length: ");
+ pos=api_append_text(response,pos,sizeof(response),"\r
+Content-Type: application/json\r
+Content-Length: ");
  pos=api_append_u32(response,pos,sizeof(response),body_len);
- pos=api_append_text(response,pos,sizeof(response),"\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r\nAccess-Control-Allow-Headers: Authorization, Content-Type\r\nAccess-Control-Max-Age: 600\r\nConnection: close\r\n\r\n");
+ pos=api_append_text(response,pos,sizeof(response),"\r
+Access-Control-Allow-Origin: *\r
+Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r
+Access-Control-Allow-Headers: Authorization, Content-Type\r
+Access-Control-Max-Age: 600\r
+Connection: close\r
+\r
+");
  if(pos+body_len>sizeof(response))return 0;
  for(uint32_t i=0;i<body_len;i++)response[pos+i]=body[i];
  uint32_t total=pos+body_len;
@@ -1391,17 +1558,21 @@ static int api_send_http(const TcpPeer*peer,uint32_t server_seq,uint32_t client_
 }
 static int api_http_receive(TcpPeer*peer,uint32_t*server_seq,uint32_t*client_next,uint8_t*request,uint32_t*request_len){
  TcpPeer incoming;
- for(;;){expect(rtl_server_receive(&incoming),"SANAD API SYN RECEIVE FAILED\r\n");if((incoming.flags&0x02u)&&!(incoming.flags&0x10u)){*peer=incoming;break;}}
+ for(;;){expect(rtl_server_receive(&incoming),"SANAD API SYN RECEIVE FAILED\r
+");if((incoming.flags&0x02u)&&!(incoming.flags&0x10u)){*peer=incoming;break;}}
  *server_seq=0x87654321u+api_meta.generation*0x1000u+api_meta.count*0x100u;
  *client_next=peer->seq+1u;
- expect(rtl_tcp_server_send(peer,*server_seq,*client_next,0x12u,0,0u),"SANAD API SYN-ACK FAILED\r\n");
+ expect(rtl_tcp_server_send(peer,*server_seq,*client_next,0x12u,0,0u),"SANAD API SYN-ACK FAILED\r
+");
  int established=0;
  for(uint32_t i=0;i<80u;i++){
-  expect(rtl_server_receive(&incoming),"SANAD API HANDSHAKE RECEIVE FAILED\r\n");
+  expect(rtl_server_receive(&incoming),"SANAD API HANDSHAKE RECEIVE FAILED\r
+");
   if(!rtl_same_peer(peer,&incoming))continue;
   if((incoming.flags&0x10u)&&incoming.ack==*server_seq+1u){
    established=1;
-   if(incoming.payload_len){if(incoming.payload_len>4096u)return 0;*peer=incoming;for(uint32_t k=0;k<incoming.payload_len;k++)request[k]=rtl_tcp_payload[k];*request_len=incoming.payload_len;*client_next=incoming.seq+incoming.payload_len;expect(rtl_tcp_server_send(peer,*server_seq+1u,*client_next,0x10u,0,0u),"SANAD API EARLY DATA ACK FAILED\\r\\n");}
+   if(incoming.payload_len){if(incoming.payload_len>4096u)return 0;*peer=incoming;for(uint32_t k=0;k<incoming.payload_len;k++)request[k]=rtl_tcp_payload[k];*request_len=incoming.payload_len;*client_next=incoming.seq+incoming.payload_len;expect(rtl_tcp_server_send(peer,*server_seq+1u,*client_next,0x10u,0,0u),"SANAD API EARLY DATA ACK FAILED\\r\
+");}
    break;
   }
   if((incoming.flags&0x02u)&&!(incoming.flags&0x10u))rtl_tcp_server_send(peer,*server_seq,incoming.seq+1u,0x12u,0,0u);
@@ -1410,7 +1581,8 @@ static int api_http_receive(TcpPeer*peer,uint32_t*server_seq,uint32_t*client_nex
  uint32_t header_end=api_find_header_end(request,*request_len),content_len=header_end?api_content_length(request,header_end):0u;
  for(uint32_t i=0;i<100u;i++){
   if(header_end&&*request_len>=header_end+content_len)return 1;
-  expect(rtl_server_receive(&incoming),"SANAD API HTTP RECEIVE FAILED\r\n");
+  expect(rtl_server_receive(&incoming),"SANAD API HTTP RECEIVE FAILED\r
+");
   if(!rtl_same_peer(peer,&incoming))continue;
   if(incoming.flags&0x04u)return 0;
   if(incoming.payload_len){
@@ -1418,10 +1590,12 @@ static int api_http_receive(TcpPeer*peer,uint32_t*server_seq,uint32_t*client_nex
     if(*request_len+incoming.payload_len>4096u)return 0;
     for(uint32_t k=0;k<incoming.payload_len;k++)request[*request_len+k]=rtl_tcp_payload[k];
     *request_len+=incoming.payload_len;*client_next+=incoming.payload_len;*peer=incoming;
-    expect(rtl_tcp_server_send(peer,*server_seq+1u,*client_next,0x10u,0,0u),"SANAD API REQUEST ACK FAILED\r\n");
+    expect(rtl_tcp_server_send(peer,*server_seq+1u,*client_next,0x10u,0,0u),"SANAD API REQUEST ACK FAILED\r
+");
     header_end=api_find_header_end(request,*request_len);if(header_end)content_len=api_content_length(request,header_end);
    }else if((int32_t)(incoming.seq-*client_next)<0){
-    expect(rtl_tcp_server_send(peer,*server_seq+1u,*client_next,0x10u,0,0u),"SANAD API DUPLICATE ACK FAILED\r\n");
+    expect(rtl_tcp_server_send(peer,*server_seq+1u,*client_next,0x10u,0,0u),"SANAD API DUPLICATE ACK FAILED\r
+");
    }
   }
   if((incoming.flags&0x01u)&&header_end&&*request_len>=header_end+content_len)return 1;
@@ -1558,11 +1732,13 @@ static int api_revoke_session(const uint8_t *request,uint32_t header_end){
 
 static void rtl_sanad_api_server(void){
  uint32_t initial_count=api_meta.count;
- ok("SANAD API LISTENER INITIALIZED ON PORT 8080");say("SANAD API SERVER READY\r\n");
+ ok("SANAD API LISTENER INITIALIZED ON PORT 8080");say("SANAD API SERVER READY\r
+");
  for(;;){
   TcpPeer peer;uint32_t server_seq=0,client_next=0,request_len=0;
   static uint8_t request[4096];for(uint32_t i=0;i<sizeof(request);i++)request[i]=0;
-  expect(api_http_receive(&peer,&server_seq,&client_next,request,&request_len),"SANAD API REQUEST ASSEMBLY FAILED\r\n");
+  expect(api_http_receive(&peer,&server_seq,&client_next,request,&request_len),"SANAD API REQUEST ASSEMBLY FAILED\r
+");
   ok("SANAD HTTP TCP REQUEST RECEIVED");
   uint32_t header_end=api_find_header_end(request,request_len),status=200u,body_len=0;
   uint8_t body[1000];uint32_t id=0;int stop=0;
@@ -1595,12 +1771,18 @@ static void rtl_sanad_api_server(void){
      p=api_append_u32(body,p,sizeof(body),user_id);body[p++]='}';body_len=p;status=201u;
      ok("SANAD API ACCOUNT REGISTERED AND STORED ON ATA");
     }else{
-     if(rc==-1)say("IDENTITY REGISTER RC -1 VALIDATION OR CAPACITY\r\n");
-     else if(rc==-2)say("IDENTITY REGISTER RC -2 USER SCAN FAILED\r\n");
-     else if(rc==-4)say("IDENTITY REGISTER RC -4 USER HASH OR RNG FAILED\r\n");
-     else if(rc==-5)say("IDENTITY REGISTER RC -5 ATA USER WRITE FAILED\r\n");
-     else if(rc==-6)say("IDENTITY REGISTER RC -6 USER READBACK FAILED\r\n");
-     else if(rc==-7)say("IDENTITY REGISTER RC -7 METADATA COMMIT FAILED\r\n");
+     if(rc==-1)say("IDENTITY REGISTER RC -1 VALIDATION OR CAPACITY\r
+");
+     else if(rc==-2)say("IDENTITY REGISTER RC -2 USER SCAN FAILED\r
+");
+     else if(rc==-4)say("IDENTITY REGISTER RC -4 USER HASH OR RNG FAILED\r
+");
+     else if(rc==-5)say("IDENTITY REGISTER RC -5 ATA USER WRITE FAILED\r
+");
+     else if(rc==-6)say("IDENTITY REGISTER RC -6 USER READBACK FAILED\r
+");
+     else if(rc==-7)say("IDENTITY REGISTER RC -7 METADATA COMMIT FAILED\r
+");
      status=rc==-3?409u:400u;static const uint8_t rejected[]="{\"error\":\"registration_rejected\"}";
      body_len=sizeof(rejected)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=rejected[i];
     }
@@ -1671,13 +1853,15 @@ static void rtl_sanad_api_server(void){
         (api_text_eq(domain_method,"GET")&&actual!=0u)){
       status=400u;body_len=sizeof(bad_request)-1u;for(uint32_t z=0;z<body_len;z++)body[z]=bad_request[z];
      }else{
-      if(api_text_eq(domain_method,"POST")){say("DOMAIN STORE NEXT LBA ");say_hex((uint32_t)domain_objects.next_lba);say(" REQUEST BODY ");say_hex(actual);say("\\r\\n");}
+      if(api_text_eq(domain_method,"POST")){say("DOMAIN STORE NEXT LBA ");say_hex((uint32_t)domain_objects.next_lba);say(" REQUEST BODY ");say_hex(actual);say("\\r\
+");}
       uint32_t outn=0;int drc=sanad_kernel_api_dispatch(&domain_api,principal,domain_method,domain_path,
         header_end?request+header_end:0,actual,body,sizeof(body),&outn);
       if(drc==0){body_len=outn;status=api_text_eq(domain_method,"POST")?201u:200u;
        ok("SANAD HTTP REQUEST AUTHORIZED AND COMMITTED THROUGH DOMAIN STORE");
       }else{
-       say("DOMAIN API DISPATCH ERROR ");say_hex((uint32_t)drc);say(" NEXT LBA ");say_hex((uint32_t)domain_objects.next_lba);say("\\r\\n");
+       say("DOMAIN API DISPATCH ERROR ");say_hex((uint32_t)drc);say(" NEXT LBA ");say_hex((uint32_t)domain_objects.next_lba);say("\\r\
+");
        status=drc==-3?507u:(drc==-4?404u:(drc==-5?413u:(drc==-7?403u:400u)));
        body_len=sizeof(bad_request)-1u;for(uint32_t z=0;z<body_len;z++)body[z]=bad_request[z];
       }
@@ -1735,15 +1919,20 @@ static void rtl_sanad_api_server(void){
    uint32_t owner=api_authenticated_user(request,header_end),recipient=0u;
    char message_text[400],recipient_name[SANAD_USERNAME_MAX+1u];
    if(!owner){status=401u;static const uint8_t unauthorized[]="{\"error\":\"unauthorized\"}";body_len=sizeof(unauthorized)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=unauthorized[j];}
-   else if(!header_end||!api_has_json_content_type(request,header_end)||content_len!=actual||actual>484u){say("MESSAGE BAD HTTP BODY\r\n");
+   else if(!header_end||!api_has_json_content_type(request,header_end)||content_len!=actual||actual>484u){say("MESSAGE BAD HTTP BODY\r
+");
     status=400u;body_len=sizeof(bad_request)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=bad_request[j];
-   }else if(!api_json_u32(request+header_end,actual,"recipient_id",&recipient)){say("MESSAGE RECIPIENT PARSE FAILED\r\n");
+   }else if(!api_json_u32(request+header_end,actual,"recipient_id",&recipient)){say("MESSAGE RECIPIENT PARSE FAILED\r
+");
     status=422u;body_len=sizeof(bad_request)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=bad_request[j];
-   }else if(sanad_identity_store_get_username(&api_identity_store,recipient,recipient_name,sizeof(recipient_name))!=0){say("MESSAGE RECIPIENT UNKNOWN\r\n");
+   }else if(sanad_identity_store_get_username(&api_identity_store,recipient,recipient_name,sizeof(recipient_name))!=0){say("MESSAGE RECIPIENT UNKNOWN\r
+");
     status=404u;body_len=sizeof(not_found)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=not_found[j];
-   }else if(!api_json_string(request+header_end,actual,"body",message_text,sizeof(message_text))){say("MESSAGE BODY PARSE FAILED\r\n");
+   }else if(!api_json_string(request+header_end,actual,"body",message_text,sizeof(message_text))){say("MESSAGE BODY PARSE FAILED\r
+");
     status=400u;body_len=sizeof(bad_request)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=bad_request[j];
-   }else if(!api_post_create(request+header_end,actual,owner,&id)){say("MESSAGE ATA STORE FAILED\r\n");status=507u;body_len=sizeof(bad_request)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=bad_request[j];
+   }else if(!api_post_create(request+header_end,actual,owner,&id)){say("MESSAGE ATA STORE FAILED\r
+");status=507u;body_len=sizeof(bad_request)-1u;for(uint32_t j=0;j<body_len;j++)body[j]=bad_request[j];
    }else{status=201u;uint32_t p=0;for(uint32_t j=0;j<sizeof(created)-1u;j++)body[p++]=created[j];p=api_append_u32(body,p,sizeof(body),id);body[p++]='}';body_len=p;ok("SANAD DIRECT MESSAGE STORED WITH SENDER OWNERSHIP");}
   }else if(api_prefix(request,request_len,"POST /v1/posts/")){
    uint32_t user=api_authenticated_user(request,header_end),i=15u;id=0u;
@@ -1793,7 +1982,8 @@ static void rtl_sanad_api_server(void){
   }
  }
   const char*reason=status==204u?"No Content":(status==200u?"OK":(status==201u?"Created":(status==400u?"Bad Request":(status==401u?"Unauthorized":(status==422u?"Unprocessable Content":(status==403u?"Forbidden":(status==409u?"Conflict":(status==507u?"Insufficient Storage":"Not Found"))))))));
-  expect(api_send_http(&peer,server_seq,client_next,status,reason,body,body_len),"SANAD API HTTP RESPONSE FAILED\r\n");
+  expect(api_send_http(&peer,server_seq,client_next,status,reason,body,body_len),"SANAD API HTTP RESPONSE FAILED\r
+");
   ok("SANAD API RESPONSE SENT; READY FOR NEXT TCP CONNECTION");
   if(stop){if(initial_count)ok("SANAD API RECORD RECOVERED AFTER COLD BOOT");else ok("SANAD API POST READBACK VERIFIED IN FIRST BOOT");ok("SANAD API REQUEST BATCH COMPLETED");return;}
 
@@ -1815,7 +2005,8 @@ static int rtl_udp_server_receive(UdpPeer*peer){
     put16(reply+12u,0x0806u);put16(reply+14u,1u);put16(reply+16u,0x0800u);reply[18]=6u;reply[19]=4u;put16(reply+20u,2u);
     for(uint32_t i=0;i<6u;i++){reply[22u+i]=rtl_mac[i];reply[32u+i]=rtl_frame[22u+i];}
     for(uint32_t i=0;i<4u;i++){reply[28u+i]=rtl_guest_ip[i];reply[38u+i]=rtl_frame[28u+i];}
-    expect(rtl_send(reply,42u),"UDP SERVER ARP REPLY FAILED\\r\\n");
+    expect(rtl_send(reply,42u),"UDP SERVER ARP REPLY FAILED\\r\
+");
    }
    continue;
   }
@@ -1845,46 +2036,62 @@ static int rtl_udp_server_send(const UdpPeer*peer,const uint8_t*payload,uint32_t
  return rtl_send(frame,frame_len);
 }
 static void __attribute__((unused)) rtl_udp_server_test(void){
- UdpPeer peer;ok("UDP SERVER LISTENER INITIALIZED ON PORT 8081");say("UDP SERVER READY\\r\\n");
+ UdpPeer peer;ok("UDP SERVER LISTENER INITIALIZED ON PORT 8081");say("UDP SERVER READY\\r\
+");
  for(uint32_t n=0;n<3u;n++){
-  expect(rtl_udp_server_receive(&peer),"UDP SERVER RECEIVE FAILED\\r\\n");
+  expect(rtl_udp_server_receive(&peer),"UDP SERVER RECEIVE FAILED\\r\
+");
   static const char prefix[]="SANAD-UDP-PING-";
-  expect(peer.length==sizeof(prefix)+0u,"UDP SERVER DATAGRAM LENGTH INVALID\\r\\n");
-  for(uint32_t i=0;i<sizeof(prefix)-1u;i++)expect(rtl_udp_payload[i]==(uint8_t)prefix[i],"UDP SERVER DATAGRAM CONTENT INVALID\\r\\n");
-  expect(rtl_udp_payload[sizeof(prefix)-1u]==(uint8_t)('0'+n),"UDP SERVER DATAGRAM ORDER INVALID\\r\\n");
-  expect(rtl_udp_server_send(&peer,rtl_udp_payload,peer.length),"UDP SERVER ECHO TRANSMIT FAILED\\r\\n");
+  expect(peer.length==sizeof(prefix)+0u,"UDP SERVER DATAGRAM LENGTH INVALID\\r\
+");
+  for(uint32_t i=0;i<sizeof(prefix)-1u;i++)expect(rtl_udp_payload[i]==(uint8_t)prefix[i],"UDP SERVER DATAGRAM CONTENT INVALID\\r\
+");
+  expect(rtl_udp_payload[sizeof(prefix)-1u]==(uint8_t)('0'+n),"UDP SERVER DATAGRAM ORDER INVALID\\r\
+");
+  expect(rtl_udp_server_send(&peer,rtl_udp_payload,peer.length),"UDP SERVER ECHO TRANSMIT FAILED\\r\
+");
  }
  ok("UDP SERVER RECEIVED AND ECHOED THREE HOST DATAGRAMS");
  ok("UDP SERVER PRESERVED CLIENT PORT AND PAYLOAD INTEGRITY");
 }
 void kernel_main(void){
  outb(COM+1,0);outb(COM+3,0x80);outb(COM,3);outb(COM+1,0);outb(COM+3,3);outb(COM+2,0xC7);outb(COM+4,0x0B);
- expect(api_meta_load(),"SANAD API METADATA RECOVERY FAILED\\r\\n");
+ expect(api_meta_load(),"SANAD API METADATA RECOVERY FAILED\\r\
+");
  expect(sanad_identity_store_open(&api_identity_store,0,api_identity_read_sector,api_identity_write_sector,
-                                  sanad_identity_hardware_random,0)==0,"SANAD IDENTITY STORE INITIALIZATION FAILED\\r\\n");
+                                  sanad_identity_hardware_random,0)==0,"SANAD IDENTITY STORE INITIALIZATION FAILED\\r\
+");
  if(api_meta.count){
   ok("SANAD API METADATA RECOVERED AFTER COLD BOOT");
   paging_init();pic_timer_init();__asm__ volatile("sti");
   rtl_arp_gateway_test();
   rtl_dhcp_offer_test();
-  expect(domain_store_init()==0,"SANAD DOMAIN STORE INITIALIZATION FAILED\\r\\n");
+  expect(domain_store_init()==0,"SANAD DOMAIN STORE INITIALIZATION FAILED\\r\
+");
   rtl_sanad_api_server();
-  say("SANAD API COLD-BOOT RECOVERY COMPLETE\\r\\n");
+  say("SANAD API COLD-BOOT RECOVERY COMPLETE\\r\
+");
   for(;;)__asm__ volatile("cli;hlt");
  }
  uint32_t pending_index=0;
  if(alloc_intent_load(&pending_index)){
   alloc_intent_recovery_test(pending_index);
-  say("EXPERIMENT 59 RESULT: PASS\\r\\nEXPERIMENT 59 COMPLETE\\r\\n");
+  say("EXPERIMENT 59 RESULT: PASS\\r\
+EXPERIMENT 59 COMPLETE\\r\
+");
   for(;;)__asm__ volatile("cli;hlt");
  }
  if(alloc_marker_load()){
   alloc_cold_boot_test();
-  say("EXPERIMENT 58 RESULT: PASS\\r\\nEXPERIMENT 58 COMPLETE\\r\\n");
+  say("EXPERIMENT 58 RESULT: PASS\\r\
+EXPERIMENT 58 COMPLETE\\r\
+");
   for(;;)__asm__ volatile("cli;hlt");
  }
- say("SANAD EXPERIMENT 56: PERSISTENT PRIVATE DIRECTORIES\r\n");
- expect(metadata_load(),"SWAP METADATA INITIALIZATION FAILED\r\n");
+ say("SANAD EXPERIMENT 56: PERSISTENT PRIVATE DIRECTORIES\r
+");
+ expect(metadata_load(),"SWAP METADATA INITIALIZATION FAILED\r
+");
  ok("DUAL-COPY SWAP METADATA INITIALIZATION");
  paging_init();ok("PAGING AND PAGE FAULT HANDLER INITIALIZATION");
  swap_validation();
@@ -1892,13 +2099,17 @@ void kernel_main(void){
  alloc_initial_test();
  rtl_arp_gateway_test();
  rtl_dhcp_offer_test();
- expect(domain_store_init()==0,"SANAD DOMAIN STORE INITIALIZATION FAILED\\r\\n");
- expect(api_meta_load(),"SANAD API METADATA RECOVERY FAILED\r\n");
+ expect(domain_store_init()==0,"SANAD DOMAIN STORE INITIALIZATION FAILED\\r\
+");
+ expect(api_meta_load(),"SANAD API METADATA RECOVERY FAILED\r
+");
  pic_timer_init();__asm__ volatile("sti");
   ok("SANAD API DOUBLE-COPY METADATA RECOVERED");
  rtl_sanad_api_server();
- if(file_verify_disk(0u,0u,0xA11CEu)||file_verify_disk(0u,1u,0xCAFEu)||file_verify_disk(1u,0u,0xB0Bu)||file_verify_disk(1u,1u,0xFACEu))die("FILES EXIST BEFORE DIRECTORY TEST\r\n");
+ if(file_verify_disk(0u,0u,0xA11CEu)||file_verify_disk(0u,1u,0xCAFEu)||file_verify_disk(1u,0u,0xB0Bu)||file_verify_disk(1u,1u,0xFACEu))die("FILES EXIST BEFORE DIRECTORY TEST\r
+");
  DirMeta d;uint32_t active;
- if(dir_load(0u,&d,&active)||dir_load(1u,&d,&active))die("DIRECTORY EXISTS BEFORE DIRECTORY TEST\r\n");
+ if(dir_load(0u,&d,&active)||dir_load(1u,&d,&active))die("DIRECTORY EXISTS BEFORE DIRECTORY TEST\r
+");
  ring3_test();
 }
