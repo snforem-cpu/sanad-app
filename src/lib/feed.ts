@@ -1,14 +1,13 @@
 "use client";
 
-import type { Models } from "appwrite";
-import { kernelCurrentUser } from "@/lib/sanad-kernel-client";
+import { kernelCurrentUser, type KernelRecord } from "@/lib/sanad-kernel-client";
 import { getMemberProfile, type SocialPost } from "@/lib/social";
 import { kernelCreate, kernelList } from "@/lib/sanad-kernel-client";
 import type { Listing } from "@/lib/matching";
 
 const recorded = new Set<string>();
 
-type FeedEvent = Models.Row & {
+type FeedEvent = KernelRecord & {
   userId: string; eventType: string; targetType: string; targetId: string;
   ownerId: string; city: string; topics: string; createdAt: string;
 };
@@ -30,7 +29,7 @@ export async function loadFeedContext(): Promise<FeedContext | null> {
     const user = await kernelCurrentUser();
     const [profile, reactions, storedEvents] = await Promise.all([
       getMemberProfile(user.$id),
-      kernelList<Models.Row & { reactionType:string; userId:string; ownerId?:string; targetId:string; targetType:string }>("reactions"),
+      kernelList<KernelRecord & { reactionType:string; userId:string; ownerId?:string; targetId:string; targetType:string }>("reactions"),
       kernelList<FeedEvent>("feed_events"),
     ]);
     const events = storedEvents
