@@ -83,6 +83,15 @@ jobs:
           print("Server chain certificates:",len(certs))
           PY
           openssl verify -CAfile /tmp/appwrite-root.pem -untrusted /tmp/appwrite-intermediates.pem -verify_hostname "$HOST" /tmp/appwrite-leaf.pem
+      - name: Check unauthenticated Appwrite API response for configured project IDs
+        run: |
+          set -eu
+          for project in 6b263b09001dc986c50a 6b2d2fbc00318dc7526e; do
+            code=$(curl -sS --max-time 20 -o "/tmp/appwrite-$project.json" -w '%{http_code}' -H "X-Appwrite-Project: $project" https://fra.cloud.appwrite.io/v1/account)
+            echo "Appwrite project $project returned HTTP $code"
+            cat "/tmp/appwrite-$project.json"
+            echo
+          done
       - name: Fetch pinned Mbed TLS and build freestanding i386 archives
         run: |
           set -eu
