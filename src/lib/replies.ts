@@ -1,11 +1,8 @@
 import type { Models } from "appwrite";
-import { Query, TablesDB } from "appwrite";
-import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
+import { kernelCurrentUser } from "@/lib/sanad-kernel-client";
 import { createMemberNotification } from "@/lib/community";
-import { kernelCreate, kernelList, kernelRead } from "@/lib/sanad-kernel-client";
+import { kernelCreate, kernelCurrentUser, kernelList, kernelRead } from "@/lib/sanad-kernel-client";
 
-const tablesDB = new TablesDB(appwriteClient);
-const DATABASE_ID = "sanad";
 
 export type Reply = {
   id: string;
@@ -60,13 +57,10 @@ export async function createReply(listingId: string, body: string): Promise<Repl
   if (parent.postType !== "question") {
     throw new Error("Replies can only be added to community questions.");
   }
-  const user = await appwriteAccount.get();
+  const user = await kernelCurrentUser();
   if(parent.ownerId&&parent.ownerId!==user.$id){
-    const [outgoing,incoming]=await Promise.all([
-      tablesDB.listRows({databaseId:DATABASE_ID,tableId:"user_blocks",queries:[Query.equal("blockerId",[user.$id]),Query.equal("blockedId",[String(parent.ownerId)]),Query.limit(1)]}),
-      tablesDB.listRows({databaseId:DATABASE_ID,tableId:"user_blocks",queries:[Query.equal("blockerId",[String(parent.ownerId)]),Query.equal("blockedId",[user.$id]),Query.limit(1)]}),
-    ]);
-    if(outgoing.rows.length||incoming.rows.length)throw new Error("لا يمكنك الإجابة بسبب الحظر بين الحسابين.");
+    const edges=await kernelList<{blockerId:string;blockedId:string}>("blocks");
+    if(edges.some(edge=>(edge.blockerId===user.$id&&edge.blockedId===parent.ownerId)||(edge.blockerId===parent.ownerId&&edge.blockedId===user.$id)))throw new Error("لا يمكنك الإجابة بسبب الحظر بين الحسابين.");
   }
   const id=await kernelCreate("answers",{
     listingId,ownerId:user.$id,ownerName:user.name||"عضو سند",
