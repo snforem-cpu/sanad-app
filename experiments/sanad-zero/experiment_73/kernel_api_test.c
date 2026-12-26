@@ -82,7 +82,7 @@ int main(void){
  const char support_message[]="{\"ticketId\":\"1\",\"senderType\":\"user\",\"recipientId\":111,\"body\":\"help details\"}";
  assert(!sanad_kernel_api_dispatch(&api,111,"POST","/v1/support_messages",support_message,sizeof(support_message)-1u,response,sizeof(response),&n));
  uint64_t support_message_id=response_id(response,n);assert(support_message_id>0);
- char support_path[64];const char support_prefix[]="/v1/support_messages/";memcpy(support_path,support_prefix,sizeof(support_prefix)-1u);uint32_t sp=(uint32_t)(sizeof(support_prefix)-1u);rn=0;for(uint64_t v=support_message_id;v;v/=10u)rev[rn++]=(char)('0'+v%10u);while(rn)support_path[sp++]=rev[--rn];support_path[sp]=0;
+ char support_path[64];const char support_prefix[]="/v1/support_messages/";memcpy(support_path,support_prefix,sizeof(support_prefix)-1u);uint32_t sp=(uint32_t)(sizeof(support_prefix)-1u);char support_rev[24];uint32_t support_n=0;for(uint64_t v=support_message_id;v;v/=10u)support_rev[support_n++]=(char)('0'+v%10u);while(support_n)support_path[sp++]=support_rev[--support_n];support_path[sp]=0;
  assert(!sanad_kernel_api_dispatch(&api,111,"GET",support_path,0,0,response,sizeof(response),&n));
  assert(sanad_kernel_api_dispatch(&api,999,"GET",support_path,0,0,response,sizeof(response),&n)==-7);
  const char report[]="{\"reporterId\":\"111\",\"targetType\":\"post\",\"targetId\":\"3\",\"reason\":\"spam\"}";
