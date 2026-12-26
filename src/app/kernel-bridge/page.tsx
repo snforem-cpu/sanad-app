@@ -22,7 +22,11 @@ export default function KernelBridgePage() {
 
   async function signIn() {
     let user;
-    try { user = await kernelLogin(username.trim(), password); }\n    catch { try { await kernelRegister(username.trim(), password); } catch { /* existing account: retry login */ } user = await kernelLogin(username.trim(), password); }
+    try { user = await kernelLogin(username.trim(), password); }
+    catch {
+      try { await kernelRegister(username.trim(), password); } catch { /* existing account: retry login */ }
+      user = await kernelLogin(username.trim(), password);
+    }
     pass("تسجيل الدخول والتحقق من الجلسة", "المستخدم " + user.user_id);
     return user;
   }
