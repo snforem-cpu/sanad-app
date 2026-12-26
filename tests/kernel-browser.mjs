@@ -11,11 +11,13 @@ try {
   const page = await context.newPage();
   const browserErrors = [];
   page.on("pageerror", error => browserErrors.push(error.message));
-  await page.goto("http://127.0.0.1:3000/kernel-bridge", { waitUntil: "domcontentloaded" });
+  await page.goto("http://127.0.0.1:3000/kernel-bridge", { waitUntil: "networkidle", timeout: 30000 });
+  await page.waitForTimeout(1500);
   await page.fill("#kernel-username", "browser-test-appwrite-user");
   await page.fill("#kernel-password", "a-long-secure-passphrase");
   if (mode === "create") {
     await page.click("#run-create");
+    await page.waitForFunction(() => document.querySelector("#kernel-status")?.textContent?.includes("جارٍ تنفيذ"), null, { timeout: 5000 });
     try {
       await page.waitForFunction(() => document.querySelector("#kernel-status")?.textContent?.includes("نجح اختبار الكتابة"), null, { timeout: 45000 });
     } catch (error) {
@@ -34,6 +36,7 @@ try {
     console.log("SANAD_HOME_FEED_READS_KERNEL_POSTS: PASS");
   } else if (mode === "verify") {
     await page.click("#run-verify");
+    await page.waitForFunction(() => document.querySelector("#kernel-status")?.textContent?.includes("جارٍ التحقق"), null, { timeout: 5000 });
     try {
       await page.waitForFunction(() => document.querySelector("#kernel-status")?.textContent?.includes("نجح اختبار استعادة"), null, { timeout: 45000 });
     } catch (error) {
