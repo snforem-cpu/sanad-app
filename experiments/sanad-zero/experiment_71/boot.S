@@ -7,54 +7,67 @@
 .short 0
 .short 0
 .long 8
+
 .section .text
 .code32
 .global _start
 .extern kernel_main
 _start:
  cli
- lgdt gdt_ptr
- ljmp $0x08,$1f
-1:
+ /* Initialize COM1 and emit an early boot marker. */
+ mov $0x3f9,%dx
+ xor %al,%al
+ outb %al,%dx
+ mov $0x3fb,%dx
+ mov $0x80,%al
+ outb %al,%dx
+ mov $0x3f8,%dx
+ mov $3,%al
+ outb %al,%dx
+ mov $0x3f9,%dx
+ xor %al,%al
+ outb %al,%dx
+ mov $0x3fb,%dx
+ mov $3,%al
+ outb %al,%dx
+ mov $0x3fa,%dx
+ mov $0xc7,%al
+ outb %al,%dx
+ mov $0x3fc,%dx
+ mov $0x0b,%al
+ outb %al,%dx
+ mov $0x3f8,%dx
+ mov $0x42,%al
+ outb %al,%dx
+
+ lgdt sanad_gdt_ptr
+ ljmp $0x08,$sanad_gdt_ready
+sanad_gdt_ready:
  mov $0x10,%ax
  mov %ax,%ds
  mov %ax,%es
  mov %ax,%ss
- mov $stack_top,%esp
+ mov $sanad_stack_top,%esp
  mov $0x3f8,%dx
- mov 
-2: hlt
- jmp 2b
-.section .data
-.align 8
-gdt:
-.quad 0
-.quad 0x00CF9A000000FFFF
-.quad 0x00CF92000000FFFF
-gdt_end:
-gdt_ptr:
-.word gdt_end-gdt-1
-.long gdt
-.section .bss
-.align 16
-.skip 8192
-stack_top:
-S',%al
+ mov $0x53,%al
  outb %al,%dx
  call kernel_main
-2: hlt
- jmp 2b
+sanad_hang:
+ hlt
+ jmp sanad_hang
+
 .section .data
 .align 8
-gdt:
+sanad_gdt:
 .quad 0
 .quad 0x00CF9A000000FFFF
 .quad 0x00CF92000000FFFF
-gdt_end:
-gdt_ptr:
-.word gdt_end-gdt-1
-.long gdt
+sanad_gdt_end:
+sanad_gdt_ptr:
+.word sanad_gdt_end-sanad_gdt-1
+.long sanad_gdt
+
 .section .bss
 .align 16
 .skip 8192
-stack_top:
+sanad_stack_top:
