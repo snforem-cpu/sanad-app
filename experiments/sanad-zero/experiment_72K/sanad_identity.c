@@ -31,13 +31,13 @@ int sanad_password_valid(const char *password) {
     return n >= SANAD_PASSWORD_MIN && n <= SANAD_PASSWORD_MAX;
 }
 int sanad_password_derive(const uint8_t *password, size_t password_length,
-                          const uint8_t salt[SANAD_PASSWORD_SALT_BYTES],
+                          const uint8_t *salt, size_t salt_length,
                           uint32_t iterations,
                           uint8_t output[SANAD_PASSWORD_HASH_BYTES]) {
     const mbedtls_md_info_t *info;
     mbedtls_md_context_t context;
     int rc;
-    if (!password || !salt || !output || !password_length ||
+    if (!password || !salt || !salt_length || salt_length > 64u || !output || !password_length ||
         password_length > SANAD_PASSWORD_MAX || !iterations) return -1;
     info = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
     if (!info) return -2;
@@ -45,7 +45,7 @@ int sanad_password_derive(const uint8_t *password, size_t password_length,
     rc = mbedtls_md_setup(&context, info, 1);
     if (rc == 0)
         rc = mbedtls_pkcs5_pbkdf2_hmac(&context, password, password_length,
-                                      salt, SANAD_PASSWORD_SALT_BYTES,
+                                      salt, salt_length,
                                       iterations, SANAD_PASSWORD_HASH_BYTES,
                                       output);
     mbedtls_md_free(&context);
@@ -68,7 +68,7 @@ int sanad_user_create(sanad_user_record *user, uint32_t user_id,
         secure_zero(user, sizeof(*user));
         return -2;
     }
-    if (sanad_password_derive(password, password_length, user->salt,
+    if (sanad_password_derive(password, password_length, user->salt, sizeof(user->salt),
                               SANAD_PASSWORD_ITERATIONS,
                               user->password_hash) != 0) {
         secure_zero(user, sizeof(*user));
@@ -83,7 +83,7 @@ int sanad_user_verify(const sanad_user_record *user, const uint8_t *password,
     int rc;
     if (!user || !user->user_id || !(user->flags & 1u) || !password ||
         !password_length || password_length > SANAD_PASSWORD_MAX) return 0;
-    rc = sanad_password_derive(password, password_length, user->salt,
+    rc = sanad_password_derive(password, password_length, user->salt, sizeof(user->salt),
                                SANAD_PASSWORD_ITERATIONS, candidate);
     if (rc != 0) return 0;
     rc = constant_time_equal(candidate, user->password_hash, sizeof(candidate));
