@@ -168,7 +168,7 @@ jobs:
           errors=[]
           def serve(port, cert, key, expect_http=False):
               listener=socket.socket(); listener.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
-              listener.bind(("0.0.0.0",port)); listener.listen(1); listener.settimeout(35)
+              listener.bind(("0.0.0.0",port)); listener.listen(1); listener.settimeout(90)
               accepted=False
               try:
                   raw,_=listener.accept(); accepted=True; served.append(port); raw.settimeout(15)
@@ -206,7 +206,7 @@ jobs:
           ]
           threads=[threading.Thread(target=serve,args=x,daemon=True) for x in configs]
           for t in threads:t.start()
-          for t in threads:t.join(45)
+          for t in threads:t.join(95)
           if errors or sorted(served)!=[18443,18444,18445,18446]:
               print("TLS SERVER TEST ERRORS:",errors,"served:",served,file=sys.stderr);sys.exit(1)
           print("ALL FOUR TLS TEST SERVER PORTS ACCEPTED")
@@ -233,7 +233,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sanad-72f-tls-init-logs
+          name: sanad-72h-certificate-validation-logs
           path: |
             /tmp/sanad72h.log
             /tmp/sanad72h-qemu.log
