@@ -127,6 +127,16 @@ jobs:
           status,body=request("GET","/v1/posts/1")
           assert status==200 and json.loads(body)["title"]==post["title"],(status,body)
           print("READ BEFORE REBOOT:",body.decode())
+          message={"recipient_id":1,"body":"رسالة اختبار محفوظة"}
+          status,body=request("POST","/v1/messages",message,auth)
+          assert status==201 and json.loads(body)["id"]==2,(status,body)
+          print("DIRECT MESSAGE STORED: PASS")
+          status,body=request("GET","/v1/messages/2",headers=auth)
+          assert status==200 and json.loads(body)["body"]==message["body"],(status,body)
+          print("DIRECT MESSAGE READ BY PARTICIPANT: PASS")
+          status,body=request("GET","/v1/messages/2")
+          assert status==401,(status,body)
+          print("UNAUTHENTICATED MESSAGE READ REJECTED: PASS")
           status,body=request("POST","/v1/posts",post,{**auth,"Content-Type":"text/plain"})
           assert status==400,(status,body)
           print("WRONG CONTENT TYPE REJECTED: PASS")
@@ -187,6 +197,9 @@ jobs:
           status,body=request("GET","/v1/users/1")
           assert status==200 and json.loads(body)["username"]=="sudan_user",(status,body)
           print("PUBLIC PROFILE SURVIVES COLD REBOOT: PASS")
+          status,body=request("GET","/v1/messages/2",headers={"Authorization":"Bearer "+login["token"]})
+          assert status==200 and json.loads(body)["body"]=="رسالة اختبار محفوظة",(status,body)
+          print("DIRECT MESSAGE SURVIVES COLD REBOOT: PASS")
           PY
           for i in $(seq 1 150); do
             grep -Fq "SANAD API COLD-BOOT RECOVERY COMPLETE" /tmp/sanad72j-second.log && break
