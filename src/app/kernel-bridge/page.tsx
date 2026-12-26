@@ -5,7 +5,7 @@ import { kernelCreate, kernelList, ensureKernelSession, kernelRead, kernelReques
 
 type SavedIds = { profile: string; conversation: string; listing: string; post: string; comment: string; message: string };
 const IDS_KEY = "sanad.kernel.browser-test.ids";
-const USERNAME = "browser-test-appwrite-user";
+const USERNAME = "browser-test-kernel-user";
 const PASSWORD = "a-long-secure-passphrase";
 
 export default function KernelBridgePage() {
@@ -42,7 +42,7 @@ export default function KernelBridgePage() {
       pass("إنشاء ملف العضو وربطه بهوية النواة", profile.$id);
       const conversationId = "browser-test-" + user.user_id;
       const conversationRecordId = await kernelCreate("conversations", {
-        conversationId, ownerId: username.trim(), recipientUserId: "test-recipient-appwrite-user",
+        conversationId, ownerId: username.trim(), recipientUserId: "test-recipient-kernel-user",
         senderKernelId: user.user_id, recipientId: Number(recipientId),
         listingId: "", listingTitle: "محادثة اختبار المتصفح", createdAt: now,
       });
@@ -83,7 +83,7 @@ export default function KernelBridgePage() {
         recipientId: Number(recipientId),
         conversationId,
         senderId: username.trim(), senderKernelId: user.user_id,
-        recipientUserId: "test-recipient-appwrite-user",
+        recipientUserId: "test-recipient-kernel-user",
         body: "رسالة خاصة من اختبار المتصفح",
         createdAt: new Date().toISOString(),
       });
