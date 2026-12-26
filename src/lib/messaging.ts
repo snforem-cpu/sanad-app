@@ -1,10 +1,10 @@
-import type { Models } from "appwrite";
+import type { KernelRecord } from "@/lib/sanad-kernel-client";
 import { kernelCreate, kernelCurrentUser, kernelList, kernelRead, kernelUpdate } from "@/lib/sanad-kernel-client";
 import { getMemberProfile } from "@/lib/social";
 
 
 
-type MessageRow = Models.Row & {
+type MessageRow = KernelRecord & {
   $id: string;
   conversationId: string;
   senderId: string;
@@ -41,7 +41,7 @@ export type ConversationProfile = { userId: string; displayName: string; avatarI
 export async function getConversationProfiles(userIds: string[]): Promise<Record<string, ConversationProfile>> {
   const ids = [...new Set(userIds.filter(Boolean))];
   if (!ids.length) return {};
-  const profiles = await kernelList<Models.Row & ConversationProfile>("profiles");
+  const profiles = await kernelList<KernelRecord & ConversationProfile>("profiles");
   return Object.fromEntries(profiles.filter(profile => ids.includes(profile.userId)).map(profile => [
     profile.userId,
     { userId: profile.userId, displayName: profile.displayName || "عضو سند", avatarId: profile.avatarId || "" },
@@ -60,7 +60,7 @@ function toMessage(row: MessageRow): DirectMessage {
   };
 }
 
-type KernelMessageRow = Models.Row & MessageRow & {
+type KernelMessageRow = KernelRecord & MessageRow & {
   recipientId: number;
   recipientUserId: string;
   senderKernelId: number;
@@ -87,7 +87,7 @@ export async function startDirectConversation(targetUserId: string): Promise<Con
   const recipientKernelId = await profileKernelId(target);
   const senderKernelId = await profileKernelId(user.$id);
   const id = conversationIdFor(user.$id, target);
-  const existing = (await kernelList<Models.Row & { conversationId:string; ownerId:string; recipientUserId:string; recipientId:number; senderKernelId:number; listingId?:string; listingTitle?:string; createdAt:string }>("conversations")).find(row=>row.conversationId===id);
+  const existing = (await kernelList<KernelRecord & { conversationId:string; ownerId:string; recipientUserId:string; recipientId:number; senderKernelId:number; listingId?:string; listingTitle?:string; createdAt:string }>("conversations")).find(row=>row.conversationId===id);
   if (!existing) await kernelCreate("conversations", {
     conversationId:id, ownerId:user.$id, recipientUserId:target,
     senderKernelId, recipientId:recipientKernelId, listingId:"",
@@ -98,13 +98,13 @@ export async function startDirectConversation(targetUserId: string): Promise<Con
 
 export async function startConversation(listingId: string): Promise<Conversation> {
   const user = await kernelCurrentUser();
-  const listing = await kernelRead<Models.Row & { ownerId:string; title:string; postType?:string }>("listings",listingId);
+  const listing = await kernelRead<KernelRecord & { ownerId:string; title:string; postType?:string }>("listings",listingId);
   if(!listing.ownerId||listing.ownerId===user.$id)throw new Error("لا يمكنك بدء محادثة مع نفسك.");
   if(listing.postType==="question")throw new Error("المراسلة الخاصة مخصصة لطلبات الخدمات وعروضها.");
   const recipientKernelId=await profileKernelId(listing.ownerId);
   const senderKernelId=await profileKernelId(user.$id);
   const id=conversationIdFor(user.$id,listing.ownerId,listingId);
-  const existing=(await kernelList<Models.Row & {conversationId:string}>("conversations")).find(row=>row.conversationId===id);
+  const existing=(await kernelList<KernelRecord & {conversationId:string}>("conversations")).find(row=>row.conversationId===id);
   if(!existing)await kernelCreate("conversations",{
     conversationId:id,ownerId:user.$id,recipientUserId:listing.ownerId,
     senderKernelId,recipientId:recipientKernelId,listingId,
@@ -116,7 +116,7 @@ export async function startConversation(listingId: string): Promise<Conversation
 export async function listMyConversations(): Promise<Conversation[]> {
   const user=await kernelCurrentUser();
   const [rows,messages]=await Promise.all([
-    kernelList<Models.Row & {conversationId:string;ownerId:string;recipientUserId:string;recipientId:number;senderKernelId:number;listingId?:string;listingTitle?:string;createdAt:string;updatedAt?:string}>("conversations"),
+    kernelList<KernelRecord & {conversationId:string;ownerId:string;recipientUserId:string;recipientId:number;senderKernelId:number;listingId?:string;listingTitle?:string;createdAt:string;updatedAt?:string}>("conversations"),
     kernelList<KernelMessageRow>("messages"),
   ]);
   return rows.filter(row=>row.ownerId===user.$id||row.recipientUserId===user.$id).map(row=>{
@@ -192,14 +192,14 @@ export type PresenceRecord = { userId: string; lastSeenAt: string };
 const PRESENCE_TABLE = "user_presence";
 export async function heartbeatPresence(): Promise<void> {
  const user=await kernelCurrentUser(),now=new Date().toISOString();
- const rows=await kernelList<Models.Row & PresenceRecord>("presence");
+ const rows=await kernelList<KernelRecord & PresenceRecord>("presence");
  const existing=rows.find(row=>row.userId===user.$id);
  if(existing){const {$id,...data}=existing;await kernelUpdate("presence",existing.$id,{...data,lastSeenAt:now});}
  else await kernelCreate("presence",{userId:user.$id,lastSeenAt:now});
 }
 export async function getConversationPresence(userIds:string[]):Promise<Record<string,PresenceRecord>> {
  const ids=new Set(userIds.filter(Boolean));if(!ids.size)return {};
- try {const rows=await kernelList<Models.Row & PresenceRecord>("presence");return Object.fromEntries(rows.filter(row=>ids.has(row.userId)).map(row=>[row.userId,{userId:row.userId,lastSeenAt:row.lastSeenAt}]));}catch{return {};}
+ try {const rows=await kernelList<KernelRecord & PresenceRecord>("presence");return Object.fromEntries(rows.filter(row=>ids.has(row.userId)).map(row=>[row.userId,{userId:row.userId,lastSeenAt:row.lastSeenAt}]));}catch{return {};}
 }
 export async function listLatestMessages(conversationIds:string[]):Promise<Record<string,DirectMessage>>{
  const ids=new Set(conversationIds.filter(Boolean));
