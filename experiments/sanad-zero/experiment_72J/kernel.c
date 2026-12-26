@@ -1862,13 +1862,13 @@ static void __attribute__((unused)) rtl_udp_server_test(void){
 }
 void kernel_main(void){
  outb(COM+1,0);outb(COM+3,0x80);outb(COM,3);outb(COM+1,0);outb(COM+3,3);outb(COM+2,0xC7);outb(COM+4,0x0B);
- say("SANAD_BOOT_PROOF_BEGIN v1\\r\\n");
- say("SANAD_BOOT_MULTIBOOT_MAGIC=");say_hex(sanad_boot_multiboot_magic);say("\\r\\n");
- say("SANAD_BOOT_MULTIBOOT_INFO=");say_hex(sanad_boot_multiboot_info);say("\\r\\n");
- expect(sanad_boot_multiboot_magic==0x36D76289u,"SANAD MULTIBOOT2 ENTRY MAGIC INVALID\\r\\n");
- expect(sanad_boot_multiboot_info!=0u,"SANAD MULTIBOOT2 INFO POINTER INVALID\\r\\n");
+ say("SANAD_BOOT_PROOF_BEGIN v1\r\n");
+ say("SANAD_BOOT_MULTIBOOT_MAGIC=");say_hex(sanad_boot_multiboot_magic);say("\r\n");
+ say("SANAD_BOOT_MULTIBOOT_INFO=");say_hex(sanad_boot_multiboot_info);say("\r\n");
+ expect(sanad_boot_multiboot_magic==0x36D76289u,"SANAD MULTIBOOT2 ENTRY MAGIC INVALID\r\n");
+ expect(sanad_boot_multiboot_info!=0u,"SANAD MULTIBOOT2 INFO POINTER INVALID\r\n");
  ok("SANAD MULTIBOOT2 ENTRY REGISTERS CAPTURED");
- say("SANAD_BOOT_PROOF_END\\r\\n");
+ say("SANAD_BOOT_PROOF_END\r\n");
  expect(api_meta_load(),"SANAD API METADATA RECOVERY FAILED\\r\\n");
  expect(sanad_identity_store_open(&api_identity_store,0,api_identity_read_sector,api_identity_write_sector,
                                   sanad_identity_hardware_random,0)==0,"SANAD IDENTITY STORE INITIALIZATION FAILED\\r\\n");
