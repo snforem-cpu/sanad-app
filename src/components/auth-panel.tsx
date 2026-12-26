@@ -6,6 +6,7 @@ import { ArrowLeft, Eye, EyeOff, HeartHandshake, LockKeyhole, LogOut, Mail, Shie
 import { kernelCurrentUser, kernelLoginWithEmail, kernelRegisterWithEmail, kernelLogout, getKernelToken } from "@/lib/sanad-kernel-client";
 import type { KernelIdentity } from "@/lib/sanad-kernel-client";
 import { getMemberProfile, saveMemberProfile } from "@/lib/social";
+import { ensureMediaSession, logoutMediaSession } from "@/lib/media-storage";
 
 export default function AuthPanel() {
   const [user, setUser] = useState<KernelIdentity | null>(null);
@@ -69,6 +70,9 @@ export default function AuthPanel() {
       const currentUser = mode === "signup"
         ? await kernelRegisterWithEmail(email.trim(), password, displayName.trim() || "عضو سند")
         : await kernelLoginWithEmail(email.trim(), password);
+      let mediaWarning = "";
+      try { await ensureMediaSession(currentUser.email, password, currentUser.name || "عضو سند"); }
+      catch { mediaWarning = " تم تسجيل الدخول، لكن ربط خدمة الصور لم يكتمل؛ أعد المحاولة لاحقاً."; }
       const existing = await getMemberProfile(currentUser.$id);
       await saveMemberProfile({
         username: existing?.username,
@@ -83,7 +87,7 @@ export default function AuthPanel() {
       });
       setUser(currentUser);
       window.dispatchEvent(new Event("sanad-auth-changed"));
-      setMessage(mode === "signup" ? "تم إنشاء حسابك وتسجيل الدخول بنجاح." : "تم تسجيل الدخول بنجاح.");
+      setMessage((mode === "signup" ? "تم إنشاء حسابك وتسجيل الدخول بنجاح." : "تم تسجيل الدخول بنجاح.") + mediaWarning);
       setPassword("");
       setAcceptedPolicies(false);
       setOpen(false);
@@ -97,7 +101,7 @@ export default function AuthPanel() {
   async function signOut() {
     setBusy(true);
     try {
-      await kernelLogout().catch(() => {});
+      await Promise.allSettled([kernelLogout(), logoutMediaSession()]);
       setUser(null);
       window.dispatchEvent(new Event("sanad-auth-changed"));
       setMessage("تم تسجيل الخروج.");
