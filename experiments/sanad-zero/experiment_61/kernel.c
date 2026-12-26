@@ -976,7 +976,7 @@ static int rtl_send(const uint8_t*frame,uint32_t length){
  for(uint32_t i=0;i<length;i++)rtl_tx[0][i]=frame[i];
  outl(rtl_io+0x20u,(uint32_t)(uintptr_t)rtl_tx[0]);
  outl(rtl_io+0x10u,length);
- for(uint32_t i=0;i<2000000u;i++){uint32_t status=inl(rtl_io+0x10u);if(status&(1u<<13))return 1;if(status&(1u<<14))return 0;__asm__ volatile("pause");}
+ for(uint32_t i=0;i<2000000u;i++){uint32_t status=inl(rtl_io+0x10u);if(status&(1u<<15))return 1;if(status&(1u<<14))return 0;__asm__ volatile("pause");}
  return 0;
 }
 static int rtl_receive(uint8_t*out,uint32_t capacity,uint32_t*length){
