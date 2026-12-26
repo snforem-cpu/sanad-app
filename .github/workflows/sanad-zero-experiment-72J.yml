@@ -63,6 +63,7 @@ jobs:
           mkdir -p /tmp/sanad72j/boot/grub
           cp experiments/sanad-zero/experiment_72J/kernel.elf /tmp/sanad72j/boot/kernel.elf
           printf '%s\n' 'set timeout=0' 'set default=0' 'menuentry "SANAD Authenticated Kernel API" { multiboot2 /boot/kernel.elf; boot }' > /tmp/sanad72j/boot/grub/grub.cfg
+          rm -f /tmp/sanad72j-disk.img
           truncate -s 16M /tmp/sanad72j-disk.img
           grub-mkrescue -o /tmp/sanad72j.iso /tmp/sanad72j
       - name: Test registration, login, bearer authorization, and cold reboot
