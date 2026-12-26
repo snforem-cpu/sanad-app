@@ -21,7 +21,7 @@ int sanad_tcp_receive(sanad_tcp_stream *s, uint32_t seq, const uint8_t *data, ui
     end=seq+len;
     for(i=0;i<len;i++) {
         uint32_t pos=(seq+i)%SANAD_TCP_CAP;
-        if (s->rx_tag[pos]==seq+i && s->rx_data[pos]!=data[i]) return -3;
+        if (s->rx_tag[pos]==seq+i+1u && s->rx_data[pos]!=data[i]) return -3;
         s->rx_data[pos]=data[i]; s->rx_tag[pos]=seq+i+1u;
     }
     for(;;) {
