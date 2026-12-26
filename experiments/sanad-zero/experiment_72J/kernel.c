@@ -1405,6 +1405,23 @@ static int api_new_session(uint32_t user_id,char token_hex[65]){
  api_session_used[slot]=1u;api_token_hex(api_sessions[slot].token,token_hex);return 1;
 }
 
+static int api_revoke_session(const uint8_t *request,uint32_t header_end){
+ uint8_t token[32];
+ if(!api_bearer_token(request,header_end,token))return 0;
+ for(uint32_t i=0;i<API_SESSION_MAX;i++){
+  if(api_session_used[i]&&sanad_session_authorize(&api_sessions[i],token,
+       api_sessions[i].user_id,(uint64_t)timer_ticks)){
+   volatile uint8_t *wipe=api_sessions[i].token;
+   for(uint32_t j=0;j<SANAD_SESSION_TOKEN_BYTES;j++)wipe[j]=0u;
+   api_sessions[i].user_id=0u;
+   api_sessions[i].expires_at=0u;
+   api_session_used[i]=0u;
+   return 1;
+  }
+ }
+ return 0;
+}
+
 static void rtl_sanad_api_server(void){
  uint32_t initial_count=api_meta.count;
  uint32_t expected=initial_count?2u:10u;
@@ -1460,6 +1477,15 @@ static void rtl_sanad_api_server(void){
     for(uint32_t i=0;i<64u;i++)body[p++]=(uint8_t)token[i];
     p=api_append_text(body,p,sizeof(body),"\"}");body_len=p;status=200u;
     ok("SANAD API LOGIN ISSUED RANDOM SESSION TOKEN");
+   }
+  }else if(api_prefix(request,request_len,"POST /v1/auth/logout ")){
+   if(api_revoke_session(request,header_end)){
+    static const uint8_t logged_out[]="{\"ok\":true}";
+    body_len=sizeof(logged_out)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=logged_out[i];
+    status=200u;ok("SANAD API SESSION REVOKED AND TOKEN ZEROIZED");
+   }else{
+    status=401u;static const uint8_t unauthorized[]="{\"error\":\"unauthorized\"}";
+    body_len=sizeof(unauthorized)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=unauthorized[i];
    }
   }else if(api_prefix(request,request_len,"POST /v1/posts ")){
    uint32_t content_len=api_content_length(request,header_end),actual=header_end?request_len-header_end:0u;
