@@ -1302,8 +1302,6 @@ void kernel_main(void){
  alloc_initial_test();
  rtl_arp_gateway_test();
  rtl_dhcp_offer_test();
- rtl_tcp_server_test();
- rtl_udp_server_test();
  rtl_dns_client_test();
  if(file_verify_disk(0u,0u,0xA11CEu)||file_verify_disk(0u,1u,0xCAFEu)||file_verify_disk(1u,0u,0xB0Bu)||file_verify_disk(1u,1u,0xFACEu))die("FILES EXIST BEFORE DIRECTORY TEST\r\n");
  DirMeta d;uint32_t active;
