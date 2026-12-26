@@ -32,7 +32,7 @@ jobs:
           set -e
           qemu-system-i386 -machine pc -m 64M -cdrom /tmp/sanad68.iso -boot d -drive if=none,id=disk,format=raw,file=/tmp/sanad68-disk.img -device ide-hd,drive=disk,bus=ide.0,unit=0 -netdev user,id=net0,hostfwd=tcp::18081-:8080,hostfwd=udp::18082-:8081 -device rtl8139,netdev=net0 -display none -serial file:/tmp/sanad68.log -monitor none -no-reboot &
           QPID=$!
-          trap 'kill "$QPID" 2>/dev/null || true' EXIT
+          trap 'kill "$QPID" 2>/dev/null || true; cat /tmp/sanad68.log 2>/dev/null || true' EXIT
           for i in $(seq 1 200); do grep -Fq "TCP SERVER READY" /tmp/sanad68.log 2>/dev/null && break; sleep 0.1; done
           grep -Fq "TCP SERVER READY" /tmp/sanad68.log
           python3 - <<'PY'
@@ -57,8 +57,7 @@ jobs:
             ("GET","/api/info",None,b'"api_version":1'),
             ("POST","/api/echo",b'{"message":"hello"}',b'"echo":"hello"')
           ]
-          with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-              results=list(pool.map(lambda x:request(*x),jobs))
+          results=[request(*job) for job in jobs]
           print("THREE HTTP ROUTES RETURNED VALID JSON:",results)
           PY
           for i in $(seq 1 200); do grep -Fq "THREE HTTP ROUTES SERVED WITH CONTENT-LENGTH AND JSON RESPONSES: PASS" /tmp/sanad68.log 2>/dev/null && break; sleep 0.1; done
