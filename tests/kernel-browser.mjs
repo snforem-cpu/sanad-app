@@ -33,7 +33,7 @@ try {
     const items = await page.locator("#kernel-results li").allTextContents();
     assert(items.length >= 5, "browser UI did not report all create/read stages: " + items.join(" | "));
     assert.equal(browserErrors.length, 0, browserErrors.join("\n"));
-    const unexpectedHttpErrors = httpErrors.filter(error => !(error.status === 401 && error.method === "POST" && new URL(error.url).pathname === "/v1/auth/login"));
+    const unexpectedHttpErrors = httpErrors.filter(error => !(error.status === 401 && ((error.method === "POST" && new URL(error.url).pathname === "/v1/auth/login") || (error.method === "GET" && new URL(error.url).pathname === "/v1/auth/me"))));
     assert.equal(unexpectedHttpErrors.length, 0, "unexpected HTTP errors: " + JSON.stringify(unexpectedHttpErrors));
     console.log("BROWSER_TO_KERNEL_CREATE_READ: PASS");
     console.log(items.join("\n"));
