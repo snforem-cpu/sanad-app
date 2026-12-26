@@ -1,7 +1,7 @@
 #include "sanad_domain_store.h"
 #include <string.h>
 
-#define DOMAIN_HEADER_BYTES 40u
+#define DOMAIN_HEADER_BYTES 44u
 
 static void dput32(uint8_t *p, uint32_t v) {
     p[0]=(uint8_t)v; p[1]=(uint8_t)(v>>8); p[2]=(uint8_t)(v>>16); p[3]=(uint8_t)(v>>24);
@@ -28,7 +28,7 @@ static int decode(const uint8_t *b, uint32_t n, sanad_domain_record *r,
        dget32(b+4)!=SANAD_DOMAIN_VERSION) return 0;
     uint32_t len=dget32(b+32);
     if(!valid_type(dget32(b+16)) || len!=n-DOMAIN_HEADER_BYTES ||
-       dget32(b+36)!=dhash(b,36) || dget32(b+28)!=dhash(b+DOMAIN_HEADER_BYTES,len)) return 0;
+       dget32(b+36)!=dhash(b+DOMAIN_HEADER_BYTES,len) || dget32(b+40)!=dhash(b,40)) return 0;
     r->id=dget64(b+8); r->type=dget32(b+16); r->flags=dget32(b+20);
     r->owner_id=dget64(b+24); r->payload_length=len;
     if(!r->id || !r->owner_id) return 0;
@@ -46,10 +46,8 @@ static int append_version(sanad_domain_store *d, uint64_t id, uint32_t type,
     dput64(b+8,id); dput32(b+16,type); dput32(b+20,flags); dput64(b+24,owner);
     dput32(b+32,length);
     memcpy(b+DOMAIN_HEADER_BYTES,payload,length);
-    dput32(b+36,dhash(b,36));
-    /* Header checksum covers the fixed header; payload checksum is stored in reserved tail. */
-    dput32(b+36,dhash(b,36));
-    /* The payload checksum is kept in the object envelope's trailing four bytes. */
+    dput32(b+36,dhash(b+DOMAIN_HEADER_BYTES,length));
+    dput32(b+40,dhash(b,40));
     uint32_t total=DOMAIN_HEADER_BYTES+length;
     uint64_t physical_id=0;
     int rc=sanad_object_store_put(d->objects,b,total,&physical_id);
