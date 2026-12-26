@@ -19,3 +19,5 @@ Retry: disabled PSA persistent key storage because SANAD has not yet implemented
 
 
 Next validation adds a relocatable whole-archive link of the TLS/X.509/crypto libraries and an API probe; the gate rejects POSIX sockets, host clocks, filesystem and libc allocation/formatting dependencies.
+
+Rerun after removing duplicated YAML tail from the validation workflow.
