@@ -56,6 +56,10 @@ static int participant_visible(const sanad_domain_record *r,const uint8_t *paylo
  if(r->owner_id==principal)return 1;
  uint64_t recipient=0;int found=json_u64_field(payload,length,"recipientId",&recipient);if(!found)found=json_u64_field(payload,length,"recipient_id",&recipient);return found&&recipient==principal;
 }
+static uint32_t append_text(uint8_t *dst,uint32_t used,uint32_t cap,const char *value){
+ while(*value){if(used>=cap)return 0;dst[used++]=(uint8_t)*value++;}
+ return used;
+}
 static uint32_t append_u64_json(uint8_t *dst,uint32_t cap,uint32_t used,uint64_t value){
  char digits[24];uint32_t n=0;do{digits[n++]=(char)('0'+value%10u);value/=10u;}while(value&&n<sizeof(digits));
  if(used+n>cap)return 0;
