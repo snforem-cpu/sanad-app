@@ -228,11 +228,11 @@ static int api_domain_path(const uint8_t *request,uint32_t n,char method[8],char
  return 1;
 }
 static int api_domain_candidate(const char *method,const char *path){
- static const char *collections[]={"accounts","profiles","comments","answers","reactions","notifications","media"};
+ static const char *collections[]={"accounts","profiles","posts","comments","answers","reactions","messages","notifications","media"};
  if(!(api_text_eq(method,"GET")||api_text_eq(method,"POST")||api_text_eq(method,"PUT")||api_text_eq(method,"DELETE")))return 0;
  if(strncmp(path,"/v1/",4u)!=0)return 0;
  const char *p=path+4u;uint32_t k=0;while(p[k]&&p[k]!='/')k++;
- for(uint32_t j=0;j<7u;j++){
+ for(uint32_t j=0;j<9u;j++){
   uint32_t n=0;while(collections[j][n])n++;
   if(n!=k||strncmp(p,collections[j],n)!=0)continue;
   if(!p[k])return 1;
@@ -246,7 +246,8 @@ static int api_domain_candidate(const char *method,const char *path){
 static int api_domain_public_get(const char *method,const char *path){
  if(!api_text_eq(method,"GET"))return 0;
  return strncmp(path,"/v1/profiles",12u)==0||strncmp(path,"/v1/posts",9u)==0||
-        strncmp(path,"/v1/comments",12u)==0||strncmp(path,"/v1/answers",11u)==0;
+        strncmp(path,"/v1/comments",12u)==0||strncmp(path,"/v1/answers",11u)==0||
+        strncmp(path,"/v1/messages",12u)==0;
 }
 static int api_identity_read_sector(void *ctx,uint32_t lba,uint8_t out[512]){
  (void)ctx;uint16_t words[256] __attribute__((aligned(4)));
@@ -1335,7 +1336,7 @@ static void __attribute__((unused)) rtl_tcp_server_test(void){
    if(incoming.flags&0x01u)die("TCP CLIENT CLOSED BEFORE HTTP REQUEST\\r\\n");
   }
   expect(request_seen&&peer.payload_len>=4u&&rtl_tcp_payload[0]=='G'&&rtl_tcp_payload[1]=='E'&&rtl_tcp_payload[2]=='T',"TCP SERVER DID NOT RECEIVE HTTP GET\\r\\n");
-  static const uint8_t response[]="HTTP/1.0 200 OK\\r\\nContent-Length: 13\\r\\nConnection: close\\r\\nContent-Type: text/plain\\r\\n\\r\\nSANAD SERVER\\n";
+  static const uint8_t response[]="HTTP/1.0 200 OK\\r\\nContent-Length: 13\\r\\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r\nAccess-Control-Allow-Headers: Authorization, Content-Type\r\nAccess-Control-Max-Age: 600\r\nConnection: close\\r\\nContent-Type: text/plain\\r\\n\\r\\nSANAD SERVER\\n";
   uint32_t response_len=sizeof(response)-1u;
   expect(rtl_tcp_server_send(&peer,server_seq+1u,client_next,0x18u,response,response_len),"TCP SERVER HTTP RESPONSE SEND FAILED\\r\\n");
   expect(rtl_tcp_server_send(&peer,server_seq+1u+response_len,client_next,0x11u,0,0u),"TCP SERVER FIN SEND FAILED\\r\\n");
@@ -1373,7 +1374,7 @@ static uint32_t api_append_u32(uint8_t*out,uint32_t pos,uint32_t cap,uint32_t v)
  return pos;
 }
 static int api_send_http(const TcpPeer*peer,uint32_t server_seq,uint32_t client_next,uint32_t status,const char*reason,const uint8_t*body,uint32_t body_len){
- uint8_t response[1200];uint32_t pos=0;
+ uint8_t response[1600];uint32_t pos=0;
  pos=api_append_text(response,pos,sizeof(response),"HTTP/1.1 ");
  pos=api_append_u32(response,pos,sizeof(response),status);
  response[pos++]=' ';pos=api_append_text(response,pos,sizeof(response),reason);
@@ -1568,7 +1569,8 @@ static void rtl_sanad_api_server(void){
   static const uint8_t created[]="{\"ok\":true,\"id\":";
   static const uint8_t not_found[]="{\"error\":\"not_found\"}";
   static const uint8_t bad_request[]="{\"error\":\"bad_request\"}";
-  if(api_prefix(request,request_len,"GET /health ")){
+  if(api_prefix(request,request_len,"OPTIONS /v1/")){status=204u;}
+  else if(api_prefix(request,request_len,"GET /health ")){
    body_len=sizeof(health)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=health[i];
   }else if(api_prefix(request,request_len,"POST /v1/auth/register ")){
    uint32_t content_len=api_content_length(request,header_end),actual=header_end?request_len-header_end:0u;
@@ -1774,7 +1776,7 @@ static void rtl_sanad_api_server(void){
    status=404u;body_len=sizeof(not_found)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=not_found[i];
   }
  }
-  const char*reason=status==200u?"OK":(status==201u?"Created":(status==400u?"Bad Request":(status==401u?"Unauthorized":(status==422u?"Unprocessable Content":(status==403u?"Forbidden":(status==409u?"Conflict":(status==507u?"Insufficient Storage":"Not Found")))))));
+  const char*reason=status==204u?"No Content":(status==200u?"OK":(status==201u?"Created":(status==400u?"Bad Request":(status==401u?"Unauthorized":(status==422u?"Unprocessable Content":(status==403u?"Forbidden":(status==409u?"Conflict":(status==507u?"Insufficient Storage":"Not Found"))))))));
   expect(api_send_http(&peer,server_seq,client_next,status,reason,body,body_len),"SANAD API HTTP RESPONSE FAILED\r\n");
  }
  if(initial_count)ok("SANAD API RECORD RECOVERED AFTER COLD BOOT");
