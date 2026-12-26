@@ -927,7 +927,7 @@ static void alloc_intent_recovery_test(uint32_t index){
 #define PCI_CONFIG_DATA 0xCFCu
 static uint16_t rtl_io;
 static uint8_t rtl_mac[6];
-static uint8_t rtl_gateway_mac[6],rtl_guest_ip[4];
+static uint8_t rtl_guest_ip[4];
 static uint8_t rtl_tcp_payload[1500];
 static uint8_t rtl_rx[65536u+16u] __attribute__((aligned(256)));
 static uint8_t rtl_tx[4][2048] __attribute__((aligned(16)));
@@ -1070,7 +1070,6 @@ static void rtl_arp_gateway_test(void){
  expect(rtl_frame[20]==0u&&rtl_frame[21]==2u,"GATEWAY DID NOT SEND ARP REPLY\\r\\n");
  expect(rtl_frame[28]==10u&&rtl_frame[29]==0u&&rtl_frame[30]==2u&&rtl_frame[31]==2u,"ARP REPLY SOURCE IS NOT QEMU GATEWAY\\r\\n");
  expect(rtl_frame[38]==10u&&rtl_frame[39]==0u&&rtl_frame[40]==2u&&rtl_frame[41]==15u,"ARP REPLY TARGET IP MISMATCH\\r\\n");
- for(uint32_t i=0;i<6u;i++)rtl_gateway_mac[i]=rtl_frame[6u+i];
  ok("ETHERNET ARP REQUEST TRANSMITTED AND GATEWAY REPLY RECEIVED");
  ok("NETWORK LINK RX/TX AND GATEWAY MAC/IP VALIDATED");
 }
