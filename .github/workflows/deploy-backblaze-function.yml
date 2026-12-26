@@ -14,11 +14,6 @@ on:
     paths:
       - 'functions/media-storage/**'
       - 'scripts/deploy-media-function.mjs'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'functions/media-storage/**'
-      - 'scripts/deploy-media-function.mjs'
 
 permissions:
   contents: read
