@@ -1,4 +1,4 @@
-import type { Models } from "appwrite";
+import type { KernelRecord } from "@/lib/sanad-kernel-client";
 import { createMemberNotification } from "@/lib/community";
 import { kernelCreate, kernelCurrentUser, kernelDelete, kernelList, kernelRead } from "@/lib/sanad-kernel-client";
 
@@ -18,11 +18,11 @@ export type InteractionSummary = {
 };
 export type FollowSummary = { followerCount: number; following: boolean };
 
-type InteractionRow = Models.Row & {
+type InteractionRow = KernelRecord & {
   $id: string; targetType: InteractionTarget; targetId: string;
   userId: string; reactionType: ReactionType | "question_follow";
 };
-type FollowerRow = Models.Row & {
+type FollowerRow = KernelRecord & {
   $id: string; listingId: string; userId: string;
 };
 
@@ -44,8 +44,8 @@ export async function getInteractionSummaries(targetType:InteractionTarget,targe
 export async function toggleReaction(targetType:InteractionTarget,targetId:string,reactionType:ReactionType):Promise<void>{
  const user=await kernelCurrentUser();
  const parent=targetType==="listing"
-  ?await kernelRead<Models.Row & {ownerId:string;listingId?:string}>("listings",targetId)
-  :await kernelRead<Models.Row & {ownerId:string;listingId?:string}>("answers",targetId);
+  ?await kernelRead<KernelRecord & {ownerId:string;listingId?:string}>("listings",targetId)
+  :await kernelRead<KernelRecord & {ownerId:string;listingId?:string}>("answers",targetId);
  const ownerId=String(parent.ownerId||"");
  if(ownerId&&ownerId!==user.$id&&await blockedBetween(user.$id,ownerId))throw new Error("لا يمكنك التفاعل بسبب الحظر بين الحسابين.");
  const rows=await kernelList<InteractionRow>("reactions");
@@ -71,7 +71,7 @@ export async function getFollowSummaries(listingIds:string[]):Promise<Record<str
 
 export async function toggleQuestionFollow(listingId:string):Promise<void>{
  const user=await kernelCurrentUser();
- const listing=await kernelRead<Models.Row & {ownerId:string}>("listings",listingId);
+ const listing=await kernelRead<KernelRecord & {ownerId:string}>("listings",listingId);
  const ownerId=String(listing.ownerId||"");
  if(ownerId&&ownerId!==user.$id&&await blockedBetween(user.$id,ownerId))throw new Error("لا يمكنك متابعة هذا السؤال بسبب الحظر.");
  const rows=await kernelList<InteractionRow>("reactions");
