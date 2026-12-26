@@ -1142,7 +1142,8 @@ static int tcp_contains(const uint8_t*p,uint32_t n,const char*needle){
 static uint32_t append_text(uint8_t*out,uint32_t pos,const char*s){for(uint32_t i=0;s[i];i++)out[pos++]=(uint8_t)s[i];return pos;}
 static uint32_t append_number(uint8_t*out,uint32_t pos,uint32_t value){
  char digits[10];uint32_t n=0;do{digits[n++]=(char)('0'+(value%10u));value/=10u;}while(value);
- while(n)out[pos++]=(uint8_t)digits[--n];return pos;
+ while(n)out[pos++]=(uint8_t)digits[--n];
+ return pos;
 }
 static void rtl_http_route_response(const TcpPeer*peer,uint32_t server_seq,uint32_t client_next,uint32_t route){
  const char*body=route==0u?"{\"status\":\"ok\",\"service\":\"SANAD\"}":route==1u?"{\"name\":\"SANAD\",\"api_version\":1}":"{\"echo\":\"hello\"}";
