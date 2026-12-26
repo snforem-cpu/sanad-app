@@ -1,18 +1,17 @@
 "use client";
-import { Account, ID, Permission, Query, Role, Storage, TablesDB } from "appwrite";
+import { Storage } from "appwrite";
 import type { Models } from "appwrite";
-import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
 import { createMemberNotification } from "@/lib/community";
 import { uploadPostImage, uploadProfileImageToB2, deletePostImage } from "@/lib/media-storage";
 import { kernelCreate, kernelCurrentUser, kernelDelete, kernelList, kernelRead, kernelUpdate } from "@/lib/sanad-kernel-client";
-const db=new TablesDB(appwriteClient); const storage=new Storage(appwriteClient);
+const storage=new Storage((await import("@/lib/appwrite")).appwriteClient);
 const DATABASE_ID="sanad"; const POSTS="social_posts"; const REACTIONS="social_reactions"; const COMMENTS="social_comments"; const BUCKET="sanad-social-media";
+type BlockEdge={blockerId:string;blockedId:string};
 async function blockedBetween(firstId:string,secondId:string){
- const [a,b]=await Promise.all([
-  db.listRows({databaseId:DATABASE_ID,tableId:"user_blocks",queries:[Query.equal("blockerId",[firstId]),Query.equal("blockedId",[secondId]),Query.limit(1)]}),
-  db.listRows({databaseId:DATABASE_ID,tableId:"user_blocks",queries:[Query.equal("blockerId",[secondId]),Query.equal("blockedId",[firstId]),Query.limit(1)]}),
- ]);
- return a.rows.length>0||b.rows.length>0;
+ const [a,b]=[Number(firstId),Number(secondId)];
+ if(!Number.isSafeInteger(a)||!Number.isSafeInteger(b)||!a||!b)return false;
+ const rows=await kernelList<BlockEdge>("blocks");
+ return rows.some(row=>(Number(row.blockerId)===a&&Number(row.blockedId)===b)||(Number(row.blockerId)===b&&Number(row.blockedId)===a));
 }
 export type SocialPost=Models.Row & {$id:string;ownerId:string;ownerName:string;ownerType:string;body:string;mediaId:string;mediaType:string;mediaKeys?:string;createdAt:string;ownerCity?:string;sharedPostId?:string;sharedOriginal?:SocialPost|null;likes?:number};
 async function hydrateSharedPosts(rows:SocialPost[]):Promise<SocialPost[]>{
@@ -22,19 +21,16 @@ async function hydrateSharedPosts(rows:SocialPost[]):Promise<SocialPost[]>{
  const originals=new Map(all.filter(post=>sharedIds.includes(post.$id)).map(post=>[post.$id,post]));
  return rows.map(post=>post.sharedPostId?{...post,sharedOriginal:originals.get(post.sharedPostId)||null}:post);
 }
-export async function currentSocialUser(){return appwriteAccount.get();}
+export async function currentSocialUser(){return kernelCurrentUser();}
 export async function listSocialPosts():Promise<SocialPost[]>{
  const all=await kernelList<SocialPost>("posts");
  all.sort((a,b)=>Date.parse(b.createdAt||"")-Date.parse(a.createdAt||""));
  let blockedIds:string[]=[];
- try{const user=await appwriteAccount.get();const [outgoing,incoming]=await Promise.all([
-  db.listRows<Models.Row & {blockedId:string}>({databaseId:DATABASE_ID,tableId:"user_blocks",queries:[Query.equal("blockerId",[user.$id]),Query.limit(500)]}),
-  db.listRows<Models.Row & {blockerId:string}>({databaseId:DATABASE_ID,tableId:"user_blocks",queries:[Query.equal("blockedId",[user.$id]),Query.limit(500)]}),
- ]);blockedIds=[...outgoing.rows.map(x=>x.blockedId),...incoming.rows.map(x=>x.blockerId)];}catch{/* visitors have no personal block list */}
+ try{const user=await kernelCurrentUser();const edges=await kernelList<BlockEdge>("blocks");blockedIds=edges.flatMap(edge=>Number(edge.blockerId)===Number(user.$id)?[edge.blockedId]:Number(edge.blockedId)===Number(user.$id)?[edge.blockerId]:[]);}catch{/* visitors have no personal block list */}
  return hydrateSharedPosts(all.filter(post=>!blockedIds.includes(post.ownerId)));
 }
 export async function createSocialPost(body:string,files:File[]=[]){
- const user=await appwriteAccount.get();
+ const user=await kernelCurrentUser();
  if(files.length>5)throw new Error("يمكنك إضافة 5 صور كحد أقصى في المنشور الواحد.");
  const totalSize=files.reduce((sum,file)=>sum+file.size,0);
  if(totalSize>35*1024*1024)throw new Error("إجمالي حجم الصور في المنشور يجب ألا يتجاوز 35 ميغابايت.");
@@ -50,7 +46,7 @@ export async function createSocialPost(body:string,files:File[]=[]){
  }
 }
 export async function shareSocialPost(postId:string,caption=""){
- const user=await appwriteAccount.get();
+ const user=await kernelCurrentUser();
  const selected=await kernelRead<SocialPost>("posts",postId);
  const sourceId=selected.sharedPostId||selected.$id;
  const original=selected.sharedPostId?await kernelRead<SocialPost>("posts",sourceId):selected;
@@ -62,7 +58,7 @@ export async function shareSocialPost(postId:string,caption=""){
  return kernelRead<SocialPost>("posts",id);
 }
 export async function setPinnedSocialPost(postId:string){
- const user=await appwriteAccount.get();
+ const user=await kernelCurrentUser();
  const post=await kernelRead<SocialPost>("posts",postId);
  if(post.ownerId!==user.$id)throw new Error("لا يمكنك تثبيت منشور لا تملكه.");
  const profile=await getMemberProfile(user.$id);
@@ -73,7 +69,7 @@ export async function setPinnedSocialPost(postId:string){
 }
 
 export async function updateSocialPost(postId:string,body:string){
- const user=await appwriteAccount.get();
+ const user=await kernelCurrentUser();
  const post=await kernelRead<SocialPost>("posts",postId);
  if(post.ownerId!==user.$id)throw new Error("لا يمكنك تعديل منشور لا تملكه.");
  const cleanBody=body.trim();
@@ -83,7 +79,7 @@ export async function updateSocialPost(postId:string,body:string){
  return kernelRead<SocialPost>("posts",postId);
 }
 export async function deleteSocialPost(postId:string){
- const user=await appwriteAccount.get();
+ const user=await kernelCurrentUser();
  const post=await kernelRead<SocialPost>("posts",postId);
  if(post.ownerId!==user.$id)throw new Error("لا يمكنك حذف منشور لا تملكه.");
  await kernelDelete("posts",postId);
@@ -103,7 +99,7 @@ async function getSocialCountsBatch(postIds:string[]){
  const out:Record<string,{likes:number;liked:boolean;comments:number;shares:number;activityAt:string}>={};
  for(const id of postIds)out[id]={likes:0,liked:false,comments:0,shares:0,activityAt:""};
  if(!postIds.length)return out;
- let uid="";try{uid=(await appwriteAccount.get()).$id}catch{}
+ let uid="";try{uid=(await kernelCurrentUser()).$id}catch{}
  const [reactions,comments,displayed]=await Promise.all([
   kernelList<Models.Row & {targetId:string;postId?:string;userId:string;reactionType?:string;createdAt?:string}>("reactions"),
   kernelList<Models.Row & {postId:string;createdAt:string}>("comments"),
@@ -120,7 +116,7 @@ async function getSocialCountsBatch(postIds:string[]){
  return out;
 }
 export async function toggleSocialLike(postId:string){
- const user=await appwriteAccount.get();
+ const user=await kernelCurrentUser();
  const post=await kernelRead<SocialPost>("posts",postId);
  if(post.ownerId!==user.$id&&await blockedBetween(user.$id,post.ownerId))throw new Error("لا يمكنك التفاعل بسبب الحظر بين الحسابين.");
  const reactions=await kernelList<Models.Row & {targetId:string;userId:string;reactionType?:string}>("reactions");
@@ -130,7 +126,7 @@ export async function toggleSocialLike(postId:string){
  await createMemberNotification({recipientId:post.ownerId,type:"social_like",title:"إعجاب جديد بمنشورك",body:(user.name||"أحد أعضاء سند")+" أعجب بمنشورك.",targetType:"social_post",targetId:postId});
 }
 export async function toggleSocialFollow(ownerId:string){
- const user=await appwriteAccount.get();
+ const user=await kernelCurrentUser();
  if(user.$id===ownerId)throw new Error("لا يمكنك متابعة مساحتك الشخصية.");
  if(await blockedBetween(user.$id,ownerId))throw new Error("لا يمكنك متابعة هذا الحساب بسبب الحظر.");
  const reactions=await kernelList<Models.Row & {ownerId:string;userId:string;reactionType:string}>("reactions");
@@ -140,7 +136,7 @@ export async function toggleSocialFollow(ownerId:string){
  await createMemberNotification({recipientId:ownerId,type:"profile_follow",title:"متابع جديد",body:(user.name||"أحد أعضاء سند")+" بدأ بمتابعتك.",targetType:"profile",targetId:user.$id});
 }
 export async function getSocialFollowState(ownerId:string){
- const [reactions,user]=await Promise.all([kernelList<Models.Row & {ownerId:string;userId:string;reactionType:string}>("reactions"),appwriteAccount.get().catch(()=>null)]);
+ const [reactions,user]=await Promise.all([kernelList<Models.Row & {ownerId:string;userId:string;reactionType:string}>("reactions"),kernelCurrentUser().catch(()=>null)]);
  const follows=reactions.filter(row=>row.reactionType==="social_follow");
  const followers=follows.filter(row=>row.ownerId===ownerId);
  const following=follows.filter(row=>row.userId===ownerId);
@@ -162,7 +158,7 @@ export async function listSocialComments(postId:string){
  return rows.filter(row=>row.postId===postId).sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt));
 }
 export async function addSocialComment(postId:string,body:string){
- const user=await appwriteAccount.get();
+ const user=await kernelCurrentUser();
  const post=await kernelRead<SocialPost>("posts",postId);
  if(post.ownerId!==user.$id&&await blockedBetween(user.$id,post.ownerId))throw new Error("لا يمكنك التعليق بسبب الحظر بين الحسابين.");
  const clean=body.trim();if(clean.length<2||clean.length>2000)throw new Error("يجب أن يكون التعليق بين حرفين و2000 حرف.");
@@ -214,7 +210,7 @@ export async function saveMemberProfile(input:{username?:string;displayName:stri
  return kernelRead<MemberProfile>("profiles",id);
 }
 export async function uploadProfileImage(kind:"avatar"|"cover",file:File){
- const user=await appwriteAccount.get();
+ const user=await kernelCurrentUser();
  if(!file.type.startsWith("image/"))throw new Error("يرجى اختيار صورة صالحة.");
  if(file.size>8*1024*1024)throw new Error("حجم الصورة يجب ألا يتجاوز 8 ميغابايت.");
  const existing=await getMemberProfile(user.$id);const oldId=kind==="avatar"?existing?.avatarId:existing?.coverId;
