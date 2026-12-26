@@ -40,6 +40,7 @@ jobs:
           #undef MBEDTLS_HAVE_TIME_DATE
           #undef MBEDTLS_ENTROPY_NV_SEED
           #undef MBEDTLS_PSA_ITS_FILE_C
+          #undef MBEDTLS_PSA_CRYPTO_STORAGE_C
           #define MBEDTLS_PLATFORM_NO_STD_FUNCTIONS
           #define MBEDTLS_PLATFORM_MEMORY
           #define MBEDTLS_PLATFORM_CALLOC_MACRO sanad_tls_calloc
