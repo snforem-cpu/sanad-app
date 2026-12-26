@@ -76,7 +76,8 @@ export async function updateSocialPost(postId:string,body:string){
  if(post.ownerId!==user.$id)throw new Error("لا يمكنك تعديل منشور لا تملكه.");
  const cleanBody=body.trim();
  if(!cleanBody&&!post.mediaId&&!(post.mediaKeys&&post.mediaKeys!=="[]"))throw new Error("أضف نصاً أو وسائط قبل حفظ المنشور.");
- await kernelUpdate("posts",postId,{...post,body:cleanBody});
+ const { $id: _recordId, ...record } = post;
+ await kernelUpdate("posts",postId,{...record,body:cleanBody});
  return kernelRead<SocialPost>("posts",postId);
 }
 export async function deleteSocialPost(postId:string){
@@ -102,14 +103,14 @@ async function getSocialCountsBatch(postIds:string[]){
  if(!postIds.length)return out;
  let uid="";try{uid=(await appwriteAccount.get()).$id}catch{}
  const [reactions,comments,displayed]=await Promise.all([
-  kernelList<Models.Row & {targetId:string;postId?:string;userId:string;reactionType?:string}>("reactions"),
+  kernelList<Models.Row & {targetId:string;postId?:string;userId:string;reactionType?:string;createdAt?:string}>("reactions"),
   kernelList<Models.Row & {postId:string;createdAt:string}>("comments"),
   kernelList<SocialPost>("posts"),
  ]);
  const rootById=new Map(displayed.map(post=>[post.$id,post.sharedPostId||post.$id]));
  const rootIds=[...new Set(postIds.map(id=>rootById.get(id)||id))];
  const latest:Record<string,number>={};
- for(const r of reactions){const target=String(r.targetId||r.postId||"");if(out[target]&&(r.reactionType||"like")==="like"){out[target].likes++;if(r.userId===uid)out[target].liked=true;const t=Date.parse(String(r.$createdAt||""));if(Number.isFinite(t))latest[target]=Math.max(latest[target]||0,t);}}
+ for(const r of reactions){const target=String(r.targetId||r.postId||"");if(out[target]&&(r.reactionType||"like")==="like"){out[target].likes++;if(r.userId===uid)out[target].liked=true;const t=Date.parse(String(r.createdAt||""));if(Number.isFinite(t))latest[target]=Math.max(latest[target]||0,t);}}
  for(const item of comments){if(out[item.postId]){out[item.postId].comments++;const t=Date.parse(item.createdAt||"");if(Number.isFinite(t))latest[item.postId]=Math.max(latest[item.postId]||0,t);}}
  const shareTotals:Record<string,number>={};
  for(const shared of displayed)if(shared.sharedPostId&&rootIds.includes(shared.sharedPostId)){shareTotals[shared.sharedPostId]=(shareTotals[shared.sharedPostId]||0)+1;const t=Date.parse(shared.createdAt||"");if(Number.isFinite(t)){for(const id of postIds)if((rootById.get(id)||id)===shared.sharedPostId)latest[id]=Math.max(latest[id]||0,t);}}
