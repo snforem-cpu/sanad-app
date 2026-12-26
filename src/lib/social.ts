@@ -63,11 +63,13 @@ export async function shareSocialPost(postId:string,caption=""){
 }
 export async function setPinnedSocialPost(postId:string){
  const user=await appwriteAccount.get();
- const post=await db.getRow<SocialPost>({databaseId:DATABASE_ID,tableId:POSTS,rowId:postId});
+ const post=await kernelRead<SocialPost>("posts",postId);
  if(post.ownerId!==user.$id)throw new Error("لا يمكنك تثبيت منشور لا تملكه.");
  const profile=await getMemberProfile(user.$id);
  if(!profile)throw new Error("تعذر العثور على ملفك الشخصي. أكمل إنشاء ملفك أولاً ثم حاول مجدداً.");
- return db.updateRow<MemberProfile>({databaseId:DATABASE_ID,tableId:PROFILES,rowId:profile.$id,data:{pinnedPostId:postId}});
+ const { $id: _profileId, ...data } = profile;
+ await kernelUpdate("profiles",profile.$id,{...data,pinnedPostId:postId});
+ return getMemberProfile(user.$id);
 }
 
 export async function updateSocialPost(postId:string,body:string){
