@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { kernelCreate, kernelList, kernelLogin, kernelRead, kernelRequest } from "@/lib/sanad-kernel-client";
+import { kernelCreate, kernelList, ensureKernelSession, kernelRead, kernelRequest } from "@/lib/sanad-kernel-client";
 
 type SavedIds = { post: string; comment: string; message: string };
 const IDS_KEY = "sanad.kernel.browser-test.ids";
-const USERNAME = "sudan_user";
+const USERNAME = "browser-test-appwrite-user";
 const PASSWORD = "a-long-secure-passphrase";
 
 export default function KernelBridgePage() {
@@ -21,7 +21,7 @@ export default function KernelBridgePage() {
   }
 
   async function signIn() {
-    const user = await kernelLogin(username.trim(), password);
+    const user = await ensureKernelSession(username.trim(), password);
     pass("تسجيل الدخول والتحقق من الجلسة", "المستخدم " + user.user_id);
     return user;
   }
@@ -113,7 +113,7 @@ export default function KernelBridgePage() {
         <div><h1 className="text-xl font-black">سند — معاً، الحياة أسهل.</h1><p className="text-sm text-emerald-800">اختبار ربط واجهة المتصفح بنواة SANAD</p></div>
       </header>
       <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm">
-        <label className="mb-1 block text-sm font-bold" htmlFor="kernel-username">اسم المستخدم</label>
+        <label className="mb-1 block text-sm font-bold" htmlFor="kernel-username">معرّف حساب التطبيق المرتبط</label>
         <input id="kernel-username" value={username} onChange={(e) => setUsername(e.target.value)} className="mb-3 w-full rounded-xl border border-emerald-200 p-3" />
         <label className="mb-1 block text-sm font-bold" htmlFor="kernel-password">كلمة المرور</label>
         <input id="kernel-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="mb-3 w-full rounded-xl border border-emerald-200 p-3" />
