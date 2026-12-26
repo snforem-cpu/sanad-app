@@ -62,7 +62,7 @@ static int tcp_recv(uint16_t sport,uint16_t dport,uint32_t*seq,uint32_t*ack,uint
    (void)sanad_tcp_ack(&tcp_stream,*ack,g16(t+14));
    if(sanad_tcp_receive(&tcp_stream,*seq,t+thl,(uint16_t)*plen,(*flags&0x01)!=0,(*flags&0x04)!=0)<0) fail("TCP STREAM RECEIVE REJECTED\\r\\n");
  }
- for(uint32_t i=0;i<*plen;i++)out[i]=t[thl+i];return 1;}return 0;
+ for(uint32_t i=0;i<*plen;i++) { out[i]=t[thl+i]; }\n return 1;}\n return 0;
 }
 static void outbound_tcp_test(void){
  const uint32_t dst=0x0A000202u;const uint16_t sport=49152,dport=18083;uint32_t seq=0x13572468,rs=0,ra=0;uint8_t flags=0,payload[1200];uint32_t n=0;
