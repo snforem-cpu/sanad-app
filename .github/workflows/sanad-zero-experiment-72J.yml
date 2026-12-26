@@ -20,6 +20,10 @@ jobs:
           git clone --no-checkout https://github.com/Mbed-TLS/mbedtls.git /tmp/mbedtls
           git -C /tmp/mbedtls checkout --detach c765c831e5c2a0971410692f92f7a81d6ec65ec2
           git -C /tmp/mbedtls submodule update --init --depth 1
+          # Use the kernel-only configuration BEFORE CMake generates its source list.
+          # This excludes POSIX entropy polling, file-seed helpers, and self-test printf paths.
+          cp experiments/sanad-zero/experiment_72K/mbedtls_kernel_config.h /tmp/mbedtls/include/mbedtls/mbedtls_config.h
+          grep -Fq '#define MBEDTLS_PKCS5_C' /tmp/mbedtls/include/mbedtls/mbedtls_config.h
           cmake -S /tmp/mbedtls -B /tmp/mbedtls-i386 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS="-m32 -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse" -DCMAKE_EXE_LINKER_FLAGS="-m32" -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DUSE_STATIC_MBEDTLS_LIBRARY=ON -DENABLE_TESTING=OFF -DENABLE_PROGRAMS=OFF
           cmake --build /tmp/mbedtls-i386 --target mbedcrypto --parallel 2
           file /tmp/mbedtls-i386/library/libmbedcrypto.a
