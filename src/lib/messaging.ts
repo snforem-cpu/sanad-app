@@ -109,39 +109,48 @@ export async function startDirectConversation(targetUserId: string): Promise<Con
   const target = targetUserId.trim();
   if (!target || target === user.$id) throw new Error("لا يمكنك بدء محادثة مع نفسك.");
   const recipientKernelId = await profileKernelId(target);
+  const senderKernelId = await profileKernelId(user.$id);
   const id = conversationIdFor(user.$id, target);
-  return { id, listingId: "", listingTitle: "محادثة مباشرة", participantIds: [user.$id, target], updatedAt: new Date().toISOString(), recipientKernelId };
+  const existing = (await kernelList<Models.Row & { conversationId:string; ownerId:string; recipientUserId:string; recipientId:number; senderKernelId:number; listingId?:string; listingTitle?:string; createdAt:string }>("conversations")).find(row=>row.conversationId===id);
+  if (!existing) await kernelCreate("conversations", {
+    conversationId:id, ownerId:user.$id, recipientUserId:target,
+    senderKernelId, recipientId:recipientKernelId, listingId:"",
+    listingTitle:"محادثة مباشرة", createdAt:new Date().toISOString(),
+  });
+  return { id, listingId:"", listingTitle:"محادثة مباشرة", participantIds:[user.$id,target], updatedAt:new Date().toISOString(), recipientKernelId };
 }
 
 export async function startConversation(listingId: string): Promise<Conversation> {
   const user = await appwriteAccount.get();
-  const listing = await db.getRow<Models.Row & { ownerId: string; title: string; postType?: string }>({ databaseId: DATABASE_ID, tableId: "listings", rowId: listingId });
-  if (!listing.ownerId || listing.ownerId === user.$id) throw new Error("لا يمكنك بدء محادثة مع نفسك.");
-  if (listing.postType === "question") throw new Error("المراسلة الخاصة مخصصة لطلبات الخدمات وعروضها.");
-  const recipientKernelId = await profileKernelId(listing.ownerId);
-  const id = conversationIdFor(user.$id, listing.ownerId, listingId);
-  return { id, listingId, listingTitle: listing.title || "طلب أو عرض", participantIds: [user.$id, listing.ownerId], updatedAt: new Date().toISOString(), recipientKernelId };
+  const listing = await db.getRow<Models.Row & { ownerId:string; title:string; postType?:string }>({databaseId:DATABASE_ID,tableId:"listings",rowId:listingId});
+  if(!listing.ownerId||listing.ownerId===user.$id)throw new Error("لا يمكنك بدء محادثة مع نفسك.");
+  if(listing.postType==="question")throw new Error("المراسلة الخاصة مخصصة لطلبات الخدمات وعروضها.");
+  const recipientKernelId=await profileKernelId(listing.ownerId);
+  const senderKernelId=await profileKernelId(user.$id);
+  const id=conversationIdFor(user.$id,listing.ownerId,listingId);
+  const existing=(await kernelList<Models.Row & {conversationId:string}>("conversations")).find(row=>row.conversationId===id);
+  if(!existing)await kernelCreate("conversations",{
+    conversationId:id,ownerId:user.$id,recipientUserId:listing.ownerId,
+    senderKernelId,recipientId:recipientKernelId,listingId,
+    listingTitle:listing.title||"طلب أو عرض",createdAt:new Date().toISOString(),
+  });
+  return {id,listingId,listingTitle:listing.title||"طلب أو عرض",participantIds:[user.$id,listing.ownerId],updatedAt:new Date().toISOString(),recipientKernelId};
 }
 
 export async function listMyConversations(): Promise<Conversation[]> {
-  const user = await appwriteAccount.get();
-  const messages = await kernelList<KernelMessageRow>("messages");
-  const groups = new Map<string, KernelMessageRow[]>();
-  for (const message of messages) {
-    if (!message.conversationId || (message.senderId !== user.$id && message.recipientUserId !== user.$id)) continue;
-    const list = groups.get(message.conversationId) || [];
-    list.push(message); groups.set(message.conversationId, list);
-  }
-  return [...groups.entries()].map(([id, rows]) => {
-    rows.sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt));
-    const last = rows[rows.length-1];
-    const otherId = last.senderId === user.$id ? last.recipientUserId : last.senderId;
-    const recipientKernelId = last.senderId === user.$id ? last.recipientId : last.senderKernelId;
+  const user=await appwriteAccount.get();
+  const rows=await kernelList<Models.Row & {
+    conversationId:string;ownerId:string;recipientUserId:string;recipientId:number;senderKernelId:number;
+    listingId?:string;listingTitle?:string;createdAt:string;updatedAt?:string;
+  }>("conversations");
+  return rows.filter(row=>row.ownerId===user.$id||row.recipientUserId===user.$id).map(row=>{
+    const isOwner=row.ownerId===user.$id;
     return {
-      id, listingId: last.listingId || "", listingTitle: last.listingTitle || "محادثة مباشرة",
-      participantIds: [...new Set(rows.flatMap(x=>[x.senderId,x.recipientUserId]).filter(Boolean))],
-      updatedAt: last.createdAt, recipientKernelId: Number(recipientKernelId || 0) || undefined,
-    } satisfies Conversation;
+      id:row.conversationId,listingId:row.listingId||"",listingTitle:row.listingTitle||"محادثة مباشرة",
+      participantIds:[row.ownerId,row.recipientUserId],
+      updatedAt:row.updatedAt||row.createdAt,
+      recipientKernelId:isOwner?Number(row.recipientId):Number(row.senderKernelId),
+    };
   }).sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt));
 }
 
@@ -156,22 +165,23 @@ export async function markMessageDelivered(_messageId: string): Promise<void> {
 }
 
 export async function sendMessage(conversationId: string, body: string): Promise<DirectMessage> {
-  const cleanBody = body.trim();
-  if (cleanBody.length < 1 || cleanBody.length > 3000) throw new Error("يجب أن تكون الرسالة بين حرف واحد و3000 حرف.");
-  const user = await appwriteAccount.get();
-  const conversation = (await listMyConversations()).find(item=>item.id===conversationId);
-  if (!conversation) throw new Error("المحادثة غير متاحة لهذا الحساب.");
-  const recipientUserId = conversation.participantIds.find(id=>id!==user.$id) || "";
-  if (!recipientUserId) throw new Error("تعذر تحديد مستلم الرسالة.");
-  const recipientKernelId = await profileKernelId(recipientUserId);
-  const senderKernelId = await profileKernelId(user.$id);
-  const id = await kernelCreate("messages", {
-    conversationId, senderId: user.$id, senderKernelId,
-    recipientUserId, recipientId: recipientKernelId,
-    listingId: conversation.listingId, listingTitle: conversation.listingTitle,
-    body: cleanBody, createdAt: new Date().toISOString(),
+  const cleanBody=body.trim();
+  if(cleanBody.length<1||cleanBody.length>3000)throw new Error("يجب أن تكون الرسالة بين حرف واحد و3000 حرف.");
+  const user=await appwriteAccount.get();
+  const conversation=(await listMyConversations()).find(item=>item.id===conversationId);
+  if(!conversation)throw new Error("المحادثة غير متاحة لهذا الحساب.");
+  const recipientUserId=conversation.participantIds.find(id=>id!==user.$id)||"";
+  const recipientKernelId=Number(conversation.recipientKernelId||0);
+  if(!recipientUserId||!Number.isSafeInteger(recipientKernelId)||recipientKernelId<=0)throw new Error("تعذر تحديد مستلم الرسالة في النواة.");
+  const senderKernelId=await profileKernelId(user.$id);
+  const createdAt=new Date().toISOString();
+  const id=await kernelCreate("messages",{
+    conversationId,senderId:user.$id,senderKernelId,
+    recipientUserId,recipientId:recipientKernelId,
+    listingId:conversation.listingId,listingTitle:conversation.listingTitle,
+    body:cleanBody,createdAt,
   });
-  return { id, conversationId, senderId: user.$id, body: cleanBody, createdAt: new Date().toISOString() };
+  return {id,conversationId,senderId:user.$id,body:cleanBody,createdAt};
 }
 
 export function subscribeToIncomingMessages(
