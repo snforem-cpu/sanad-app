@@ -152,7 +152,7 @@ export async function addSocialComment(postId:string,body:string){
  await createMemberNotification({recipientId:post.ownerId,type:"social_comment",title:"تعليق جديد على منشورك",body:(user.name||"أحد أعضاء سند")+" علّق على منشورك: "+clean.slice(0,100),targetType:"social_post",targetId:postId});
  return kernelRead<Models.Row & {postId:string;ownerId:string;ownerName:string;body:string;createdAt:string}>("comments",id);
 }
-export type MemberProfile = Models.Row & { $id:string; userId:string; ownerId?:string; username:string; usernameAliases?:string[]; displayName:string; bio:string; city:string; interests:string; website:string; avatarId:string; coverId:string; phone:string; email:string; pinnedPostId?:string; kernelUserId?:string; };
+export type MemberProfile = Models.Row & { $id:string; userId:string; ownerId?:string; username:string; usernameAliases?:string[]; displayName:string; bio:string; city:string; interests:string; website:string; avatarId:string; coverId:string; phone:string; email:string; pinnedPostId?:string; kernelUserId?:string; createdAt?:string; updatedAt?:string; };
 export async function getMemberProfile(userId:string):Promise<MemberProfile|null>{
  try{return (await kernelList<MemberProfile>("profiles")).find(profile=>profile.userId===userId||profile.ownerId===userId)||null;}catch{return null;}
 }
