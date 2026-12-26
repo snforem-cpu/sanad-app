@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { kernelCreate, kernelList, ensureKernelSession, kernelRead, kernelRequest } from "@/lib/sanad-kernel-client";
 
-type SavedIds = { profile: string; post: string; comment: string; message: string };
+type SavedIds = { profile: string; conversation: string; post: string; comment: string; message: string };
 const IDS_KEY = "sanad.kernel.browser-test.ids";
 const USERNAME = "browser-test-appwrite-user";
 const PASSWORD = "a-long-secure-passphrase";
@@ -40,6 +40,15 @@ export default function KernelBridgePage() {
       const profile = await kernelRead<{ $id: string; displayName: string; kernelUserId: string }>("profiles", profileId);
       if (profile.displayName !== "عضو اختبار المتصفح" || profile.kernelUserId !== String(user.user_id)) throw new Error("ملف العضو لم يُحفظ بصورة صحيحة.");
       pass("إنشاء ملف العضو وربطه بهوية النواة", profile.$id);
+      const conversationId = "browser-test-" + user.user_id;
+      const conversationRecordId = await kernelCreate("conversations", {
+        conversationId, ownerId: username.trim(), recipientUserId: "test-recipient-appwrite-user",
+        senderKernelId: user.user_id, recipientId: Number(recipientId),
+        listingId: "", listingTitle: "محادثة اختبار المتصفح", createdAt: now,
+      });
+      const conversation = await kernelRead<{ $id: string; conversationId: string }>("conversations", conversationRecordId);
+      if (conversation.conversationId !== conversationId) throw new Error("لم تُحفظ المحادثة في النواة.");
+      pass("إنشاء سجل المحادثة مع صلاحية الطرفين", conversation.$id);
       const postId = await kernelCreate("posts", {
         title: "منشور اختبار من واجهة SANAD",
         body: "هذا المنشور أُرسل من المتصفح إلى خادم HTTP في نواة سند.",
@@ -63,7 +72,9 @@ export default function KernelBridgePage() {
 
       const messageId = await kernelCreate("messages", {
         recipientId: Number(recipientId),
-        conversationId: "browser-test-" + postId,
+        conversationId,
+        senderId: username.trim(), senderKernelId: user.user_id,
+        recipientUserId: "test-recipient-appwrite-user",
         body: "رسالة خاصة من اختبار المتصفح",
         createdAt: new Date().toISOString(),
       });
@@ -78,7 +89,7 @@ export default function KernelBridgePage() {
         throw new Error("السجلات الجديدة غير ظاهرة في قوائم النواة.");
       }
       pass("موجز المنشورات والتعليقات والرسائل", "تم التحقق من القوائم الثلاث");
-      window.localStorage.setItem(IDS_KEY, JSON.stringify({ profile: profileId, post: postId, comment: commentId, message: messageId } satisfies SavedIds));
+      window.localStorage.setItem(IDS_KEY, JSON.stringify({ profile: profileId, conversation: conversationRecordId, post: postId, comment: commentId, message: messageId } satisfies SavedIds));
       setStatus("نجح اختبار الكتابة والقراءة عبر المتصفح حتى مخزن النواة.");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "فشل اختبار الاتصال.");
@@ -94,6 +105,7 @@ export default function KernelBridgePage() {
       if (!raw) throw new Error("لا توجد معرّفات اختبار محفوظة من مرحلة الكتابة.");
       const ids = JSON.parse(raw) as SavedIds;
       const profile = await kernelRead<{ $id: string; displayName: string }>("profiles", ids.profile);
+      const conversation = await kernelRead<{ $id: string; conversationId: string }>("conversations", ids.conversation);
       const post = await kernelRead<{ $id: string; title: string }>("posts", ids.post);
       const comment = await kernelRead<{ $id: string; body: string }>("comments", ids.comment);
       const message = await kernelRead<{ $id: string; body: string }>("messages", ids.message);
@@ -101,6 +113,7 @@ export default function KernelBridgePage() {
         throw new Error("لم تتطابق البيانات بعد إعادة تشغيل النواة.");
       }
       pass("استعادة ملف العضو بعد إعادة التشغيل", profile.$id);
+      pass("استعادة سجل المحادثة بعد إعادة التشغيل", conversation.$id);
       pass("استعادة المنشور بعد إعادة التشغيل", post.$id);
       pass("استعادة التعليق بعد إعادة التشغيل", comment.$id);
       pass("استعادة الرسالة الخاصة بعد إعادة التشغيل", message.$id);
