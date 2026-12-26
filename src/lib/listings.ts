@@ -80,7 +80,8 @@ export async function updateListingStatus(listingId:string,status:"open"|"comple
  const user=await appwriteAccount.get();
  const existing=await kernelRead<ListingRow>("listings",listingId);
  if(existing.ownerId!==user.$id)throw new Error("لا يمكنك تغيير حالة مساهمة لا تملكها.");
- await kernelUpdate("listings",listingId,{...existing,status});
+ const { $id: _listingId, ...data } = existing;
+ await kernelUpdate("listings",listingId,{...data,status});
  return toListing(await kernelRead<ListingRow>("listings",listingId));
 }
 
