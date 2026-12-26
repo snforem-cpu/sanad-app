@@ -33,3 +33,5 @@ Retry: Mbed TLS secure zeroization is now delegated to the kernel ABI; the RSA s
 Fix: moved the guest ELF/log paths into the Actions artifact manifest so they no longer execute as shell commands. Re-running the in-guest link stage.
 
 Rerun after removing the last misplaced guest log path from the shell step.
+
+Guest link and ELF validation passed; QEMU did not reach the host TCP test endpoint. Added serial-log capture immediately after the TLS init window to isolate whether the guest hangs or fails during initialization.
