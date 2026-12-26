@@ -124,6 +124,12 @@ jobs:
           status,body=request("GET","/v1/unknown")
           assert status==404,(status,body)
           print("UNKNOWN ROUTE: 404 PASS")
+          status,body=request("POST","/v1/auth/logout",{},auth)
+          assert status==200 and json.loads(body).get("ok") is True,(status,body)
+          print("LOGOUT REVOKES SESSION: PASS")
+          status,body=request("POST","/v1/posts",post,auth)
+          assert status==401,(status,body)
+          print("REVOKED SESSION CANNOT CREATE POSTS: PASS")
           PY
           for i in $(seq 1 150); do
             grep -Fq "SANAD API REQUEST BATCH COMPLETED: PASS" /tmp/sanad72j-first.log && break
