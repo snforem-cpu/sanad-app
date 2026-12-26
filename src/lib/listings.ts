@@ -47,7 +47,7 @@ export async function listListings(): Promise<Listing[]> {
   let blockedIds:string[]=[];
   try{
     const user=await kernelCurrentUser();
-    const edges=await kernelList<{blockerId:string;blockedId:string}>("blocks");
+    const edges=await kernelList<{ $id:string; blockerId:string; blockedId:string }>("blocks");
     blockedIds=edges.flatMap(edge=>Number(edge.blockerId)===Number(user.$id)?[edge.blockedId]:Number(edge.blockedId)===Number(user.$id)?[edge.blockerId]:[]);
   }catch{/* public visitors or accounts without blocks */}
   return rows.filter(row=>!blockedIds.includes(row.ownerId)).map(toListing);
