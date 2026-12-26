@@ -77,7 +77,7 @@ jobs:
                       data=json.dumps(obj,separators=(",",":")).encode() if obj is not None else None
                       h=dict(headers or {})
                       if data is not None:
-                          h["Content-Type"]="application/json"
+                          h.setdefault("Content-Type","application/json")
                           h["Content-Length"]=str(len(data))
                       c.request(method,path,body=data,headers=h)
                       r=c.getresponse(); body=r.read(); status=r.status;c.close()
