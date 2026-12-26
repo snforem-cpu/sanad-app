@@ -228,11 +228,11 @@ static int api_domain_path(const uint8_t *request,uint32_t n,char method[8],char
  return 1;
 }
 static int api_domain_candidate(const char *method,const char *path){
- static const char *collections[]={"accounts","profiles","posts","comments","answers","reactions","messages","notifications","media","conversations","listings","feed_events"};
+ static const char *collections[]={"accounts","profiles","posts","comments","answers","reactions","messages","notifications","media","conversations","listings","feed_events","blocks","collaborations","reviews","presence"};
  if(!(api_text_eq(method,"GET")||api_text_eq(method,"POST")||api_text_eq(method,"PUT")||api_text_eq(method,"DELETE")))return 0;
  if(strncmp(path,"/v1/",4u)!=0)return 0;
  const char *p=path+4u;uint32_t k=0;while(p[k]&&p[k]!='/'&&p[k]!='?')k++;
- for(uint32_t j=0;j<12u;j++){
+ for(uint32_t j=0;j<16u;j++){
   uint32_t n=0;while(collections[j][n])n++;
   if(n!=k||strncmp(p,collections[j],n)!=0)continue;
   if(!p[k])return 1;
@@ -248,7 +248,7 @@ static int api_domain_public_get(const char *method,const char *path){
  if(!api_text_eq(method,"GET"))return 0;
  return strncmp(path,"/v1/profiles",12u)==0||strncmp(path,"/v1/posts",9u)==0||
         strncmp(path,"/v1/comments",12u)==0||strncmp(path,"/v1/answers",11u)==0||
-        strncmp(path,"/v1/reactions",13u)==0||strncmp(path,"/v1/listings",12u)==0;
+        strncmp(path,"/v1/reactions",13u)==0||strncmp(path,"/v1/listings",12u)==0||strncmp(path,"/v1/reviews",11u)==0||strncmp(path,"/v1/presence",12u)==0;
 }
 static int api_identity_read_sector(void *ctx,uint32_t lba,uint8_t out[512]){
  (void)ctx;uint16_t words[256] __attribute__((aligned(4)));
