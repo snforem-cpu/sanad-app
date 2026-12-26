@@ -86,7 +86,7 @@ static volatile uint32_t task_fault_seen[2];
 static volatile uint32_t task_exited[2],task_exit_status[2],getpid_seen[2],post_exit_ticks;
 static volatile uint32_t mailbox_ready[2],mailbox_value[2],ipc_sent[2],ipc_received[2],ipc_sent_value[2],ipc_received_value[2];
 static volatile uint32_t file_write_ok[2],file_read_ok[2],file_acl_reject[2];
-static volatile uint32_t file_open_ok[2],file_handle_read_ok[2],file_seek_ok[2],file_close_ok[2],file_stale_reject[2];
+static volatile uint32_t file_open_ok[2],file_handle_read_ok[2],file_seek_ok[2],file_close_ok[2],file_stale_reject[2],file_read_error[2];
 typedef struct {uint32_t open,offset;} FileHandle;
 static FileHandle file_handles[2][4];
 typedef struct __attribute__((packed)){uint32_t magic,version,owner,length,data_checksum,generation,data_slot,header_checksum;uint8_t reserved[480];} FileMeta;
@@ -477,17 +477,19 @@ static int file_write_user(uint32_t owner,uint32_t src,uint32_t length){
 }
 
 static int file_read_user_at(uint32_t owner,uint32_t offset,uint32_t dst,uint32_t length){
- if(owner>=2u||length>512u)return -1;
+ if(owner>=2u||length>512u){if(owner<2u)file_read_error[owner]=1u;return -1;}
  FileMeta meta;uint32_t active;
- if(!file_meta_load(owner,&meta,&active)||offset>meta.length)return -1;
+ if(!file_meta_load(owner,&meta,&active)){file_read_error[owner]=2u;return -1;}
+ if(offset>meta.length){file_read_error[owner]=3u;return -1;}
  if(offset==meta.length||length==0u)return 0;
  uint32_t available=meta.length-offset;
  uint32_t count=length<available?length:available;
- if(!user_range_valid(owner,dst,count))return -1;
- if(!ata_sector(file_data_lba(owner,meta.data_slot),(uint16_t*)file_buffer,0))return -1;
- if(file_checksum(file_buffer,meta.length)!=meta.data_checksum)return -1;
+ if(!user_range_valid(owner,dst,count)){file_read_error[owner]=4u;return -1;}
+ if(!ata_sector(file_data_lba(owner,meta.data_slot),(uint16_t*)file_buffer,0)){file_read_error[owner]=5u;return -1;}
+ if(file_checksum(file_buffer,meta.length)!=meta.data_checksum){file_read_error[owner]=6u;return -1;}
  uint8_t*user=(uint8_t*)(uintptr_t)dst;
  for(uint32_t i=0;i<count;i++)user[i]=file_buffer[offset+i];
+ file_read_error[owner]=0u;
  return (int)count;
 }
 static int file_read_user(uint32_t owner,uint32_t dst,uint32_t length){
@@ -572,6 +574,7 @@ void syscall_handler(TaskFrame*frame){
    say("PID A=");say_hex(getpid_seen[0]);say(" B=");say_hex(getpid_seen[1]);say(" IPC A=");say_hex(ipc_sent[0]);say(" B=");say_hex(ipc_sent[1]);say("\r\n");
    say("IPC RECV A=");say_hex(ipc_received[0]);say(" B=");say_hex(ipc_received[1]);say("\r\n");
    say("FILE WRITE A=");say_hex(file_write_ok[0]);say(" B=");say_hex(file_write_ok[1]);say(" READ A=");say_hex(file_read_ok[0]);say(" B=");say_hex(file_read_ok[1]);say("\r\n");
+   say("READ ERROR A=");say_hex(file_read_error[0]);say(" B=");say_hex(file_read_error[1]);say("\r\n");
    say("OPEN A=");say_hex(file_open_ok[0]);say(" B=");say_hex(file_open_ok[1]);say(" HREAD A=");say_hex(file_handle_read_ok[0]);say(" B=");say_hex(file_handle_read_ok[1]);say("\r\n");
    say("SEEK A=");say_hex(file_seek_ok[0]);say(" B=");say_hex(file_seek_ok[1]);say(" CLOSE A=");say_hex(file_close_ok[0]);say(" B=");say_hex(file_close_ok[1]);say("\r\n");
    say("STALE A=");say_hex(file_stale_reject[0]);say(" B=");say_hex(file_stale_reject[1]);say(" ACL A=");say_hex(file_acl_reject[0]);say(" B=");say_hex(file_acl_reject[1]);say("\r\n");
