@@ -16,7 +16,7 @@ try {
     if (response.status() >= 400) httpErrors.push({ status: response.status(), method: response.request().method(), url: response.url() });
   });
   await page.goto("http://127.0.0.1:3000/kernel-bridge", { waitUntil: "domcontentloaded", timeout: 30000 });
-  await page.waitForTimeout(2500);
+  await page.waitForFunction(() => document.querySelector("#run-create")?.getAttribute("data-ready") === "true", null, { timeout: 20000 });
   await page.fill("#kernel-username", "browserkerneltest");
   await page.fill("#kernel-password", "a-long-secure-passphrase");
   if (mode === "create") {
