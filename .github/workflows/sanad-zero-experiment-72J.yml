@@ -280,6 +280,8 @@ jobs:
           grep -Fq "SANAD API ACCOUNT REGISTERED AND STORED ON ATA: PASS" /tmp/sanad72j-first.log
           grep -Fq "SANAD API METADATA RECOVERED AFTER COLD BOOT: PASS" /tmp/sanad72j-second.log
           grep -Fq "SANAD API COLD-BOOT RECOVERY COMPLETE" /tmp/sanad72j-second.log
+          kill "$QPID" 2>/dev/null || true
+          wait "$QPID" 2>/dev/null || true
           # Browser-level proof: the real Next.js page sends requests to the QEMU kernel over TCP.
           npm install --no-audit --no-fund
           npm install --no-save --no-audit --no-fund playwright
