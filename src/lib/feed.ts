@@ -1,7 +1,7 @@
 "use client";
 
 import type { Models } from "appwrite";
-import { appwriteAccount } from "@/lib/appwrite";
+import { kernelCurrentUser } from "@/lib/sanad-kernel-client";
 import { getMemberProfile, type SocialPost } from "@/lib/social";
 import { kernelCreate, kernelList } from "@/lib/sanad-kernel-client";
 import type { Listing } from "@/lib/matching";
@@ -27,7 +27,7 @@ function textTopics(value: string) {
 
 export async function loadFeedContext(): Promise<FeedContext | null> {
   try {
-    const user = await appwriteAccount.get();
+    const user = await kernelCurrentUser();
     const [profile, reactions, storedEvents] = await Promise.all([
       getMemberProfile(user.$id),
       kernelList<Models.Row & { reactionType:string; userId:string; ownerId?:string; targetId:string; targetType:string }>("reactions"),
@@ -75,7 +75,7 @@ export async function recordFeedEvent(input: {
   targetId: string; ownerId?: string; city?: string; topics?: string[];
 }) {
   try {
-    const user = await appwriteAccount.get();
+    const user = await kernelCurrentUser();
     if (input.ownerId === user.$id && input.eventType === "impression") return;
     const key = [user.$id, input.eventType, input.targetType, input.targetId].join(":");
     if (recorded.has(key)) return;
