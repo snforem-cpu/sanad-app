@@ -14,7 +14,7 @@ void kernel_main(void){
     say("SANAD TLS GUEST START\r\n");
     int rc=sanad_tls_handshake_probe();
     if(rc!=0){say("SANAD TLS HANDSHAKE OR HTTPS RESPONSE: FAIL");say_hex((unsigned int)rc);for(;;)__asm__ volatile("cli;hlt");}
-    say("SANAD TLS CERTIFICATE REJECTION TESTS: PASS\\r\\n");
+    say("SANAD TLS CERTIFICATE REJECTION TESTS: PASS\r\n");
     say("SANAD TLS HANDSHAKE AND HTTPS RESPONSE VERIFIED: PASS\r\n");
     for(;;)__asm__ volatile("cli;hlt");
 }
