@@ -69,5 +69,5 @@ sanad_gdt_ptr:
 
 .section .bss
 .align 16
-.skip 65536
+.skip 262144
 sanad_stack_top:
