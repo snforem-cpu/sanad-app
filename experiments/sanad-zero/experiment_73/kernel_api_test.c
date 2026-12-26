@@ -17,9 +17,9 @@ int main(void){
  assert(!sanad_object_store_format(&objects,&fabric));assert(!sanad_domain_store_open(&domain,&objects));
  assert(!sanad_kernel_api_open(&api,&domain,scratch,sizeof(scratch)));
  const char post[]="{\"text\":\"feed item\"}";const char comment[]="{\"text\":\"comment\"}";
- const char *collections[]={"accounts","profiles","posts","comments","answers","reactions","messages","notifications","media","conversations"};
- uint64_t ids[10];
- for(uint32_t i=0;i<10;i++){
+ const char *collections[]={"accounts","profiles","posts","comments","answers","reactions","messages","notifications","media","conversations","listings"};
+ uint64_t ids[11];
+ for(uint32_t i=0;i<11;i++){
   char path[40];uint32_t z=0;const char pre[]="/v1/";for(uint32_t j=0;j<4;j++)path[z++]=pre[j];
   for(const char*q=collections[i];*q;q++) { path[z++]=*q; }
   path[z]=0;
