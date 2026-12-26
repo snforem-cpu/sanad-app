@@ -1024,7 +1024,7 @@ static void alloc_intent_store(uint32_t index){
 }
 static void alloc_intent_clear(void){
  for(uint32_t i=0;i<256u;i++)alloc_intent_sector[i]=0;
- expect(ata_sector(ALLOC_INTENT_LBA,alloc_intent_sector,1),"ALLOCATOR INTENT CLEAR FAILED\\r\\n");
+ if(!ata_sector(ALLOC_INTENT_LBA,alloc_intent_sector,1)){say("ALLOCATOR INTENT CLEAR ATA FAILURE STAGE=");say_hex(ata_fail_stage);say(" STATUS=");say_hex(ata_fail_status);say(" LBA=");say_hex(ata_fail_sector);say("\\r\\n");die("ALLOCATOR INTENT CLEAR FAILED\\r\\n");}
 }
 static int alloc_block(void){
  for(uint32_t i=0;i<32u;i++){uint32_t bit=1u<<i;if(!(alloc_state.bitmap&bit)){
