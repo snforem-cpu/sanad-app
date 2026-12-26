@@ -14,7 +14,7 @@ void kernel_main(void){
     outb(COM+1,0);outb(COM+3,0x80);outb(COM,3);outb(COM+1,0);outb(COM+3,3);outb(COM+2,0xC7);outb(COM+4,0x0B);
     say("SANAD APPWRITE PUBLIC HTTPS TEST START\r\n");
     int rc=sanad_appwrite_https_probe();
-    if(rc!=0){say("SANAD APPWRITE HTTPS API PROBE: FAIL");say_hex((unsigned int)rc);for(;;)__asm__ volatile("cli;hlt");}
+    if(rc!=0){say("SANAD APPWRITE HTTPS API PROBE: FAIL");say_hex((unsigned int)rc);say(" http-status=");say_hex((unsigned int)sanad_appwrite_http_status);for(;;)__asm__ volatile("cli;hlt");}
     say("SANAD APPWRITE HTTPS API RESPONSE: PASS HTTP ");
     unsigned int status=(unsigned int)sanad_appwrite_http_status;
     char digits[3]={(char)('0'+status/100u),(char)('0'+(status/10u)%10u),(char)('0'+status%10u),};
