@@ -34,6 +34,9 @@ try {
     await page.goto("http://127.0.0.1:3000/", { waitUntil: "domcontentloaded" });
     await page.getByText("هذا المنشور أُرسل من المتصفح إلى خادم HTTP في نواة سند.", { exact: false }).waitFor({ timeout: 30000 });
     console.log("SANAD_HOME_FEED_READS_KERNEL_POSTS: PASS");
+    await page.goto("http://127.0.0.1:3000/services/", { waitUntil: "domcontentloaded" });
+    await page.getByText("عرض خدمة محفوظ في نواة سند", { exact: false }).waitFor({ timeout: 30000 });
+    console.log("SANAD_SERVICES_PAGE_READS_KERNEL_LISTINGS: PASS");
   } else if (mode === "verify") {
     await page.click("#run-verify");
     await page.waitForFunction(() => document.querySelector("#kernel-status")?.textContent?.includes("جارٍ التحقق"), null, { timeout: 5000 });
