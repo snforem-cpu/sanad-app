@@ -56,6 +56,12 @@ static int participant_visible(const sanad_domain_record *r,const uint8_t *paylo
  if(r->owner_id==principal)return 1;
  uint64_t recipient=0;int found=json_u64_field(payload,length,"recipientId",&recipient);if(!found)found=json_u64_field(payload,length,"recipient_id",&recipient);return found&&recipient==principal;
 }
+static uint32_t append_u64_json(uint8_t *dst,uint32_t cap,uint32_t used,uint64_t value){
+ char digits[24];uint32_t n=0;do{digits[n++]=(char)('0'+value%10u);value/=10u;}while(value&&n<sizeof(digits));
+ if(used+n>cap)return 0;
+ while(n)dst[used++]=(uint8_t)digits[--n];
+ return used;
+}
 static int append_domain_record(uint8_t *dst,uint32_t cap,uint32_t *used,uint64_t id,const uint8_t *payload,uint32_t length){
  if(length<2u||payload[0]!='{'||payload[length-1u]!='}')return -1;
  char digits[24];uint32_t n=0;do{digits[n++]=(char)('0'+id%10u);id/=10u;}while(id&&n<sizeof(digits));
@@ -73,7 +79,14 @@ int sanad_kernel_api_dispatch(sanad_kernel_api *a,uint64_t principal,const char 
  const char *p=path;if(strncmp(p,"/v1/",4)!=0)return -2;p+=4;
  char collection[24];uint32_t i=0;while(*p&&*p!='/'&&i<sizeof(collection)-1u)collection[i++]=*p++;
  collection[i]=0;int pub=0;uint32_t type=route_type(collection,&pub);if(!type)return -2;
- uint32_t id=0;if(*p=='/'){p++;id=parse_id(p);if(!id)return -2;}else if(*p)return -2;
+ uint32_t id=0;uint64_t after=0;
+  if(*p=='/'){p++;id=parse_id(p);if(!id)return -2;}
+  else if(*p=='?'){
+   if(strncmp(p,"?after=",7u)!=0)return -2;
+   p+=7u;if(!*p)return -2;
+   while(*p>='0'&&*p<='9'){uint32_t d=(uint32_t)(*p++-'0');if(after>(UINT64_MAX-d)/10u)return -2;after=after*10u+d;}
+   if(*p)return -2;
+  }else if(*p)return -2;
  if(eq(method,"POST")&&!id){
   uint64_t created=0;int rc=sanad_domain_create(a->domain,type,principal, pub?SANAD_DOMAIN_F_PUBLIC:0,
     body,bodylen,a->scratch,a->scratch_capacity,&created);
@@ -91,24 +104,31 @@ int sanad_kernel_api_dispatch(sanad_kernel_api *a,uint64_t principal,const char 
  }
  if(eq(method,"GET")&&!id){
   sanad_domain_record records[32];uint32_t count=0,used=0;
-  int rc=sanad_domain_list(a->domain,type,principal,1,0,records,32,&count,a->scratch,a->scratch_capacity);
+  int rc=sanad_domain_list(a->domain,type,principal,1,after,records,32,&count,a->scratch,a->scratch_capacity);
   if(rc)return -4;
   uint8_t *dst=(uint8_t *)response;
-  if(cap<2u)return -5;
-  dst[used++]='[';
-  uint32_t emitted=0;
-  uint8_t item[1000];
-  for(uint32_t j=0;j<count;j++){
-   uint32_t n=0;sanad_domain_record current;
-   rc=sanad_domain_read(a->domain,records[j].id,principal,1,item,sizeof(item),&n,a->scratch,a->scratch_capacity,&current);
-   if(rc)return -4;
-   if((type==SANAD_DOMAIN_MESSAGE||type==SANAD_DOMAIN_CONVERSATION)&&!participant_visible(&current,item,n,principal))continue;
-   if(emitted&&used<cap)dst[used++]=',';
-   if(append_domain_record(dst,cap,&used,records[j].id,item,n))return -5;
-   emitted++;
-  }
-  if(used>=cap)return -5;
-  dst[used++]=']';*outlen=used;return 0;
+   if(cap<24u)return -5;
+   used=append_text(dst,used,cap,"{\"items\":[");
+   uint32_t emitted=0;uint64_t next_cursor=0;uint8_t item[1000];
+   for(uint32_t j=0;j<count;j++){
+    uint32_t n=0;sanad_domain_record current;
+    rc=sanad_domain_read(a->domain,records[j].id,principal,1,item,sizeof(item),&n,a->scratch,a->scratch_capacity,&current);
+    if(rc)return -4;
+    if((type==SANAD_DOMAIN_MESSAGE||type==SANAD_DOMAIN_CONVERSATION)&&!participant_visible(&current,item,n,principal)){
+     next_cursor=records[j].id;continue;
+    }
+    uint32_t before=used;
+    if(emitted&&used<cap)dst[used++]=',';
+    if(append_domain_record(dst,cap,&used,records[j].id,item,n)){
+     used=before;if(!emitted)return -5;break;
+    }
+    emitted++;next_cursor=records[j].id;
+   }
+   if(count<32u&&next_cursor==(count?records[count-1u].id:0u))next_cursor=0;
+   used=append_text(dst,used,cap,"],\"nextCursor\":");
+   used=append_u64_json(dst,cap,used,next_cursor);if(!used)return -5;
+   used=append_text(dst,used,cap,"}");if(!used)return -5;
+*outlen=used;return 0;
  }
  if(eq(method,"PUT")&&id){
   int rc=sanad_domain_update(a->domain,id,principal,pub?SANAD_DOMAIN_F_PUBLIC:0,
