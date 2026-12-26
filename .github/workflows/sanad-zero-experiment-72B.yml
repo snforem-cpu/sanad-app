@@ -27,6 +27,8 @@ jobs:
           git -C /tmp/mbedtls submodule update --init --depth 1
           test "$(git -C /tmp/mbedtls rev-parse HEAD)" = "c765c831e5c2a0971410692f92f7a81d6ec65ec2"
           cat > /tmp/mbedtls/include/mbedtls/sanad_mbedtls_config.h <<'EOF'
+          #include <stddef.h>
+          #include <stdint.h>
           #include "mbedtls_config.h"
           /* SANAD Zero freestanding platform profile. */
           #undef MBEDTLS_NET_C
