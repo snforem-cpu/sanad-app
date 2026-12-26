@@ -188,7 +188,7 @@ static int api_meta_load(void){
  else if(va){api_meta=*ma;api_meta_active=0;}
  else if(vb){api_meta=*mb;api_meta_active=1;}
  else{
-  zero(&api_meta);api_meta.magic=API_META_MAGIC;api_meta.version=API_STORE_VERSION;api_meta.next_id=1u;api_meta_active=1u;
+  for(uint32_t z=0;z<sizeof(api_meta);z++)((uint8_t*)&api_meta)[z]=0;api_meta.magic=API_META_MAGIC;api_meta.version=API_STORE_VERSION;api_meta.next_id=1u;api_meta_active=1u;
   if(!api_meta_commit())return 0;
  }
  return 1;
@@ -196,7 +196,7 @@ static int api_meta_load(void){
 static int api_post_create(const uint8_t*body,uint32_t length,uint32_t*id_out){
  if(!body||!length||length>484u||api_meta.count>=API_MAX_RECORDS)return 0;
  uint32_t id=api_meta.next_id;if(id==0u||id>API_MAX_RECORDS)return 0;
- ApiRecord record __attribute__((aligned(4)));zero(&record);
+ ApiRecord record __attribute__((aligned(4)));for(uint32_t z=0;z<sizeof(record);z++)((uint8_t*)&record)[z]=0;
  record.magic=API_RECORD_MAGIC;record.version=API_STORE_VERSION;record.id=id;record.owner=0u;record.length=length;
  for(uint32_t i=0;i<length;i++)record.payload[i]=body[i];
  record.payload_checksum=api_hash(record.payload,length);record.record_checksum=api_record_checksum(&record);
@@ -1274,7 +1274,7 @@ static int api_send_http(const TcpPeer*peer,uint32_t server_seq,uint32_t client_
  return 1;
 }
 static int api_http_receive(TcpPeer*peer,uint32_t*server_seq,uint32_t*client_next,uint8_t*request,uint32_t*request_len){
- TcpPeer incoming;uint32_t connection=0;
+ TcpPeer incoming;
  for(;;){expect(rtl_server_receive(&incoming),"SANAD API SYN RECEIVE FAILED\r\n");if((incoming.flags&0x02u)&&!(incoming.flags&0x10u)){*peer=incoming;break;}}
  *server_seq=0x87654321u+api_meta.generation*0x1000u+api_meta.count*0x100u;
  *client_next=peer->seq+1u;
@@ -1285,7 +1285,7 @@ static int api_http_receive(TcpPeer*peer,uint32_t*server_seq,uint32_t*client_nex
   if(!rtl_same_peer(peer,&incoming))continue;
   if((incoming.flags&0x10u)&&incoming.ack==*server_seq+1u){
    established=1;
-   if(incoming.payload_len){*peer=incoming;for(uint32_t k=0;k<incoming.payload_len;k++)request[k]=rtl_tcp_payload[k];*request_len=incoming.payload_len;*client_next=incoming.seq+incoming.payload_len;}
+   if(incoming.payload_len){if(incoming.payload_len>1024u)return 0;*peer=incoming;for(uint32_t k=0;k<incoming.payload_len;k++)request[k]=rtl_tcp_payload[k];*request_len=incoming.payload_len;*client_next=incoming.seq+incoming.payload_len;expect(rtl_tcp_server_send(peer,*server_seq+1u,*client_next,0x10u,0,0u),"SANAD API EARLY DATA ACK FAILED\\r\\n");}
    break;
   }
   if((incoming.flags&0x02u)&&!(incoming.flags&0x10u))rtl_tcp_server_send(peer,*server_seq,incoming.seq+1u,0x12u,0,0u);
@@ -1313,7 +1313,8 @@ static int api_http_receive(TcpPeer*peer,uint32_t*server_seq,uint32_t*client_nex
  return 0;
 }
 static void rtl_sanad_api_server(void){
- uint32_t expected=api_meta.count?1u:3u;
+ uint32_t initial_count=api_meta.count;
+ uint32_t expected=initial_count?1u:3u;
  ok("SANAD API LISTENER INITIALIZED ON PORT 8080");say("SANAD API SERVER READY\r\n");
  for(uint32_t connection=0;connection<expected;connection++){
   TcpPeer peer;uint32_t server_seq=0,client_next=0,request_len=0;
@@ -1332,6 +1333,7 @@ static void rtl_sanad_api_server(void){
    if(!header_end||content_len!=actual||!api_post_create(request+header_end,actual,&id)){
     status=400u;body_len=sizeof(bad_request)-1u;for(uint32_t i=0;i<body_len;i++)body[i]=bad_request[i];
    }else{
+    status=201u;
     uint32_t p=0;for(uint32_t i=0;i<sizeof(created)-1u;i++)body[p++]=created[i];p=api_append_u32(body,p,sizeof(body),id);body[p++]='}';body_len=p;
     ok("SANAD API POST COMMITTED TO ATA");
    }
@@ -1346,7 +1348,8 @@ static void rtl_sanad_api_server(void){
   const char*reason=status==200u?"OK":(status==201u?"Created":(status==400u?"Bad Request":"Not Found"));
   expect(api_send_http(&peer,server_seq,client_next,status,reason,body,body_len),"SANAD API HTTP RESPONSE FAILED\r\n");
  }
- if(api_meta.count)ok("SANAD API POST RECORD RECOVERED FROM PERSISTENT ATA");
+ if(initial_count)ok("SANAD API RECORD RECOVERED AFTER COLD BOOT");
+ else ok("SANAD API POST READBACK VERIFIED IN FIRST BOOT");
  ok("SANAD API REQUEST BATCH COMPLETED");
 }
 
