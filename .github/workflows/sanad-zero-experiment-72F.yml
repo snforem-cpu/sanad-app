@@ -7,6 +7,7 @@ on:
       - "experiments/sanad-zero/experiment_72D/**"
       - "experiments/sanad-zero/experiment_72E/**"
       - "experiments/sanad-zero/experiment_72C/**"
+      - "experiments/sanad-zero/experiment_71/boot.S"
       - "experiments/sanad-zero/experiment_72B/tls_platform.c"
       - ".github/workflows/sanad-zero-experiment-72F.yml"
 jobs:
