@@ -47,7 +47,16 @@ try {
     await page.getByText(createdPostText, { exact: false }).waitFor({ timeout: 30000 });
     console.log("SANAD_HOME_FEED_READS_KERNEL_POSTS: PASS");
     await page.goto("http://127.0.0.1:3000/services/", { waitUntil: "domcontentloaded" });
-    await page.getByText("جارٍ تحميل الطلبات والعروض...", { exact: false }).waitFor({ state: "hidden", timeout: 30000 });
+    try {
+      await page.getByText("عرض خدمة محفوظ في نواة سند", { exact: false }).waitFor({ timeout: 30000 });
+    } catch (error) {
+      console.error("SANAD_SERVICES_PAGE_DIAGNOSTIC:", JSON.stringify({
+        body: await page.locator("body").innerText().catch(() => "body unavailable"),
+        pageErrors,
+        httpErrors,
+      }));
+      throw error;
+    }
     const listingDiagnostic = await page.evaluate(async () => {
       const token = localStorage.getItem("sanad.kernel.session") || "";
       const response = await fetch("http://127.0.0.1:18080/v1/listings", { headers: token ? { Authorization: "Bearer " + token } : {} });
@@ -55,7 +64,6 @@ try {
     });
     console.log("SANAD_LISTINGS_API_DIAGNOSTIC:", JSON.stringify(listingDiagnostic));
     console.log("SANAD_SERVICES_PAGE_TEXT:", (await page.locator("body").innerText()).slice(0, 3000));
-    await page.getByText("عرض خدمة محفوظ في نواة سند", { exact: false }).waitFor({ timeout: 30000 });
     console.log("SANAD_SERVICES_PAGE_READS_KERNEL_LISTINGS: PASS");
     await page.waitForTimeout(2500); // Let home-feed impression/view writes finish before the QEMU cold reboot.
   } else if (mode === "verify") {
