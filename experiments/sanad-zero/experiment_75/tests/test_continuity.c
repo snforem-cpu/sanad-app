@@ -44,7 +44,7 @@ int main(void) {
         restored_events,payloads,sizeof(payloads),&restored)==-7);
     memcpy(damaged,capsule,capsule_len); damaged[capsule_len-1]^=1;
     assert(sanad_continuity_open(damaged,capsule_len,restored_state,sizeof(restored_state),
-        restored_events,payloads,sizeof(payloads),&restored)==0); /* event payload CRC is added in v2 */
+        restored_events,payloads,sizeof(payloads),&restored)==-7);
 
     /* Reject non-monotonic event sequence and duplicate operation IDs are retained for caller idempotency. */
     events[1].sequence=11;
