@@ -57,3 +57,17 @@ jobs:
             -o /tmp/sanad-continuity-e2e-test
       - name: Verify storage restore and replay integration
         run: /tmp/sanad-continuity-e2e-test
+      - name: Compile POSIX file-backed restart adapter
+        run: |
+          set -euxo pipefail
+          cc -D_POSIX_C_SOURCE=200809L -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            experiments/sanad-zero/experiment_75/sanad_continuity.c \
+            experiments/sanad-zero/experiment_75/sanad_continuity_store.c \
+            experiments/sanad-zero/experiment_75/sanad_continuity_recovery.c \
+            experiments/sanad-zero/experiment_75/sanad_continuity_recover.c \
+            experiments/sanad-zero/experiment_76/tests/file_restart.c \
+            -o /tmp/sanad-file-restart-test
+      - name: Commit capsule in writer process
+        run: /tmp/sanad-file-restart-test write
+      - name: Recover capsule in a fresh reader process
+        run: /tmp/sanad-file-restart-test read
