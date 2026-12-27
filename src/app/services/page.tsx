@@ -37,7 +37,8 @@ export default function ServicesPage(){
   try{
    // The freestanding kernel HTTP loop serves one request at a time. Keep this
    // page bootstrap sequential instead of racing identity and listing requests.
-   const user=await currentSocialUser().catch(()=>null);\n   const rows=await listListings();
+   const user=await currentSocialUser().catch(()=>null);
+   const rows=await listListings();
    const services=rows.filter(row=>(row.postType??row.kind)!=="question");
    setItems(services);setUid(user?.$id||"");
    const owners=[...new Set(services.filter(row=>(row.postType??row.kind)==="offer"&&!!row.ownerId).map(row=>row.ownerId as string))];
