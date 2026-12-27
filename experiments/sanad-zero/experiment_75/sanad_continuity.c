@@ -70,7 +70,8 @@ int sanad_continuity_seal(const sanad_continuity_view *v,uint8_t *out,size_t cap
         offset+=EVENT_FIXED_SIZE;
         if(e->payload_length) { memcpy(out+offset,e->payload,e->payload_length); offset+=e->payload_length; }
     }
-    put32(out+44,sanad_continuity_crc32(out+SANAD_CONTINUITY_HEADER_SIZE,offset-SANAD_CONTINUITY_HEADER_SIZE));\n    *out_len=offset; return 0;
+    put32(out+44,sanad_continuity_crc32(out+SANAD_CONTINUITY_HEADER_SIZE,offset-SANAD_CONTINUITY_HEADER_SIZE));
+    *out_len=offset; return 0;
 }
 int sanad_continuity_open(const uint8_t *in,size_t len,uint8_t *state_out,size_t state_cap,
                           sanad_continuity_event *events_out,uint8_t *payload_store,size_t payload_cap,
@@ -82,7 +83,8 @@ int sanad_continuity_open(const uint8_t *in,size_t len,uint8_t *state_out,size_t
     if(state_len>SANAD_CONTINUITY_MAX_STATE||count>SANAD_CONTINUITY_MAX_EVENTS||
        (size_t)body_len!=len-SANAD_CONTINUITY_HEADER_SIZE||state_len>body_len||
        state_len>state_cap||(state_len&&!state_out)||(count&&!events_out)) return -2;
-    if(get32(in+44)!=sanad_continuity_crc32(in+SANAD_CONTINUITY_HEADER_SIZE,body_len)) return -7;\n    if(get32(in+36)!=sanad_continuity_crc32(in+SANAD_CONTINUITY_HEADER_SIZE,state_len)) return -3;
+    if(get32(in+44)!=sanad_continuity_crc32(in+SANAD_CONTINUITY_HEADER_SIZE,body_len)) return -7;
+    if(get32(in+36)!=sanad_continuity_crc32(in+SANAD_CONTINUITY_HEADER_SIZE,state_len)) return -3;
     uint64_t generation=get64(in+8),checkpoint=get64(in+16),previous=checkpoint;
     if(!generation) return -2;
     size_t offset=SANAD_CONTINUITY_HEADER_SIZE+(size_t)state_len;
@@ -114,7 +116,8 @@ int sanad_continuity_choose_slot(const uint8_t *a,size_t alen,const uint8_t *b,s
         get32(a+4)==SANAD_CONTINUITY_VERSION&&get32(a+40)==sanad_continuity_crc32(a,40);
     int vb=b&&blen>=SANAD_CONTINUITY_HEADER_SIZE&&get32(b)==SANAD_CONTINUITY_MAGIC&&
         get32(b+4)==SANAD_CONTINUITY_VERSION&&get32(b+40)==sanad_continuity_crc32(b,40);
-    if(va) ga=get64(a+8);\n    if(vb) gb=get64(b+8);
+    if(va) ga=get64(a+8);
+    if(vb) gb=get64(b+8);
     if(!selected||!generation||(!va&&!vb)||(!ga&&!gb)) return -1;
     *selected=(vb&&(!va||gb>ga))?1:0;
     *generation=*selected?gb:ga;
