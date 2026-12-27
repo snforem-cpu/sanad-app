@@ -41,7 +41,7 @@ int main(void) {
         restored_events,payloads,sizeof(payloads),&restored)==-1);
     memcpy(damaged,capsule,capsule_len); damaged[SANAD_CONTINUITY_HEADER_SIZE]^=1;
     assert(sanad_continuity_open(damaged,capsule_len,restored_state,sizeof(restored_state),
-        restored_events,payloads,sizeof(payloads),&restored)==-3);
+        restored_events,payloads,sizeof(payloads),&restored)==-7);
     memcpy(damaged,capsule,capsule_len); damaged[capsule_len-1]^=1;
     assert(sanad_continuity_open(damaged,capsule_len,restored_state,sizeof(restored_state),
         restored_events,payloads,sizeof(payloads),&restored)==0); /* event payload CRC is added in v2 */
