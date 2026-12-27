@@ -1,0 +1,31 @@
+name: SANAD continuity capsule verification
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "experiments/73-kernel-api-foundation"
+    paths:
+      - "experiments/sanad-zero/experiment_75/**"
+      - ".github/workflows/sanad-continuity.yml"
+  pull_request:
+    paths:
+      - "experiments/sanad-zero/experiment_75/**"
+      - ".github/workflows/sanad-continuity.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  continuity-capsule:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile with strict warnings
+        run: |
+          set -euxo pipefail
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            experiments/sanad-zero/experiment_75/sanad_continuity.c \
+            experiments/sanad-zero/experiment_75/tests/test_continuity.c \
+            -o /tmp/sanad-continuity-test
+      - name: Verify capsule seal, restore, corruption handling and slot choice
+        run: /tmp/sanad-continuity-test
