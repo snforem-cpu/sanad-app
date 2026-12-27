@@ -7,6 +7,7 @@ on:
     paths:
       - "experiments/sanad-zero/experiment_75/**"
       - "experiments/sanad-zero/experiment_76/**"
+      - "experiments/sanad-zero/experiment_77/**"
       - ".github/workflows/sanad-continuity.yml"
   pull_request:
     paths:
@@ -72,3 +73,15 @@ jobs:
         run: /tmp/sanad-file-restart-test write
       - name: Recover capsule in a fresh reader process
         run: /tmp/sanad-file-restart-test read
+      - name: Compile SANAD block-device continuity backend
+        run: |
+          set -euxo pipefail
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            experiments/sanad-zero/experiment_73/sanad_block_device.c \
+            experiments/sanad-zero/experiment_75/sanad_continuity.c \
+            experiments/sanad-zero/experiment_75/sanad_continuity_store.c \
+            experiments/sanad-zero/experiment_77/sanad_continuity_block_backend.c \
+            experiments/sanad-zero/experiment_77/tests/test_block_backend.c \
+            -o /tmp/sanad-continuity-block-test
+      - name: Verify block-device continuity slot layout and integrity
+        run: /tmp/sanad-continuity-block-test
