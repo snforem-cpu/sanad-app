@@ -61,10 +61,9 @@ int main(void) {
     assert(sanad_peer_replication_commit(&r,&m)==0);
     puts("RESTARTED_NODE_REJOINED_WITH_NEW_INCARNATION: PASS");
 
-    /* With only one of three voters alive, a majority cannot be formed. */
-    assert(sanad_peer_membership_remove(&m,2)==0);
-    assert(sanad_peer_membership_remove(&m,3)==0);
-    assert(sanad_peer_membership_quorum(&m)==1);
+    /* If two of the original three voters are unreachable, no quorum exists. */
+    assert(sanad_peer_membership_voter_count(&m)==3);
+    assert(sanad_peer_membership_quorum(&m)==2);
     assert(sanad_peer_replication_begin(&r,&m,103,4,0,0)==0);
     assert(!sanad_peer_replication_can_commit(&r,&m));
     puts("NO_FALSE_QUORUM_AFTER_MEMBERSHIP_LOSS: PASS");
