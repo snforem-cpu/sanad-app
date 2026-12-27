@@ -27,5 +27,12 @@ jobs:
             experiments/sanad-zero/experiment_75/sanad_continuity.c \
             experiments/sanad-zero/experiment_75/tests/test_continuity.c \
             -o /tmp/sanad-continuity-test
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            experiments/sanad-zero/experiment_75/sanad_continuity.c \
+            experiments/sanad-zero/experiment_75/sanad_continuity_store.c \
+            experiments/sanad-zero/experiment_75/tests/test_continuity_store.c \
+            -o /tmp/sanad-continuity-store-test
       - name: Verify capsule seal, restore, corruption handling and slot choice
         run: /tmp/sanad-continuity-test
+      - name: Verify durable-slot contract and torn-write recovery simulation
+        run: /tmp/sanad-continuity-store-test
