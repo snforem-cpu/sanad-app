@@ -36,3 +36,12 @@ jobs:
         run: /tmp/sanad-continuity-test
       - name: Verify durable-slot contract and torn-write recovery simulation
         run: /tmp/sanad-continuity-store-test
+      - name: Compile recovery replay with strict warnings
+        run: |
+          set -euxo pipefail
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic \\
+            experiments/sanad-zero/experiment_75/sanad_continuity_recovery.c \\
+            experiments/sanad-zero/experiment_75/tests/test_continuity_recovery.c \\
+            -o /tmp/sanad-continuity-recovery-test
+      - name: Verify ordered replay, failure stop, retry and idempotency contract
+        run: /tmp/sanad-continuity-recovery-test
