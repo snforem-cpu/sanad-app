@@ -6,6 +6,7 @@ on:
       - "experiments/73-kernel-api-foundation"
     paths:
       - "experiments/sanad-zero/experiment_75/**"
+      - "experiments/sanad-zero/experiment_76/**"
       - ".github/workflows/sanad-continuity.yml"
   pull_request:
     paths:
