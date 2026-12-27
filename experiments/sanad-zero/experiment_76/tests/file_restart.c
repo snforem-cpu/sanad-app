@@ -38,24 +38,28 @@ static int read_slot(void *opaque, unsigned slot, uint8_t *buffer,
 static int write_slot(void *opaque, unsigned slot, const uint8_t *data,
                       size_t length) {
     file_media *m=(file_media *)opaque;
+    char temporary[128];
     int fd;
     size_t offset=0;
     ssize_t n;
     if(slot>1 || !data) return -1;
-    fd=open(m->paths[slot],O_WRONLY|O_CREAT|O_TRUNC,0600);
+    if(snprintf(temporary,sizeof(temporary),"%s.tmp",m->paths[slot])<0)
+        return -1;
+    fd=open(temporary,O_WRONLY|O_CREAT|O_TRUNC,0600);
     if(fd<0) return -1;
     while(offset<length) {
         n=write(fd,data+offset,length-offset);
-        if(n<=0) { close(fd); return -1; }
+        if(n<=0) { close(fd); unlink(temporary); return -1; }
         offset+=(size_t)n;
     }
-    return close(fd)==0?0:-1;
+    if(fsync(fd)!=0 || close(fd)!=0) { unlink(temporary); return -1; }
+    if(rename(temporary,m->paths[slot])!=0) { unlink(temporary); return -1; }
+    return 0;
 }
 static int sync_slot(void *opaque, unsigned slot) {
-    file_media *m=(file_media *)opaque;
-    int fd;
+    (void)opaque;
     if(slot>1) return -1;
-    fd=open(m->paths[slot],O_RDONLY);
+    int fd=open("/tmp",O_RDONLY);
     if(fd<0) return -1;
     int rc=fsync(fd);
     int close_rc=close(fd);
