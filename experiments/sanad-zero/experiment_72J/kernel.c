@@ -7,6 +7,8 @@
 #include "../experiment_73/sanad_object_store.h"
 #include "../experiment_73/sanad_domain_store.h"
 #include "../experiment_73/sanad_kernel_api.h"
+#include "../experiment_77/sanad_continuity_block_backend.h"
+#include "../experiment_75/sanad_continuity_recover.h"
 
 extern uint32_t sanad_boot_multiboot_magic;
 extern uint32_t sanad_boot_multiboot_info;
@@ -187,6 +189,65 @@ static int ata_sector(uint32_t lba,uint16_t*buffer,int wr){
  if(wr){outb(ATA_COMMAND,0xE7);if(!ata_wait(0)){ata_fail_stage=4;ata_fail_status=inb(ATA_STATUS);ata_fail_sector=lba;return 0;}ata_writes++;}
  else{ata_reads++;}
  return 1;
+}
+
+static int continuity_ata_read(void *ctx,uint64_t lba,uint32_t count,void *buffer){
+ (void)ctx;
+ if(lba>=32768u||(uint64_t)count>32768u-lba)return -1;
+ uint8_t *bytes=(uint8_t*)buffer;
+ uint16_t sector[256];
+ for(uint32_t i=0;i<count;i++){
+  if(!ata_sector((uint32_t)lba+i,sector,0))return -2;
+  memcpy(bytes+(size_t)i*512u,sector,512u);
+ }
+ return 0;
+}
+static int continuity_ata_write(void *ctx,uint64_t lba,uint32_t count,const void *buffer){
+ (void)ctx;
+ if(lba>=32768u||(uint64_t)count>32768u-lba)return -1;
+ const uint8_t *bytes=(const uint8_t*)buffer;
+ uint16_t sector[256];
+ for(uint32_t i=0;i<count;i++){
+  memcpy(sector,bytes+(size_t)i*512u,512u);
+  if(!ata_sector((uint32_t)lba+i,sector,1))return -2;
+ }
+ return 0;
+}
+static int continuity_ata_flush(void *ctx){(void)ctx;return 0;}
+static int continuity_noop_apply(void *ctx,const sanad_continuity_event *event){
+ (void)ctx;(void)event;return 0;
+}
+static void continuity_ata_bootstrap(void){
+ static sanad_block_device device;
+ static sanad_continuity_block_context block_context;
+ static sanad_continuity_backend backend;
+ static uint8_t state[1024];
+ static uint8_t payload[65536];
+ static sanad_continuity_event events[SANAD_CONTINUITY_MAX_EVENTS];
+ static sanad_continuity_recovery_report report;
+ static uint64_t generation;
+ static unsigned slot;
+ expect(sanad_block_device_init(&device,0,32768u,512u,77u,
+  SANAD_BLOCK_F_READ|SANAD_BLOCK_F_WRITE|SANAD_BLOCK_F_FLUSH,
+  continuity_ata_read,continuity_ata_write,continuity_ata_flush)==0,
+  "SANAD CONTINUITY ATA DEVICE INIT FAILED\r\n");
+ expect(sanad_continuity_block_backend_init(&block_context,&device,4096u,&backend)==0,
+  "SANAD CONTINUITY ATA BACKEND INIT FAILED\r\n");
+ int rc=sanad_continuity_recover(&backend,state,sizeof(state),events,payload,
+  sizeof(payload),continuity_noop_apply,0,&report,&generation,&slot);
+ static const uint8_t marker[]="SANAD_KERNEL_CONTINUITY_V1";
+ if(rc==-10){
+  sanad_continuity_view initial={1u,0u,sizeof(marker)-1u,0u,marker,0};
+  expect(sanad_continuity_store_commit(&backend,&initial,&slot)==0,
+   "SANAD CONTINUITY ATA INITIAL COMMIT FAILED\r\n");
+  ok("SANAD ATA CONTINUITY INITIALIZED");
+ }else{
+  expect(rc==0,"SANAD CONTINUITY ATA RECOVERY FAILED\r\n");
+  expect(generation==1u&&report.replayed_count==0u&&
+   memcmp(state,marker,sizeof(marker)-1u)==0,
+   "SANAD CONTINUITY ATA RECOVERED STATE INVALID\r\n");
+  ok("SANAD ATA CONTINUITY RECOVERED AFTER COLD BOOT");
+ }
 }
 
 static int domain_block_read(void *ctx,uint64_t lba,uint32_t count,void *buffer){
@@ -1872,6 +1933,7 @@ void kernel_main(void){
  expect(api_meta_load(),"SANAD API METADATA RECOVERY FAILED\\r\\n");
  expect(sanad_identity_store_open(&api_identity_store,0,api_identity_read_sector,api_identity_write_sector,
                                   sanad_identity_hardware_random,0)==0,"SANAD IDENTITY STORE INITIALIZATION FAILED\\r\\n");
+ continuity_ata_bootstrap();
  if(api_meta.count){
   ok("SANAD API METADATA RECOVERED AFTER COLD BOOT");
   paging_init();pic_timer_init();__asm__ volatile("sti");
