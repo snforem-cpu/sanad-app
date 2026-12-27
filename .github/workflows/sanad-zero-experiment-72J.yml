@@ -8,6 +8,8 @@ on:
       - "experiments/sanad-zero/experiment_72L/**"
       - "experiments/sanad-zero/experiment_72L/**"
       - "experiments/sanad-zero/experiment_73/**"
+      - "experiments/sanad-zero/experiment_75/**"
+      - "experiments/sanad-zero/experiment_77/**"
       - "src/lib/feed.ts"
       - "src/lib/social.ts"
       - "src/lib/messaging.ts"
@@ -48,19 +50,24 @@ jobs:
           set -euxo pipefail
           cd experiments/sanad-zero/experiment_72J
           CFLAGS="-DSANAD_TEST_MODE=1 -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse"
-          gcc $CFLAGS -I../experiment_72K -I../experiment_72L -I../experiment_73 -I/tmp/mbedtls/include -c kernel.c -o kernel.o
+          gcc $CFLAGS -I../experiment_72K -I../experiment_72L -I../experiment_73 -I../experiment_75 -I../experiment_77 -I/tmp/mbedtls/include -c kernel.c -o kernel.o
           gcc $CFLAGS -I../experiment_73 -c ../experiment_73/sanad_block_device.c -o domain_block_device.o
           gcc $CFLAGS -I../experiment_73 -c ../experiment_73/sanad_block_fabric.c -o domain_block_fabric.o
           gcc $CFLAGS -I../experiment_73 -c ../experiment_73/sanad_object_store.c -o domain_object_store.o
           gcc $CFLAGS -I../experiment_73 -c ../experiment_73/sanad_domain_store.c -o domain_store.o
           gcc $CFLAGS -I../experiment_73 -c ../experiment_73/sanad_kernel_api.c -o domain_api.o
+          gcc $CFLAGS -I../experiment_75 -c ../experiment_75/sanad_continuity.c -o continuity.o
+          gcc $CFLAGS -I../experiment_75 -c ../experiment_75/sanad_continuity_store.c -o continuity_store.o
+          gcc $CFLAGS -I../experiment_75 -c ../experiment_75/sanad_continuity_recovery.c -o continuity_recovery.o
+          gcc $CFLAGS -I../experiment_75 -c ../experiment_75/sanad_continuity_recover.c -o continuity_recover.o
+          gcc $CFLAGS -I../experiment_77 -I../experiment_73 -I../experiment_75 -c ../experiment_77/sanad_continuity_block_backend.c -o continuity_block.o
           gcc $CFLAGS -I../experiment_72K -I/tmp/mbedtls/include -c ../experiment_72K/sanad_identity.c -o identity.o
           gcc $CFLAGS -I../experiment_72K -c ../experiment_72K/sanad_identity_entropy.c -o identity_entropy.o
           gcc $CFLAGS -c ../experiment_72D/entropy.c -o entropy.o
           gcc $CFLAGS -I../experiment_72K -I../experiment_72L -c ../experiment_72L/sanad_identity_store.c -o identity_store.o
           gcc $CFLAGS -c ../experiment_72L/kernel_freestanding_libc.c -o freestanding_libc.o
           gcc -m32 -ffreestanding -fno-pie -fno-pic -c boot.S -o boot.o
-          gcc -m32 -nostdlib -no-pie -Wl,-T,linker.ld -Wl,--build-id=none -o kernel.elf boot.o kernel.o identity.o identity_entropy.o entropy.o identity_store.o domain_block_device.o domain_block_fabric.o domain_object_store.o domain_store.o domain_api.o freestanding_libc.o /tmp/mbedtls-i386/library/libmbedcrypto.a -lgcc
+          gcc -m32 -nostdlib -no-pie -Wl,-T,linker.ld -Wl,--build-id=none -o kernel.elf boot.o kernel.o identity.o identity_entropy.o entropy.o identity_store.o domain_block_device.o domain_block_fabric.o domain_object_store.o domain_store.o domain_api.o continuity.o continuity_store.o continuity_recovery.o continuity_recover.o continuity_block.o freestanding_libc.o /tmp/mbedtls-i386/library/libmbedcrypto.a -lgcc
           grub-file --is-x86-multiboot2 kernel.elf
           nm -u kernel.elf | tee /tmp/sanad-kernel-undefined.txt
           test ! -s /tmp/sanad-kernel-undefined.txt
@@ -245,6 +252,7 @@ jobs:
             sleep .1
           done
           grep -Fq "SANAD API ACCOUNT REGISTERED AND STORED ON ATA: PASS" /tmp/sanad72j-first.log
+          grep -Fq "SANAD ATA CONTINUITY INITIALIZED: PASS" /tmp/sanad72j-first.log
           grep -Fq "SANAD API LOGIN ISSUED RANDOM SESSION TOKEN: PASS" /tmp/sanad72j-first.log
           grep -Fq "SANAD HTTP REQUEST AUTHORIZED AND COMMITTED THROUGH DOMAIN STORE: PASS" /tmp/sanad72j-first.log
           kill "$QPID" 2>/dev/null || true
@@ -323,6 +331,7 @@ jobs:
           cat /tmp/sanad72j-second.log
           grep -Fq "SANAD API ACCOUNT REGISTERED AND STORED ON ATA: PASS" /tmp/sanad72j-first.log
           grep -Fq "SANAD API METADATA RECOVERED AFTER COLD BOOT: PASS" /tmp/sanad72j-second.log
+          grep -Fq "SANAD ATA CONTINUITY RECOVERED AFTER COLD BOOT: PASS" /tmp/sanad72j-second.log
           grep -Fq "SANAD API REQUEST BATCH COMPLETED: PASS" /tmp/sanad72j-second.log
           kill "$QPID" 2>/dev/null || true
           wait "$QPID" 2>/dev/null || true
