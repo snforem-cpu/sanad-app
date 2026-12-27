@@ -54,7 +54,8 @@ int main(void) {
     assert(sanad_peer_replication_ack(&r,&m,3,1)==-3);
 
     /* Stale incarnation, duplicate IDs with changed incarnation, and invalid inputs. */
-    assert(sanad_peer_membership_upsert(&m2,&voter)==-3);
+    sanad_peer_member stale_voter=member(11,3,SANAD_PEER_F_VOTER);
+    assert(sanad_peer_membership_upsert(&m2,&stale_voter)==-3);
     sanad_peer_member changed=member(11,4,SANAD_PEER_F_STORAGE);
     assert(sanad_peer_membership_upsert(&m2,&changed)==-4);
     assert(sanad_peer_membership_upsert(&m2,&storage)==0);
