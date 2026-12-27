@@ -114,7 +114,7 @@ int sanad_continuity_choose_slot(const uint8_t *a,size_t alen,const uint8_t *b,s
         get32(a+4)==SANAD_CONTINUITY_VERSION&&get32(a+40)==sanad_continuity_crc32(a,40);
     int vb=b&&blen>=SANAD_CONTINUITY_HEADER_SIZE&&get32(b)==SANAD_CONTINUITY_MAGIC&&
         get32(b+4)==SANAD_CONTINUITY_VERSION&&get32(b+40)==sanad_continuity_crc32(b,40);
-    if(va) ga=get64(a+8); if(vb) gb=get64(b+8);
+    if(va) ga=get64(a+8);\n    if(vb) gb=get64(b+8);
     if(!selected||!generation||(!va&&!vb)||(!ga&&!gb)) return -1;
     *selected=(vb&&(!va||gb>ga))?1:0;
     *generation=*selected?gb:ga;
