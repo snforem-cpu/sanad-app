@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import type { Models } from "appwrite";
-import { ID } from "appwrite";
 import { ArrowLeft, Eye, EyeOff, HeartHandshake, LockKeyhole, LogOut, Mail, ShieldCheck, UserRound, X } from "lucide-react";
-import { appwriteAccount } from "@/lib/appwrite";
+import { kernelCurrentUser, kernelLoginWithEmail, kernelRegisterWithEmail, kernelLogout, getKernelToken } from "@/lib/sanad-kernel-client";
+import type { KernelIdentity } from "@/lib/sanad-kernel-client";
 import { getMemberProfile, saveMemberProfile } from "@/lib/social";
+import { ensureMediaSession, logoutMediaSession } from "@/lib/media-storage";
 
 export default function AuthPanel() {
-  const [user, setUser] = useState<Models.User<Models.Preferences> | null>(null);
+  const [user, setUser] = useState<KernelIdentity | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -39,13 +39,9 @@ export default function AuthPanel() {
 
   useEffect(() => {
     let mounted = true;
-    appwriteAccount.get()
-      .then((currentUser) => {
-        if (mounted) setUser(currentUser);
-      })
-      .catch(() => {
-        if (mounted) setUser(null);
-      });
+    kernelCurrentUser()
+      .then((currentUser) => { if (mounted) setUser(currentUser); })
+      .catch(() => { if (mounted) setUser(null); });
     return () => { mounted = false; };
   }, []);
 
@@ -71,20 +67,28 @@ export default function AuthPanel() {
     setBusy(true);
     setMessage("");
     try {
-      if (mode === "signup") {
-        await appwriteAccount.create({
-          userId: ID.unique(),
-          email: email.trim(),
-          password,
-          name: displayName.trim() || "عضو سند",
-        });
-      }
-      await appwriteAccount.createEmailPasswordSession({ email: email.trim(), password });
-      const currentUser = await appwriteAccount.get();
+      const currentUser = mode === "signup"
+        ? await kernelRegisterWithEmail(email.trim(), password, displayName.trim() || "عضو سند")
+        : await kernelLoginWithEmail(email.trim(), password);
+      let mediaWarning = "";
+      try { await ensureMediaSession(currentUser.email, password, currentUser.name || "عضو سند"); }
+      catch { mediaWarning = " تم تسجيل الدخول، لكن ربط خدمة الصور لم يكتمل؛ أعد المحاولة لاحقاً."; }
+      const existing = await getMemberProfile(currentUser.$id);
+      await saveMemberProfile({
+        username: existing?.username,
+        displayName: existing?.displayName || currentUser.name || "عضو سند",
+        bio: existing?.bio || "",
+        city: existing?.city || "",
+        interests: existing?.interests || "",
+        website: existing?.website || "",
+        phone: existing?.phone || "",
+        email: currentUser.email,
+        kernelUserId: String(currentUser.user_id),
+      });
       setUser(currentUser);
-      void getMemberProfile(currentUser.$id).then(existing => existing || saveMemberProfile({displayName:currentUser.name||"عضو سند",bio:"",city:"",interests:"",website:""})).catch(() => {});
       window.dispatchEvent(new Event("sanad-auth-changed"));
       setMessage(mode === "signup" ? "تم إنشاء حسابك وتسجيل الدخول بنجاح." : "تم تسجيل الدخول بنجاح.");
+      if (mediaWarning) window.dispatchEvent(new CustomEvent("sanad:toast", { detail: { kind: "info", message: mediaWarning.trim() } }));
       setPassword("");
       setAcceptedPolicies(false);
       setOpen(false);
@@ -98,7 +102,7 @@ export default function AuthPanel() {
   async function signOut() {
     setBusy(true);
     try {
-      await appwriteAccount.deleteSession({ sessionId: "current" });
+      await Promise.allSettled([kernelLogout(), logoutMediaSession()]);
       setUser(null);
       window.dispatchEvent(new Event("sanad-auth-changed"));
       setMessage("تم تسجيل الخروج.");
@@ -111,7 +115,8 @@ export default function AuthPanel() {
 
   if (user) {
     return <div className="flex items-center gap-2">
-      <button type="button" onClick={signOut} disabled={busy} title="تسجيل الخروج" className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 text-[11px] font-extrabold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50 sm:px-3 sm:text-xs"><LogOut size={15}/><span>{busy ? "جارٍ الخروج..." : "تسجيل الخروج"}</span></button>
+      {!getKernelToken() && <span className="max-w-44 text-[10px] font-semibold text-amber-700">أعد تسجيل الدخول لربط حسابك بنواة سند.</span>}
+      <button type="button" onClick={signOut} disabled={busy} title="تسجيل الخروج" className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] font-extrabold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50 sm:px-3 sm:text-xs"><LogOut size={15}/><span>{busy ? "جارٍ الخروج..." : "تسجيل الخروج"}</span></button>
     </div>;
   }
 
@@ -184,7 +189,7 @@ export default function AuthPanel() {
                 <span className="mb-2 block text-xs font-extrabold text-slate-700">كلمة المرور</span>
                 <span className="relative block">
                   <LockKeyhole size={17} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-emerald-700/65"/>
-                  <input type={showPassword ? "text" : "password"} required minLength={8} autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={e => setPassword(e.target.value)} placeholder={mode === "signup" ? "أنشئ كلمة مرور قوية" : "أدخل كلمة المرور"} dir="ltr" className="h-[50px] w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-11 text-left text-sm font-medium tracking-wide text-slate-800 outline-none transition placeholder:tracking-normal placeholder:text-slate-400 hover:border-emerald-200 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"/>
+                  <input type={showPassword ? "text" : "password"} required minLength={12} autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={e => setPassword(e.target.value)} placeholder={mode === "signup" ? "أنشئ كلمة مرور قوية" : "أدخل كلمة المرور"} dir="ltr" className="h-[50px] w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-11 text-left text-sm font-medium tracking-wide text-slate-800 outline-none transition placeholder:tracking-normal placeholder:text-slate-400 hover:border-emerald-200 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"/>
                   <button type="button" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"} className="absolute left-3 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-emerald-700">
                     {showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}
                   </button>

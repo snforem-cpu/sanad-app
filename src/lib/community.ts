@@ -1,15 +1,18 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { Functions, ID, Permission, Query, Role, TablesDB } from "appwrite";
-import { appwriteAccount, appwriteClient } from "@/lib/appwrite";
-import { supportAction } from "@/lib/support";
+import { kernelCreate, kernelCurrentUser, kernelDelete, kernelList, kernelRead, kernelUpdate } from "@/lib/sanad-kernel-client";
 
-const db=new TablesDB(appwriteClient), functions=new Functions(appwriteClient), databaseId="sanad";
+
 export type ReportTarget="listing"|"reply"|"post"|"comment"|"user"|"message";
 export type CollaborationStatus="proposed"|"in_progress"|"completed"|"cancelled";
 export type Notice={id:string;type:string;title:string;body:string;targetType:string;targetId:string;read:boolean;createdAt:string};
 
-async function userId(){return (await appwriteAccount.get()).$id;}
+async function userId(){return (await kernelCurrentUser()).$id;}
+function numericId(value:string){const id=Number(value);return Number.isSafeInteger(id)&&id>0?id:0;}
+type BlockRow={ $id:string; blockerId:string; blockedId:string; recipientId:number; createdAt:string };
+type CollaborationRow={ $id:string; listingId:string; listingTitle:string; listingType:string; requesterId:string; ownerId:string; requesterKernelId:number; ownerKernelId:number; recipientId:number; updatedBy:string; requesterCompleted:boolean; ownerCompleted:boolean; status:CollaborationStatus; startedAt:string; updatedAt:string; completedAt?:string; };
+type ReviewRow={ $id:string; collaborationId:string; reviewerId:string; reviewedUserId:string; recipientId:number; rating:number; comment:string; createdAt:string };
+type NotificationRow={ $id:string; recipientId:number; type:string; title:string; body:string; targetType:string; targetId:string; read:boolean; createdAt:string };
 
 export async function reportContent(input:{targetType:ReportTarget;targetId:string;targetOwnerId?:string;reason:string;details?:string}){
  const reporterId=await userId();
@@ -17,130 +20,109 @@ export async function reportContent(input:{targetType:ReportTarget;targetId:stri
  if(input.targetOwnerId===reporterId)throw new Error("لا يمكنك الإبلاغ عن محتوى حسابك.");
  const labels:Record<ReportTarget,string>={listing:"طلب أو عرض",reply:"رد",post:"منشور",comment:"تعليق",user:"حساب",message:"رسالة"};
  const details=[input.reason.trim(),(input.details||"").trim()].filter(Boolean).join("\n\n");
- const result=await supportAction<{ticket:unknown}>({
-  action:"support-create",category:"report",
-  subject:"بلاغ عن "+labels[input.targetType],
-  details:"سبب البلاغ: "+details,
-  targetReference:input.targetType+":"+input.targetId,
- });
- return result.ticket;
+ const existing=await kernelList<any>("reports");
+ if(existing.some(row=>row.reporterId===reporterId&&row.targetType===input.targetType&&row.targetId===input.targetId&&["new","in_progress"].includes(String(row.status))))throw new Error("سبق أن أرسلت بلاغاً عن هذا المحتوى وما زال قيد المتابعة.");
+ const id=await kernelCreate("reports",{reporterId,recipientId:numericId(input.targetOwnerId||"0"),targetType:input.targetType,targetId:input.targetId,targetOwnerId:input.targetOwnerId||"",reason:input.reason.trim().slice(0,300),details:(input.details||"").trim().slice(0,250),status:"new",createdAt:new Date().toISOString()});
+ return kernelRead("reports",id);
 }
 
 export async function blockMember(blockedId:string){
- const blockerId=await userId();
- if(!blockedId||blockedId===blockerId)throw new Error("لا يمكنك حظر هذا الحساب.");
- const found=await db.listRows({databaseId,tableId:"user_blocks",queries:[Query.equal("blockerId",[blockerId]),Query.equal("blockedId",[blockedId]),Query.limit(1)]});
- if(found.rows[0])return;
- await db.createRow({databaseId,tableId:"user_blocks",rowId:ID.unique(),data:{blockerId,blockedId,createdAt:new Date().toISOString()},permissions:[Permission.read(Role.user(blockerId)),Permission.delete(Role.user(blockerId))]});
+ const blockerId=await userId(), blocked=numericId(blockedId);
+ if(!blocked||blockedId===blockerId)throw new Error("لا يمكنك حظر هذا الحساب.");
+ const rows=await kernelList<BlockRow>("blocks");
+ if(rows.some(row=>row.blockerId===blockerId&&Number(row.blockedId)===blocked))return;
+ await kernelCreate("blocks",{blockerId,blockedId:String(blocked),recipientId:blocked,createdAt:new Date().toISOString()});
 }
 export async function unblockMember(blockedId:string){
- const blockerId=await userId();
- const found=await db.listRows({databaseId,tableId:"user_blocks",queries:[Query.equal("blockerId",[blockerId]),Query.equal("blockedId",[blockedId]),Query.limit(1)]});
- if(found.rows[0])await db.deleteRow({databaseId,tableId:"user_blocks",rowId:found.rows[0].$id});
+ const blockerId=await userId(),blocked=numericId(blockedId);
+ const rows=await kernelList<BlockRow>("blocks");
+ const row=rows.find(item=>item.blockerId===blockerId&&Number(item.blockedId)===blocked);
+ if(row)await kernelDelete("blocks",row.$id);
 }
 export async function listMyBlockedMembers(){
  const blockerId=await userId();
- const result=await db.listRows({databaseId,tableId:"user_blocks",queries:[Query.equal("blockerId",[blockerId]),Query.orderDesc("$createdAt"),Query.limit(100)]});
- return result.rows as unknown as Array<{ $id:string;blockedId:string;createdAt:string }>;
+ return (await kernelList<BlockRow>("blocks")).filter(row=>row.blockerId===blockerId).sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt));
 }
 export async function getBlockedMemberIds():Promise<string[]>{
  const uid=await userId();
- const [outgoing,incoming]=await Promise.all([
-  db.listRows({databaseId,tableId:"user_blocks",queries:[Query.equal("blockerId",[uid]),Query.limit(500)]}),
-  db.listRows({databaseId,tableId:"user_blocks",queries:[Query.equal("blockedId",[uid]),Query.limit(500)]}),
- ]);
- return [...new Set([...outgoing.rows.map((x:any)=>x.blockedId),...incoming.rows.map((x:any)=>x.blockerId)])];
+ const rows=await kernelList<BlockRow>("blocks");
+ return [...new Set(rows.flatMap(row=>row.blockerId===uid?[row.blockedId]:Number(row.blockedId)===Number(uid)?[row.blockerId]:[]))];
 }
 
 export async function startCollaboration(listingId:string){
- const uid=await userId();
- const listing=await db.getRow({databaseId,tableId:"listings",rowId:listingId}) as any;
- if(!listing.ownerId||listing.ownerId===uid)throw new Error("لا يمكنك بدء تعاون مع نفسك.");
+ const uid=await userId(),listing=await kernelRead<any>("listings",listingId);
+ const ownerId=String(listing.ownerId||""),ownerKernelId=numericId(ownerId),requesterKernelId=numericId(uid);
+ if(!ownerKernelId||ownerId===uid)throw new Error("لا يمكنك بدء تعاون مع نفسك.");
  if(listing.postType==="question")throw new Error("إدارة التعاون متاحة للطلبات والعروض فقط.");
- const [outgoingBlock,incomingBlock]=await Promise.all([
-  db.listRows({databaseId,tableId:"user_blocks",queries:[Query.equal("blockerId",[uid]),Query.equal("blockedId",[listing.ownerId]),Query.limit(1)]}),
-  db.listRows({databaseId,tableId:"user_blocks",queries:[Query.equal("blockerId",[listing.ownerId]),Query.equal("blockedId",[uid]),Query.limit(1)]}),
- ]);
- if(outgoingBlock.rows.length||incomingBlock.rows.length)throw new Error("لا يمكن بدء التعاون بسبب الحظر بين الحسابين.");
- const existing=await db.listRows({databaseId,tableId:"collaborations",queries:[Query.equal("listingId",[listingId]),Query.equal("requesterId",[uid]),Query.equal("status",["proposed","in_progress"]),Query.limit(1)]});
- if(existing.rows[0])return existing.rows[0];
+ const blocks=await kernelList<BlockRow>("blocks");
+ if(blocks.some(row=>(row.blockerId===uid&&Number(row.blockedId)===ownerKernelId)||(row.blockerId===ownerId&&Number(row.blockedId)===requesterKernelId)))throw new Error("لا يمكن بدء التعاون بسبب الحظر بين الحسابين.");
+ const rows=await kernelList<CollaborationRow>("collaborations");
+ const existing=rows.find(row=>row.listingId===listingId&&row.requesterId===uid&&["proposed","in_progress"].includes(row.status));
+ if(existing)return existing;
  const now=new Date().toISOString();
- return db.createRow({databaseId,tableId:"collaborations",rowId:ID.unique(),data:{listingId,listingTitle:listing.title,listingType:listing.postType||listing.kind,requesterId:uid,ownerId:listing.ownerId,updatedBy:uid,requesterCompleted:false,ownerCompleted:false,status:"proposed",startedAt:now,updatedAt:now},permissions:[Permission.read(Role.user(uid)),Permission.update(Role.user(uid)),Permission.read(Role.user(listing.ownerId)),Permission.update(Role.user(listing.ownerId))]});
+ const data={listingId,listingTitle:listing.title,listingType:listing.postType||listing.kind,requesterId:uid,ownerId,requesterKernelId,ownerKernelId,recipientId:ownerKernelId,updatedBy:uid,requesterCompleted:false,ownerCompleted:false,status:"proposed",startedAt:now,updatedAt:now};
+ const id=await kernelCreate("collaborations",data);
+ return kernelRead<CollaborationRow>("collaborations",id);
 }
 export async function updateCollaborationStatus(collaborationId:string,status:CollaborationStatus){
- const uid=await userId();
- const row=await db.getRow({databaseId,tableId:"collaborations",rowId:collaborationId}) as any;
+ const uid=await userId(),row=await kernelRead<CollaborationRow>("collaborations",collaborationId);
  if(row.requesterId!==uid&&row.ownerId!==uid)throw new Error("هذه الخطوة متاحة لطرفي التعاون فقط.");
  if(row.status==="completed"||row.status==="cancelled")throw new Error("تم إغلاق هذا التعاون ولا يمكن تغيير حالته.");
  if(status==="in_progress"&&row.status==="proposed"&&uid!==row.ownerId)throw new Error("قبول بدء التعاون متاح لصاحب العرض أو الطلب فقط.");
  const now=new Date().toISOString();
+ let requesterCompleted=Boolean(row.requesterCompleted),ownerCompleted=Boolean(row.ownerCompleted),nextStatus=status,completedAt=row.completedAt;
  if(status==="completed"){
   if(row.status!=="in_progress")throw new Error("ابدأ التعاون أولاً قبل تأكيد إكماله.");
-  const requesterCompleted=Boolean(row.requesterCompleted)||uid===row.requesterId;
-  const ownerCompleted=Boolean(row.ownerCompleted)||uid===row.ownerId;
-  const bothConfirmed=requesterCompleted&&ownerCompleted;
-  return db.updateRow({databaseId,tableId:"collaborations",rowId:collaborationId,data:{requesterCompleted,ownerCompleted,status:bothConfirmed?"completed":"in_progress",updatedAt:now,updatedBy:uid,...(bothConfirmed?{completedAt:now}:{})}});
+  if(uid===row.requesterId)requesterCompleted=true;
+  if(uid===row.ownerId)ownerCompleted=true;
+  nextStatus=requesterCompleted&&ownerCompleted?"completed":"in_progress";
+  if(nextStatus==="completed")completedAt=now;
  }
- return db.updateRow({databaseId,tableId:"collaborations",rowId:collaborationId,data:{status,updatedAt:now,updatedBy:uid}});
-
+ const {$id,...old}=row;
+ await kernelUpdate("collaborations",collaborationId,{...old,requesterCompleted,ownerCompleted,status:nextStatus,updatedAt:now,updatedBy:uid,...(completedAt?{completedAt}:{})});
+ return kernelRead<CollaborationRow>("collaborations",collaborationId);
 }
 export async function listMyCollaborations(){
  const uid=await userId();
- const [a,b]=await Promise.all([
-  db.listRows({databaseId,tableId:"collaborations",queries:[Query.equal("requesterId",[uid]),Query.orderDesc("updatedAt"),Query.limit(100)]}),
-  db.listRows({databaseId,tableId:"collaborations",queries:[Query.equal("ownerId",[uid]),Query.orderDesc("updatedAt"),Query.limit(100)]}),
- ]);
- const rows=new Map<string,any>();for(const x of [...a.rows,...b.rows])rows.set(x.$id,x);
- const ids=[...rows.keys()];
- if(!ids.length)return [];
- const reviewRows=await db.listRows({databaseId,tableId:"reviews",queries:[Query.equal("collaborationId",ids),Query.equal("reviewerId",[uid]),Query.limit(100)]});
- const reviewedIds=new Set(reviewRows.rows.map((row:any)=>row.collaborationId));
- return Promise.all([...rows.values()].map(async row=>{
-  let listingType=row.listingType||"";
-  if(!listingType&&row.listingId){try{const listing=await db.getRow({databaseId,tableId:"listings",rowId:row.listingId}) as any;listingType=listing.postType||listing.kind||"";}catch{}}
-  return {...row,listingType,reviewedByMe:reviewedIds.has(row.$id)};
- }));
+ const [rows,reviews]=await Promise.all([kernelList<CollaborationRow>("collaborations"),kernelList<ReviewRow>("reviews")]);
+ return rows.filter(row=>row.requesterId===uid||row.ownerId===uid).sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt)).map(row=>({...row,reviewedByMe:reviews.some(review=>review.collaborationId===row.$id&&review.reviewerId===uid)}));
 }
 export async function submitCollaborationReview(input:{collaborationId:string;reviewedUserId:string;rating:number;comment:string}){
- const uid=await userId();
+ const uid=await userId(),row=await kernelRead<CollaborationRow>("collaborations",input.collaborationId);
  if(!Number.isInteger(input.rating)||input.rating<1||input.rating>5)throw new Error("التقييم يجب أن يكون من نجمة إلى خمس نجوم.");
- const collaboration=await db.getRow({databaseId,tableId:"collaborations",rowId:input.collaborationId}) as any;
- if(collaboration.status!=="completed")throw new Error("يمكن تقييم التعاون بعد إكماله فقط.");
- const listing=await db.getRow({databaseId,tableId:"listings",rowId:collaboration.listingId}) as any;
+ if(row.status!=="completed")throw new Error("يمكن تقييم التعاون بعد إكماله فقط.");
+ const listing=await kernelRead<any>("listings",row.listingId);
  if((listing.postType||listing.kind)!=="offer")throw new Error("التقييم متاح للخدمات والمهارات المعروضة فقط.");
- if(uid!==collaboration.requesterId||input.reviewedUserId!==collaboration.ownerId)throw new Error("التقييم مخصص لصاحب الخدمة من الشخص الذي استفاد منها.");
- const duplicate=await db.listRows({databaseId,tableId:"reviews",queries:[Query.equal("collaborationId",[input.collaborationId]),Query.equal("reviewerId",[uid]),Query.limit(1)]});
- if(duplicate.rows.length)throw new Error("لقد قيّمت هذا التعاون بالفعل.");
- return db.createRow({databaseId,tableId:"reviews",rowId:ID.unique(),data:{collaborationId:input.collaborationId,reviewerId:uid,reviewedUserId:input.reviewedUserId,rating:input.rating,comment:input.comment.trim().slice(0,1000),createdAt:new Date().toISOString()},permissions:[Permission.read(Role.any()),Permission.delete(Role.user(uid))]});
+ if(uid!==row.requesterId||input.reviewedUserId!==row.ownerId)throw new Error("التقييم مخصص لصاحب الخدمة من الشخص الذي استفاد منها.");
+ const reviews=await kernelList<ReviewRow>("reviews");
+ if(reviews.some(review=>review.collaborationId===input.collaborationId&&review.reviewerId===uid))throw new Error("لقد قيّمت هذا التعاون بالفعل.");
+ const id=await kernelCreate("reviews",{collaborationId:input.collaborationId,reviewerId:uid,reviewedUserId:input.reviewedUserId,recipientId:row.ownerKernelId,rating:input.rating,comment:input.comment.trim().slice(0,1000),createdAt:new Date().toISOString()});
+ return kernelRead<ReviewRow>("reviews",id);
 }
 export async function getMemberRating(memberId:string){
- const result=await db.listRows({databaseId,tableId:"reviews",queries:[Query.equal("reviewedUserId",[memberId]),Query.limit(500)]});
- const ratings=result.rows.map((x:any)=>Number(x.rating)).filter((x:number)=>x>=1&&x<=5);
- return {count:ratings.length,average:ratings.length?Math.round(ratings.reduce((a:number,b:number)=>a+b,0)/ratings.length*10)/10:0};
+ const result=await kernelList<ReviewRow>("reviews");
+ const ratings=result.filter(row=>row.reviewedUserId===memberId).map(row=>Number(row.rating)).filter(value=>value>=1&&value<=5);
+ return {count:ratings.length,average:ratings.length?Math.round(ratings.reduce((a,b)=>a+b,0)/ratings.length*10)/10:0};
 }
-
 
 export async function createMemberNotification(input:{recipientId:string;type:string;title:string;body:string;targetType:string;targetId:string}){
- const actorId=await userId();
- if(!input.recipientId||input.recipientId===actorId)return;
- try{
-  const execution=await functions.createExecution({functionId:"6b26a094002b222b2ef7",body:JSON.stringify({action:"create-notification",...input}),async:false});
-  const result=JSON.parse(execution.responseBody||"{}");
-  if(execution.responseStatusCode<200||execution.responseStatusCode>=300||!result.ok)throw new Error(result.error||"notification-failed");
- }catch(error){console.error("SANAD notification could not be saved",error);}
+ const actorId=await userId(),recipientId=numericId(input.recipientId);
+ if(!recipientId||String(recipientId)===actorId)return;
+ try{await kernelCreate("notifications",{recipientId,type:input.type,title:input.title,body:input.body,targetType:input.targetType,targetId:input.targetId,read:false,createdAt:new Date().toISOString()});}
+ catch(error){console.error("SANAD notification could not be saved",error);}
 }
-
 export async function listMyNotifications():Promise<Notice[]>{
  const uid=await userId();
- const result=await db.listRows({databaseId,tableId:"notifications",queries:[Query.equal("recipientId",[uid]),Query.orderDesc("createdAt"),Query.limit(100)]});
- return result.rows.map((x:any)=>({id:x.$id,type:x.type,title:x.title,body:x.body,targetType:x.targetType||"",targetId:x.targetId||"",read:Boolean(x.read),createdAt:x.createdAt}));
+ const rows=await kernelList<NotificationRow>("notifications");
+ return rows.filter(row=>Number(row.recipientId)===Number(uid)).sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)).map(row=>({id:row.$id,type:row.type,title:row.title,body:row.body,targetType:row.targetType||"",targetId:row.targetId||"",read:Boolean(row.read),createdAt:row.createdAt}));
 }
 export async function markNotificationRead(id:string){
- const uid=await userId(),row=await db.getRow({databaseId,tableId:"notifications",rowId:id}) as any;
- if(row.recipientId!==uid)throw new Error("غير مصرح.");
- await db.updateRow({databaseId,tableId:"notifications",rowId:id,data:{read:true}});
+ const uid=await userId(),row=await kernelRead<NotificationRow>("notifications",id);
+ if(Number(row.recipientId)!==Number(uid))throw new Error("غير مصرح.");
+ const {$id,...data}=row;
+ await kernelUpdate("notifications",id,{...data,read:true});
 }
 export async function markAllNotificationsRead(){
- const uid=await userId(),rows=await db.listRows({databaseId,tableId:"notifications",queries:[Query.equal("recipientId",[uid]),Query.equal("read",[false]),Query.limit(100)]});
- await Promise.all(rows.rows.map((x:any)=>db.updateRow({databaseId,tableId:"notifications",rowId:x.$id,data:{read:true}})));
+ const uid=await userId(),rows=await kernelList<NotificationRow>("notifications");
+ await Promise.all(rows.filter(row=>Number(row.recipientId)===Number(uid)&&!row.read).map(async row=>{const {$id,...data}=row;await kernelUpdate("notifications",row.$id,{...data,read:true});}));
 }

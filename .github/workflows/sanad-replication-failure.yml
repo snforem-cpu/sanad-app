@@ -1,0 +1,33 @@
+name: SANAD replication and failure-model verification
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "experiments/73-kernel-api-foundation"
+    paths:
+      - "experiments/sanad-zero/experiment_74/**"
+      - "experiments/sanad-zero/experiment_78/**"
+      - ".github/workflows/sanad-replication-failure.yml"
+  pull_request:
+    paths:
+      - "experiments/sanad-zero/experiment_74/**"
+      - "experiments/sanad-zero/experiment_78/**"
+      - ".github/workflows/sanad-replication-failure.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  replication-failure-model:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile with strict warnings
+        run: |
+          set -euxo pipefail
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            experiments/sanad-zero/experiment_74/sanad_peer_protocol.c \
+            experiments/sanad-zero/experiment_78/tests/test_replication_failure.c \
+            -o /tmp/sanad-replication-failure
+      - name: Run replication and failure-injection tests
+        run: /tmp/sanad-replication-failure

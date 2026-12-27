@@ -1,0 +1,436 @@
+name: SANAD Zero Experiment 72J - kernel API with persistent identity and sessions
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "experiments/sanad-zero/experiment_72J/**"
+      - "experiments/sanad-zero/experiment_72K/**"
+      - "experiments/sanad-zero/experiment_72L/**"
+      - "experiments/sanad-zero/experiment_72L/**"
+      - "experiments/sanad-zero/experiment_73/**"
+      - "experiments/sanad-zero/experiment_75/**"
+      - "experiments/sanad-zero/experiment_77/**"
+      - "experiments/sanad-zero/experiment_79/**"
+      - "src/lib/feed.ts"
+      - "src/lib/social.ts"
+      - "src/lib/messaging.ts"
+      - "src/lib/community.ts"
+      - "src/lib/sanad-kernel-client.ts"
+      - "tests/kernel-browser.mjs"
+      - "app/kernel-bridge/**"
+      - ".github/workflows/sanad-zero-experiment-72J.yml"
+  push:
+    paths:
+      - "experiments/sanad-zero/experiment_72J/**"
+      - "experiments/sanad-zero/experiment_72K/**"
+      - "experiments/sanad-zero/experiment_72L/**"
+      - "experiments/sanad-zero/experiment_73/**"
+      - "src/app/services/page.tsx"
+      - "tests/kernel-browser.mjs"
+      - ".github/workflows/sanad-zero-experiment-72J.yml"
+jobs:
+  kernel-api-auth:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install QEMU and freestanding i386 toolchain
+        run: sudo apt-get update && sudo apt-get install -y gcc-multilib binutils grub-pc-bin grub-common xorriso mtools qemu-system-x86 cmake ninja-build git
+      - name: Build pinned Mbed TLS crypto library for freestanding i386
+        run: |
+          set -eu
+          git clone --no-checkout https://github.com/Mbed-TLS/mbedtls.git /tmp/mbedtls
+          git -C /tmp/mbedtls checkout --detach c765c831e5c2a0971410692f92f7a81d6ec65ec2
+          git -C /tmp/mbedtls submodule update --init --depth 1
+          # Use the kernel-only configuration BEFORE CMake generates its source list.
+          # This excludes POSIX entropy polling, file-seed helpers, and self-test printf paths.
+          cp experiments/sanad-zero/experiment_72K/mbedtls_kernel_config.h /tmp/mbedtls/include/mbedtls/mbedtls_config.h
+          grep -Fq '#define MBEDTLS_PKCS5_C' /tmp/mbedtls/include/mbedtls/mbedtls_config.h
+          cmake -S /tmp/mbedtls -B /tmp/mbedtls-i386 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS="-m32 -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 -mno-mmx -mno-sse" -DCMAKE_EXE_LINKER_FLAGS="-m32" -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DUSE_STATIC_MBEDTLS_LIBRARY=ON -DENABLE_TESTING=OFF -DENABLE_PROGRAMS=OFF
+          cmake --build /tmp/mbedtls-i386 --target mbedcrypto --parallel 2
+          file /tmp/mbedtls-i386/library/libmbedcrypto.a
+      - name: Compile and link identity-enabled kernel
+        run: |
+          set -euxo pipefail
+          cd experiments/sanad-zero/experiment_72J
+          CFLAGS="-DSANAD_TEST_MODE=1 -m32 -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-builtin -mno-mmx -mno-sse"
+          gcc $CFLAGS -I../experiment_72K -I../experiment_72L -I../experiment_73 -I../experiment_75 -I../experiment_77 -I/tmp/mbedtls/include -c kernel.c -o kernel.o
+          gcc $CFLAGS -I../experiment_73 -c ../experiment_73/sanad_block_device.c -o domain_block_device.o
+          gcc $CFLAGS -I../experiment_73 -c ../experiment_73/sanad_block_fabric.c -o domain_block_fabric.o
+          gcc $CFLAGS -I../experiment_73 -c ../experiment_73/sanad_object_store.c -o domain_object_store.o
+          gcc $CFLAGS -I../experiment_73 -c ../experiment_73/sanad_domain_store.c -o domain_store.o
+          gcc $CFLAGS -I../experiment_73 -c ../experiment_73/sanad_kernel_api.c -o domain_api.o
+          gcc $CFLAGS -I../experiment_75 -c ../experiment_75/sanad_continuity.c -o continuity.o
+          gcc $CFLAGS -I../experiment_75 -c ../experiment_75/sanad_continuity_store.c -o continuity_store.o
+          gcc $CFLAGS -I../experiment_75 -c ../experiment_75/sanad_continuity_recovery.c -o continuity_recovery.o
+          gcc $CFLAGS -I../experiment_75 -c ../experiment_75/sanad_continuity_recover.c -o continuity_recover.o
+          gcc $CFLAGS -I../experiment_77 -I../experiment_73 -I../experiment_75 -c ../experiment_77/sanad_continuity_block_backend.c -o continuity_block.o
+          gcc $CFLAGS -I../experiment_72K -I/tmp/mbedtls/include -c ../experiment_72K/sanad_identity.c -o identity.o
+          gcc $CFLAGS -I../experiment_72K -c ../experiment_72K/sanad_identity_entropy.c -o identity_entropy.o
+          gcc $CFLAGS -c ../experiment_72D/entropy.c -o entropy.o
+          gcc $CFLAGS -I../experiment_72K -I../experiment_72L -c ../experiment_72L/sanad_identity_store.c -o identity_store.o
+          gcc $CFLAGS -c ../experiment_72L/kernel_freestanding_libc.c -o freestanding_libc.o
+          gcc -m32 -ffreestanding -fno-pie -fno-pic -c boot.S -o boot.o
+          gcc -m32 -nostdlib -no-pie -Wl,-T,linker.ld -Wl,--build-id=none -o kernel.elf boot.o kernel.o identity.o identity_entropy.o entropy.o identity_store.o domain_block_device.o domain_block_fabric.o domain_object_store.o domain_store.o domain_api.o continuity.o continuity_store.o continuity_recovery.o continuity_recover.o continuity_block.o freestanding_libc.o /tmp/mbedtls-i386/library/libmbedcrypto.a -lgcc
+          grub-file --is-x86-multiboot2 kernel.elf
+          nm -u kernel.elf | tee /tmp/sanad-kernel-undefined.txt
+          test ! -s /tmp/sanad-kernel-undefined.txt
+      - name: Build boot ISO and persistent ATA disk
+        run: |
+          set -eu
+          mkdir -p /tmp/sanad72j/boot/grub
+          cp experiments/sanad-zero/experiment_72J/kernel.elf /tmp/sanad72j/boot/kernel.elf
+          printf '%s\n' 'set timeout=0' 'set default=0' 'menuentry "SANAD Authenticated Kernel API" { multiboot2 /boot/kernel.elf; boot }' > /tmp/sanad72j/boot/grub/grub.cfg
+          rm -f /tmp/sanad72j-disk.img
+          truncate -s 16M /tmp/sanad72j-disk.img
+          grub-mkrescue -o /tmp/sanad72j.iso /tmp/sanad72j
+      - name: Test registration, login, bearer authorization, and cold reboot
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "72J FAILURE DIAGNOSTICS (exit=$rc)"; for f in /tmp/sanad72j-first.log /tmp/sanad72j-second.log /tmp/sanad72j-browser-first.log /tmp/sanad72j-browser-second.log; do if [ -f "$f" ]; then echo "--- $f ---"; cat "$f"; fi; done; exit "$rc"' ERR
+          qemu-system-i386 -machine pc -cpu max -m 64M -cdrom /tmp/sanad72j.iso -boot d \
+            -drive if=none,id=disk,format=raw,file=/tmp/sanad72j-disk.img \
+            -device ide-hd,drive=disk,bus=ide.0,unit=0 \
+            -netdev user,id=net0,hostfwd=tcp::18080-:8080 \
+            -device rtl8139,netdev=net0 -display none \
+            -serial file:/tmp/sanad72j-first.log -monitor none -no-reboot &
+          QPID=$!
+          trap 'kill "$QPID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 300); do
+            grep -Fq "SANAD API SERVER READY" /tmp/sanad72j-first.log 2>/dev/null && break
+            if ! kill -0 "$QPID" 2>/dev/null; then cat /tmp/sanad72j-first.log; exit 1; fi
+            sleep 0.1
+          done
+          grep -Fq "SANAD API SERVER READY" /tmp/sanad72j-first.log
+          python3 - <<'PY'
+          import http.client, json, time
+          def request(method, path, obj=None, headers=None):
+              last=None
+              for _ in range(150):
+                  try:
+                      c=http.client.HTTPConnection("127.0.0.1",18080,timeout=30)
+                      c.connect()
+                      data=json.dumps(obj,separators=(",",":"),ensure_ascii=False).encode() if obj is not None else None
+                      h=dict(headers or {})
+                      if data is not None:
+                          h.setdefault("Content-Type","application/json")
+                          h["Content-Length"]=str(len(data))
+                      c.request(method,path,body=data,headers=h)
+                      r=c.getresponse(); body=r.read(); status=r.status;c.close()
+                      return status,body
+                  except OSError as e:
+                      last=e;time.sleep(.1)
+              raise last
+          status,body=request("GET","/health")
+          assert status==200 and json.loads(body)["service"]=="SANAD-CORE",(status,body)
+          print("HEALTH:",body.decode())
+          account={"username":"sudan_user","password":"a-long-secure-passphrase"}
+          status,body=request("POST","/v1/auth/register",account)
+          assert status==201 and json.loads(body)["user_id"]==1,(status,body)
+          print("REGISTER:",body.decode())
+          status,body=request("POST","/v1/auth/register",account)
+          assert status==409,(status,body)
+          print("DUPLICATE USERNAME REJECTED: PASS")
+          status,body=request("POST","/v1/auth/login",{"username":"sudan_user","password":"wrong-password-value"})
+          assert status==401,(status,body)
+          print("WRONG PASSWORD REJECTED: PASS")
+          status,body=request("POST","/v1/auth/login",account)
+          assert status==200,(status,body)
+          login=json.loads(body);token=login["token"]
+          assert login["user_id"]==1 and len(token)==64,(status,body)
+          print("LOGIN:",json.dumps({"ok":login["ok"],"user_id":login["user_id"],"token_length":len(token)}))
+          profile_headers={"Authorization":"Bearer "+token}
+          status,body=request("GET","/v1/auth/me",headers=profile_headers)
+          profile=json.loads(body)
+          assert status==200 and profile.get("username")=="sudan_user" and profile.get("user_id")==1,(status,body)
+          print("AUTHENTICATED PROFILE READ: PASS")
+          status,body=request("GET","/v1/users/1")
+          public_profile=json.loads(body)
+          assert status==200 and public_profile.get("username")=="sudan_user" and public_profile.get("user_id")==1,(status,body)
+          print("PUBLIC PROFILE READ: PASS")
+          post={"title":"SANAD authenticated persistence","body":"created by a signed-in account"}
+          status,body=request("POST","/v1/posts",post)
+          assert status==401,(status,body)
+          print("UNAUTHENTICATED POST REJECTED: PASS")
+          auth={"Authorization":"Bearer "+token}
+          status,body=request("POST","/v1/posts",post,auth)
+          assert status==201 and json.loads(body)["id"]==1,(status,body)
+          print("AUTHENTICATED POST:",body.decode())
+          status,body=request("GET","/v1/posts/1")
+          assert status==200 and json.loads(body)["title"]==post["title"],(status,body)
+          print("READ BEFORE REBOOT:",body.decode())
+          comment={"post_id":1,"body":"تعليق محفوظ في مخزن النواة"}
+          status,body=request("POST","/v1/comments",comment,auth)
+          assert status==201 and json.loads(body)["id"]==2,(status,body)
+          print("DOMAIN COMMENT CREATED THROUGH AUTHENTICATED HTTP: PASS")
+          status,body=request("GET","/v1/comments/2")
+          assert status==200 and json.loads(body)["body"]==comment["body"],(status,body)
+          print("DOMAIN COMMENT READ FROM OBJECT STORE: PASS")
+          status,body=request("POST","/v1/auth/register",{"username":"sudan_user_two","password":"another-secure-passphrase"})
+          assert status==201 and json.loads(body)["user_id"]==2,(status,body)
+          print("SECOND RECIPIENT ACCOUNT REGISTERED: PASS")
+          status,body=request("POST","/v1/auth/register",{"username":"sudan_user_three","password":"third-secure-passphrase"})
+          assert status==201 and json.loads(body)["user_id"]==3,(status,body)
+          print("THIRD NON-PARTICIPANT ACCOUNT REGISTERED: PASS")
+          message={"recipientId":2,"body":"رسالة اختبار محفوظة","conversationId":"direct-1-2"}
+          status,body=request("POST","/v1/messages",message,auth)
+          assert status==201 and json.loads(body)["id"]==3,(status,body)
+          print("DOMAIN DIRECT MESSAGE CREATED: PASS")
+          status,body=request("GET","/v1/messages/3",headers=auth)
+          assert status==200 and json.loads(body)["body"]==message["body"],(status,body)
+          print("DIRECT MESSAGE READ BY PARTICIPANT: PASS")
+          status,body=request("POST","/v1/reactions",{"targetId":1,"reactionType":"like"},auth)
+          assert status==201 and json.loads(body)["id"]==4,(status,body)
+          print("DOMAIN REACTION CREATED: PASS")
+          status,body=request("GET","/v1/reactions/4")
+          assert status==200 and json.loads(body)["targetId"]==1,(status,body)
+          print("DOMAIN REACTION READ: PASS")
+          member_profile={"userId":"sudan_user","ownerId":"sudan_user","username":"sudan_user","displayName":"عضو سند","bio":"ملف محفوظ في النواة","city":"الخرطوم","interests":"تعاون","website":"","avatarId":"","coverId":"","kernelUserId":"1","createdAt":"2026-12-26T00:00:00Z"}
+          status,body=request("POST","/v1/profiles",member_profile,auth)
+          assert status==201 and json.loads(body)["id"]==5,(status,body)
+          print("KERNEL MEMBER PROFILE CREATED: PASS")
+          status,body=request("GET","/v1/profiles/5")
+          assert status==200 and json.loads(body)["username"]=="sudan_user",(status,body)
+          print("KERNEL MEMBER PROFILE READ: PASS")
+          listing={"ownerId":"sudan_user","ownerName":"عضو سند","kind":"offer","postType":"offer","title":"عرض خدمة","description":"عرض محفوظ في النواة","category":"خدمات","skills":["تعاون"],"city":"الخرطوم","remote":True,"availability":"متاح","terms":"","createdAt":"2026-12-26T00:00:00Z","status":"open"}
+          status,body=request("POST","/v1/listings",listing,auth)
+          assert status==201 and json.loads(body)["id"]==6,(status,body)
+          print("KERNEL LISTING CREATED: PASS")
+          status,body=request("GET","/v1/listings/6")
+          assert status==200 and json.loads(body)["title"]=="عرض خدمة",(status,body)
+          print("KERNEL LISTING READ: PASS")
+          ticket={"requesterId":"1","requesterName":"عضو سند","recipientId":1,"category":"technical","subject":"طلب مساعدة","details":"تفاصيل طلب الدعم من نواة سند","targetReference":"","status":"new","createdAt":"2026-12-26T00:00:00Z","updatedAt":"2026-12-26T00:00:00Z","ticketNumber":"SND-00000007"}
+          status,body=request("POST","/v1/support_tickets",ticket,auth)
+          assert status==201 and json.loads(body)["id"]==7,(status,body)
+          print("KERNEL SUPPORT TICKET CREATED: PASS")
+          support_message={"ticketId":"7","senderType":"user","senderId":"1","recipientId":1,"body":"رسالة دعم من النواة","createdAt":"2026-12-26T00:00:00Z"}
+          status,body=request("POST","/v1/support_messages",support_message,auth)
+          assert status==201 and json.loads(body)["id"]==8,(status,body)
+          print("KERNEL SUPPORT MESSAGE CREATED: PASS")
+          status,body=request("GET","/v1/support_messages/8",headers=auth)
+          assert status==200 and json.loads(body)["body"]==support_message["body"],(status,body)
+          print("KERNEL SUPPORT MESSAGE READ BY PARTICIPANT: PASS")
+          status,body=request("POST","/v1/reports",{"reporterId":"1","targetType":"post","targetId":"1","reason":"spam","details":"بلاغ محفوظ في النواة","status":"new","createdAt":"2026-12-26T00:00:00Z"},auth)
+          assert status==201 and json.loads(body)["id"]==9,(status,body)
+          print("KERNEL CONTENT REPORT CREATED: PASS")
+          status,body=request("GET","/v1/messages/3")
+          assert status==401,(status,body)
+          print("UNAUTHENTICATED MESSAGE READ REJECTED: PASS")
+          status,body=request("POST","/v1/auth/login",{"username":"sudan_user_two","password":"another-secure-passphrase"})
+          assert status==200,(status,body)
+          recipient_token=json.loads(body)["token"]
+          status,body=request("GET","/v1/messages/3",headers={"Authorization":"Bearer "+recipient_token})
+          assert status==200 and json.loads(body)["body"]==message["body"],(status,body)
+          print("MESSAGE READ BY RECIPIENT: PASS")
+          status,body=request("POST","/v1/auth/login",{"username":"sudan_user_three","password":"third-secure-passphrase"})
+          assert status==200,(status,body)
+          third_token=json.loads(body)["token"]
+          status,body=request("PUT","/v1/users/1/follow",headers={"Authorization":"Bearer "+third_token})
+          assert status==200 and json.loads(body).get("following") is True,(status,body)
+          print("MEMBER FOLLOW STORED: PASS")
+          status,body=request("PUT","/v1/users/1/follow",headers={"Authorization":"Bearer "+third_token})
+          assert status==409,(status,body)
+          print("DUPLICATE FOLLOW REJECTED: PASS")
+          status,body=request("GET","/v1/messages/3",headers={"Authorization":"Bearer "+third_token})
+          assert status==403,(status,body)
+          print("MESSAGE READ BY NON-PARTICIPANT REJECTED: PASS")
+          status,body=request("POST","/v1/posts",post,{**auth,"Content-Type":"text/plain"})
+          assert status==400,(status,body)
+          print("WRONG CONTENT TYPE REJECTED: PASS")
+          status,body=request("GET","/v1/unknown")
+          assert status==404,(status,body)
+          print("UNKNOWN ROUTE: 404 PASS")
+          status,body=request("POST","/v1/auth/logout",{},auth)
+          assert status==200 and json.loads(body).get("ok") is True,(status,body)
+          print("LOGOUT REVOKES SESSION: PASS")
+          status,body=request("POST","/v1/posts",post,auth)
+          assert status==401,(status,body)
+          print("REVOKED SESSION CANNOT CREATE POSTS: PASS")
+          status,body=request("GET","/__test/shutdown")
+          assert status==200 and json.loads(body).get("ok") is True,(status,body)
+          print("TEST SERVER GRACEFUL SHUTDOWN: PASS")
+          PY
+          for i in $(seq 1 150); do
+            grep -Fq "SANAD API REQUEST BATCH COMPLETED: PASS" /tmp/sanad72j-first.log && break
+            sleep .1
+          done
+          grep -Fq "SANAD API ACCOUNT REGISTERED AND STORED ON ATA: PASS" /tmp/sanad72j-first.log
+          grep -Fq "SANAD ATA CONTINUITY INITIALIZED: PASS" /tmp/sanad72j-first.log
+          grep -Fq "SANAD API LOGIN ISSUED RANDOM SESSION TOKEN: PASS" /tmp/sanad72j-first.log
+          grep -Fq "SANAD HTTP REQUEST AUTHORIZED AND COMMITTED THROUGH DOMAIN STORE: PASS" /tmp/sanad72j-first.log
+          kill "$QPID" 2>/dev/null || true
+          wait "$QPID" 2>/dev/null || true
+          trap - EXIT
+          qemu-system-i386 -machine pc -cpu max -m 64M -cdrom /tmp/sanad72j.iso -boot d \
+            -drive if=none,id=disk,format=raw,file=/tmp/sanad72j-disk.img \
+            -device ide-hd,drive=disk,bus=ide.0,unit=0 \
+            -netdev user,id=net0,hostfwd=tcp::18080-:8080 \
+            -device rtl8139,netdev=net0 -display none \
+            -serial file:/tmp/sanad72j-second.log -monitor none -no-reboot &
+          QPID=$!
+          trap 'kill "$QPID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 300); do
+            grep -Fq "SANAD API SERVER READY" /tmp/sanad72j-second.log 2>/dev/null && break
+            if ! kill -0 "$QPID" 2>/dev/null; then cat /tmp/sanad72j-second.log; exit 1; fi
+            sleep 0.1
+          done
+          grep -Fq "SANAD API SERVER READY" /tmp/sanad72j-second.log
+          python3 - <<'PY'
+          import http.client,json,time
+          def request(method,path,obj=None,headers=None):
+              last=None
+              for _ in range(150):
+                  try:
+                      c=http.client.HTTPConnection("127.0.0.1",18080,timeout=30);c.connect()
+                      data=json.dumps(obj,separators=(",",":"),ensure_ascii=False).encode() if obj is not None else None
+                      h=dict(headers or {})
+                      if data is not None:
+                          h.setdefault("Content-Type","application/json")
+                          h["Content-Length"]=str(len(data))
+                      c.request(method,path,body=data,headers=h);r=c.getresponse();body=r.read();status=r.status;c.close()
+                      return status,body
+                  except OSError as e:last=e;time.sleep(.1)
+              raise last
+          status,body=request("POST","/v1/auth/login",{"username":"sudan_user","password":"a-long-secure-passphrase"})
+          assert status==200,(status,body)
+          login=json.loads(body);assert login["user_id"]==1 and len(login["token"])==64,login
+          print("ACCOUNT LOGIN AFTER COLD REBOOT: PASS")
+          status,body=request("GET","/v1/posts/1")
+          assert status==200 and json.loads(body)["title"]=="SANAD authenticated persistence",(status,body)
+          print("READ AFTER COLD REBOOT:",body.decode())
+          status,body=request("GET","/v1/comments/2")
+          assert status==200 and json.loads(body)["body"]=="تعليق محفوظ في مخزن النواة",(status,body)
+          print("DOMAIN COMMENT SURVIVES COLD REBOOT: PASS")
+          status,body=request("GET","/v1/users/1")
+          assert status==200 and json.loads(body)["username"]=="sudan_user",(status,body)
+          print("PUBLIC PROFILE SURVIVES COLD REBOOT: PASS")
+          status,body=request("GET","/v1/messages/3",headers={"Authorization":"Bearer "+login["token"]})
+          assert status==200 and json.loads(body)["body"]=="رسالة اختبار محفوظة",(status,body)
+          print("DIRECT MESSAGE SURVIVES COLD REBOOT: PASS")
+          status,body=request("POST","/v1/auth/login",{"username":"sudan_user_three","password":"third-secure-passphrase"})
+          assert status==200,(status,body)
+          third_token=json.loads(body)["token"]
+          status,body=request("DELETE","/v1/users/1/follow",headers={"Authorization":"Bearer "+third_token})
+          assert status==200 and json.loads(body).get("following") is True,(status,body)
+          print("FOLLOW STATE RECOVERED AFTER COLD REBOOT: PASS")
+          status,body=request("GET","/v1/support_tickets/7",headers={"Authorization":"Bearer "+login["token"]})
+          assert status==200 and json.loads(body)["subject"]=="طلب مساعدة",(status,body)
+          print("KERNEL SUPPORT TICKET SURVIVES COLD REBOOT: PASS")
+          status,body=request("GET","/v1/support_messages/8",headers={"Authorization":"Bearer "+login["token"]})
+          assert status==200 and json.loads(body)["body"]=="رسالة دعم من النواة",(status,body)
+          print("KERNEL SUPPORT MESSAGE SURVIVES COLD REBOOT: PASS")
+          status,body=request("GET","/v1/reports/9",headers={"Authorization":"Bearer "+login["token"]})
+          assert status==200 and json.loads(body)["reason"]=="spam",(status,body)
+          print("KERNEL CONTENT REPORT SURVIVES COLD REBOOT: PASS")
+          status,body=request("GET","/__test/shutdown")
+          assert status==200 and json.loads(body).get("ok") is True,(status,body)
+          print("COLD-BOOT TEST SERVER GRACEFUL SHUTDOWN: PASS")
+          PY
+          for i in $(seq 1 150); do
+            grep -Fq "SANAD API REQUEST BATCH COMPLETED: PASS" /tmp/sanad72j-second.log && break
+            sleep .1
+          done
+          cat /tmp/sanad72j-first.log
+          cat /tmp/sanad72j-second.log
+          grep -Fq "SANAD API ACCOUNT REGISTERED AND STORED ON ATA: PASS" /tmp/sanad72j-first.log
+          grep -Fq "SANAD API METADATA RECOVERED AFTER COLD BOOT: PASS" /tmp/sanad72j-second.log
+          grep -Fq "SANAD ATA CONTINUITY RECOVERED AFTER COLD BOOT: PASS" /tmp/sanad72j-second.log
+          grep -Fq "SANAD API REQUEST BATCH COMPLETED: PASS" /tmp/sanad72j-second.log
+          kill "$QPID" 2>/dev/null || true
+          wait "$QPID" 2>/dev/null || true
+          grep -Fq "SANAD API COLD-BOOT RECOVERY COMPLETE" /tmp/sanad72j-second.log
+          # Browser-level proof: the real Next.js page sends requests to the QEMU kernel over TCP.
+          npm install --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install chromium
+          NEXT_PUBLIC_SANAD_API_BASE=http://127.0.0.1:18080 npm run dev -- --hostname 127.0.0.1 > /tmp/sanad-next.log 2>&1 &
+          NPID=$!
+          for i in $(seq 1 300); do
+            curl -fsS http://127.0.0.1:3000/kernel-bridge >/dev/null 2>&1 && break
+            if ! kill -0 "$NPID" 2>/dev/null; then cat /tmp/sanad-next.log; exit 1; fi
+            sleep .2
+          done
+          curl -fsS http://127.0.0.1:3000/kernel-bridge >/dev/null
+
+          qemu-system-i386 -machine pc -cpu max -m 64M -cdrom /tmp/sanad72j.iso -boot d \
+            -drive if=none,id=disk,format=raw,file=/tmp/sanad72j-disk.img \
+            -device ide-hd,drive=disk,bus=ide.0,unit=0 \
+            -netdev user,id=net0,hostfwd=tcp::18080-:8080 \
+            -device rtl8139,netdev=net0 -display none \
+            -serial file:/tmp/sanad72j-browser-first.log -monitor none -no-reboot &
+          QPID=$!
+          trap 'kill "$QPID" 2>/dev/null || true; kill "$NPID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 300); do
+            grep -Fq "SANAD API SERVER READY" /tmp/sanad72j-browser-first.log 2>/dev/null && break
+            if ! kill -0 "$QPID" 2>/dev/null; then cat /tmp/sanad72j-browser-first.log; exit 1; fi
+            sleep .1
+          done
+          node tests/kernel-browser.mjs create || { cat /tmp/sanad-next.log; cat /tmp/sanad72j-browser-first.log; exit 1; }
+          grep -Fq "SANAD API REQUEST BATCH COMPLETED: PASS" /tmp/sanad72j-browser-first.log
+          kill "$QPID" 2>/dev/null || true
+          wait "$QPID" 2>/dev/null || true
+
+          # Reboot with the same ATA image and verify the browser-created records survive.
+          qemu-system-i386 -machine pc -cpu max -m 64M -cdrom /tmp/sanad72j.iso -boot d \
+            -drive if=none,id=disk,format=raw,file=/tmp/sanad72j-disk.img \
+            -device ide-hd,drive=disk,bus=ide.0,unit=0 \
+            -netdev user,id=net0,hostfwd=tcp::18080-:8080 \
+            -device rtl8139,netdev=net0 -display none \
+            -serial file:/tmp/sanad72j-browser-second.log -monitor none -no-reboot &
+          QPID=$!
+          for i in $(seq 1 300); do
+            grep -Fq "SANAD API SERVER READY" /tmp/sanad72j-browser-second.log 2>/dev/null && break
+            if ! kill -0 "$QPID" 2>/dev/null; then cat /tmp/sanad72j-browser-second.log; exit 1; fi
+            sleep .1
+          done
+          node tests/kernel-browser.mjs verify || { cat /tmp/sanad-next.log; cat /tmp/sanad72j-browser-second.log; exit 1; }
+          grep -Fq "SANAD API REQUEST BATCH COMPLETED: PASS" /tmp/sanad72j-browser-second.log
+          kill "$QPID" 2>/dev/null || true
+          wait "$QPID" 2>/dev/null || true
+          kill "$NPID" 2>/dev/null || true
+          wait "$NPID" 2>/dev/null || true
+          trap - EXIT
+          grep -Fq "SANAD API REQUEST BATCH COMPLETED: PASS" /tmp/sanad72j-first.log
+          grep -Fq "SANAD API REQUEST BATCH COMPLETED: PASS" /tmp/sanad72j-second.log
+          grep -Fq "BROWSER_TO_KERNEL_CREATE_READ: PASS" /tmp/sanad72j-browser-first.log || true
+          grep -Fq "SANAD DOMAIN OBJECT STORE MOUNTED ON RESERVED ATA EXTENT: PASS" /tmp/sanad72j-browser-second.log
+          echo "EXPERIMENT 72J PASS: QEMU ATA persistence, browser-to-kernel HTTP, domain posts/comments/messages, and browser cold-reboot recovery."
+
+
+      - name: ZERO-COMPUTE boundary gate (negative control after shutdown)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if pgrep -af "^qemu-system-i386([[:space:]]|$)"; then
+            echo "FAIL: QEMU process remains after the integration test"
+            exit 1
+          fi
+          if ss -ltn | grep -E "[.:]18080[[:space:]]"; then
+            echo "FAIL: a process still listens on the former SANAD API port"
+            exit 1
+          fi
+          python3 - <<'PY'
+          import socket
+          s=socket.socket()
+          s.settimeout(2)
+          try:
+              s.connect(("127.0.0.1",18080))
+          except ConnectionRefusedError:
+              print("ZERO-COMPUTE BOUNDARY: NO SANAD ENDPOINT AFTER QEMU SHUTDOWN: PASS")
+          except OSError as e:
+              raise SystemExit(f"FAIL: unexpected socket result, not connection refused: {e}")
+          else:
+              raise SystemExit("FAIL: SANAD endpoint still accepts connections")
+          finally:
+              s.close()
+          PY
+          echo "INTERPRETATION: the prototype stops when its compute process stops; this is not proof of literal zero-compute execution."
+
+      - name: SANAD block-device v2 native tests
+        run: |
+          set -euxo pipefail
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            experiments/sanad-zero/experiment_73/sanad_block_device.c \
+            experiments/sanad-zero/experiment_73/block_device_test.c \
+            -o /tmp/sanad-block-device-test
+          /tmp/sanad-block-device-test

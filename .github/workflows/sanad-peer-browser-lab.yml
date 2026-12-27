@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "experiments/sanad-zero/browser-peer/**"
+      - "tests/browser-peer-core.test.mjs"
       - ".github/workflows/sanad-peer-browser-lab.yml"
 
 permissions:
@@ -15,12 +16,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate browser JavaScript syntax
-        run: node --check experiments/sanad-zero/browser-peer/peer.js
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate browser module syntax
+        run: |
+          node --check experiments/sanad-zero/browser-peer/peer-core.mjs
+          node --check experiments/sanad-zero/browser-peer/peer-ui.mjs
+      - name: Run signed-operation and anti-entropy tests
+        run: node --test tests/browser-peer-core.test.mjs
       - name: Verify standalone page wiring
         run: |
-          grep -q 'peer.js' experiments/sanad-zero/browser-peer/index.html
-          grep -q 'indexedDB.open' experiments/sanad-zero/browser-peer/peer.js
-          grep -q 'RTCPeerConnection' experiments/sanad-zero/browser-peer/peer.js
-          grep -q 'createDataChannel' experiments/sanad-zero/browser-peer/peer.js
-          echo "BROWSER PEER LAB STATIC VALIDATION: PASS"
+          grep -q 'type="module" src="./peer-ui.mjs"' experiments/sanad-zero/browser-peer/index.html
+          grep -q 'indexedDB.open' experiments/sanad-zero/browser-peer/peer-ui.mjs
+          grep -q 'RTCPeerConnection' experiments/sanad-zero/browser-peer/peer-ui.mjs
+          grep -q 'Ed25519' experiments/sanad-zero/browser-peer/peer-core.mjs
+          echo "SANAD SIGNED PEER LAB VALIDATION: PASS"

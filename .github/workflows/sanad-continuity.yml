@@ -1,0 +1,87 @@
+name: SANAD continuity capsule verification
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "experiments/73-kernel-api-foundation"
+    paths:
+      - "experiments/sanad-zero/experiment_75/**"
+      - "experiments/sanad-zero/experiment_76/**"
+      - "experiments/sanad-zero/experiment_77/**"
+      - ".github/workflows/sanad-continuity.yml"
+  pull_request:
+    paths:
+      - "experiments/sanad-zero/experiment_75/**"
+      - ".github/workflows/sanad-continuity.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  continuity-capsule:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile with strict warnings
+        run: |
+          set -euxo pipefail
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            experiments/sanad-zero/experiment_75/sanad_continuity.c \
+            experiments/sanad-zero/experiment_75/tests/test_continuity.c \
+            -o /tmp/sanad-continuity-test
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            experiments/sanad-zero/experiment_75/sanad_continuity.c \
+            experiments/sanad-zero/experiment_75/sanad_continuity_store.c \
+            experiments/sanad-zero/experiment_75/tests/test_continuity_store.c \
+            -o /tmp/sanad-continuity-store-test
+      - name: Verify capsule seal, restore, corruption handling and slot choice
+        run: /tmp/sanad-continuity-test
+      - name: Verify durable-slot contract and torn-write recovery simulation
+        run: /tmp/sanad-continuity-store-test
+      - name: Compile recovery replay with strict warnings
+        run: |
+          set -euxo pipefail
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            experiments/sanad-zero/experiment_75/sanad_continuity_recovery.c \
+            experiments/sanad-zero/experiment_75/tests/test_continuity_recovery.c \
+            -o /tmp/sanad-continuity-recovery-test
+      - name: Verify ordered replay, failure stop, retry and idempotency contract
+        run: /tmp/sanad-continuity-recovery-test
+      - name: Compile end-to-end recovery integration with strict warnings
+        run: |
+          set -euxo pipefail
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            experiments/sanad-zero/experiment_75/sanad_continuity.c \
+            experiments/sanad-zero/experiment_75/sanad_continuity_store.c \
+            experiments/sanad-zero/experiment_75/sanad_continuity_recovery.c \
+            experiments/sanad-zero/experiment_75/sanad_continuity_recover.c \
+            experiments/sanad-zero/experiment_75/tests/test_continuity_recover.c \
+            -o /tmp/sanad-continuity-e2e-test
+      - name: Verify storage restore and replay integration
+        run: /tmp/sanad-continuity-e2e-test
+      - name: Compile POSIX file-backed restart adapter
+        run: |
+          set -euxo pipefail
+          cc -D_POSIX_C_SOURCE=200809L -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            experiments/sanad-zero/experiment_75/sanad_continuity.c \
+            experiments/sanad-zero/experiment_75/sanad_continuity_store.c \
+            experiments/sanad-zero/experiment_75/sanad_continuity_recovery.c \
+            experiments/sanad-zero/experiment_75/sanad_continuity_recover.c \
+            experiments/sanad-zero/experiment_76/tests/file_restart.c \
+            -o /tmp/sanad-file-restart-test
+      - name: Commit capsule in writer process
+        run: /tmp/sanad-file-restart-test write
+      - name: Recover capsule in a fresh reader process
+        run: /tmp/sanad-file-restart-test read
+      - name: Compile SANAD block-device continuity backend
+        run: |
+          set -euxo pipefail
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            experiments/sanad-zero/experiment_73/sanad_block_device.c \
+            experiments/sanad-zero/experiment_75/sanad_continuity.c \
+            experiments/sanad-zero/experiment_75/sanad_continuity_store.c \
+            experiments/sanad-zero/experiment_77/sanad_continuity_block_backend.c \
+            experiments/sanad-zero/experiment_77/tests/test_block_backend.c \
+            -o /tmp/sanad-continuity-block-test
+      - name: Verify block-device continuity slot layout and integrity
+        run: /tmp/sanad-continuity-block-test

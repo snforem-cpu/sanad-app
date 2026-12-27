@@ -35,12 +35,18 @@ export default function ServicesPage(){
  async function load(){
   setLoading(true);setError("");
   try{
-   const [rows,user]=await Promise.all([listListings(),currentSocialUser().catch(()=>null)]);
+   // The freestanding kernel HTTP loop serves one request at a time. Keep this
+   // page bootstrap sequential instead of racing identity and listing requests.
+   const user=await currentSocialUser().catch(()=>null);
+   const rows=await listListings();
    const services=rows.filter(row=>(row.postType??row.kind)!=="question");
    setItems(services);setUid(user?.$id||"");
+   // Ratings are supplementary: do not hold the primary listings page in its
+   // loading state while secondary review queries are pending.
    const owners=[...new Set(services.filter(row=>(row.postType??row.kind)==="offer"&&!!row.ownerId).map(row=>row.ownerId as string))];
-   const ratingRows=await Promise.all(owners.map(async id=>[id,await getMemberRating(id).catch(()=>({average:0,count:0}))] as const));
-   setRatings(Object.fromEntries(ratingRows));
+   void Promise.all(owners.map(async id=>[id,await getMemberRating(id).catch(()=>({average:0,count:0}))] as const))
+    .then(ratingRows=>setRatings(Object.fromEntries(ratingRows)))
+    .catch(()=>setRatings({}));
   }catch{setError("تعذر تحميل الطلبات والعروض حالياً.");}
   finally{setLoading(false);}
  }

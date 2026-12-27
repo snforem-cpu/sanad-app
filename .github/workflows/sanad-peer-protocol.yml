@@ -1,0 +1,31 @@
+name: SANAD peer protocol verification
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "experiments/73-kernel-api-foundation"
+    paths:
+      - "experiments/sanad-zero/experiment_74/**"
+      - ".github/workflows/sanad-peer-protocol.yml"
+  pull_request:
+    paths:
+      - "experiments/sanad-zero/experiment_74/**"
+      - ".github/workflows/sanad-peer-protocol.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  peer-protocol:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile with strict warnings
+        run: |
+          set -euxo pipefail
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+            experiments/sanad-zero/experiment_74/sanad_peer_protocol.c \
+            experiments/sanad-zero/experiment_74/tests/test_peer_protocol.c \
+            -o /tmp/sanad-peer-protocol-test
+      - name: Run protocol and quorum tests
+        run: /tmp/sanad-peer-protocol-test
