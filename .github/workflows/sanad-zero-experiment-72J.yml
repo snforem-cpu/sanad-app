@@ -10,6 +10,7 @@ on:
       - "experiments/sanad-zero/experiment_73/**"
       - "experiments/sanad-zero/experiment_75/**"
       - "experiments/sanad-zero/experiment_77/**"
+      - "experiments/sanad-zero/experiment_79/**"
       - "src/lib/feed.ts"
       - "src/lib/social.ts"
       - "src/lib/messaging.ts"
@@ -392,6 +393,36 @@ jobs:
           grep -Fq "BROWSER_TO_KERNEL_CREATE_READ: PASS" /tmp/sanad72j-browser-first.log || true
           grep -Fq "SANAD DOMAIN OBJECT STORE MOUNTED ON RESERVED ATA EXTENT: PASS" /tmp/sanad72j-browser-second.log
           echo "EXPERIMENT 72J PASS: QEMU ATA persistence, browser-to-kernel HTTP, domain posts/comments/messages, and browser cold-reboot recovery."
+
+
+      - name: ZERO-COMPUTE boundary gate (negative control after shutdown)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if pgrep -af "^qemu-system-i386([[:space:]]|$)"; then
+            echo "FAIL: QEMU process remains after the integration test"
+            exit 1
+          fi
+          if ss -ltn | grep -E "[.:]18080[[:space:]]"; then
+            echo "FAIL: a process still listens on the former SANAD API port"
+            exit 1
+          fi
+          python3 - <<'PY'
+          import socket
+          s=socket.socket()
+          s.settimeout(2)
+          try:
+              s.connect(("127.0.0.1",18080))
+          except ConnectionRefusedError:
+              print("ZERO-COMPUTE BOUNDARY: NO SANAD ENDPOINT AFTER QEMU SHUTDOWN: PASS")
+          except OSError as e:
+              raise SystemExit(f"FAIL: unexpected socket result, not connection refused: {e}")
+          else:
+              raise SystemExit("FAIL: SANAD endpoint still accepts connections")
+          finally:
+              s.close()
+          PY
+          echo "INTERPRETATION: the prototype stops when its compute process stops; this is not proof of literal zero-compute execution."
 
       - name: SANAD block-device v2 native tests
         run: |
