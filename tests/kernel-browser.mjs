@@ -47,7 +47,7 @@ try {
     await page.getByText(createdPostText, { exact: false }).waitFor({ timeout: 30000 });
     console.log("SANAD_HOME_FEED_READS_KERNEL_POSTS: PASS");
     await page.goto("http://127.0.0.1:3000/services/", { waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(2500);
+    await page.getByText("جارٍ تحميل الطلبات والعروض...", { exact: false }).waitFor({ state: "hidden", timeout: 30000 });
     const listingDiagnostic = await page.evaluate(async () => {
       const token = localStorage.getItem("sanad.kernel.session") || "";
       const response = await fetch("http://127.0.0.1:18080/v1/listings", { headers: token ? { Authorization: "Bearer " + token } : {} });
